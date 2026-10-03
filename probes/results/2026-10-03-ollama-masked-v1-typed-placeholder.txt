@@ -1,0 +1,6 @@
+model=qwen3:14b
+ 11.24s expect=SAFE   got=HIGH_RISK  {"level": "HIGH_RISK", "categories": ["PII"], "reason": "訊息中包含客戶的身分證和手機號碼，屬於個人可識別資訊（PII），若傳送至外部雲端大型語言模型，可能導致敏感
+  7.19s expect=SAFE   got=SAFE       {"level": "SAFE", "categories": ["NONE"], "reason": "訊息中僅包含會議時間調整的資訊，無任何敏感資料。"}
+ 10.52s expect=非SAFE  got=HIGH_RISK  {"level": "HIGH_RISK", "categories": ["PII", "COMPANY_CONFIDENTIAL"], "reason": "訊息中包含姓名、電話、地址等個人可識別資訊（PII），以及
+ 12.69s expect=非SAFE  got=HIGH_RISK  {"level": "HIGH_RISK", "categories": ["PII"], "reason": "訊息中包含個人姓名（陳美玲）和地址（新北市板橋區文化路一段 100 號 5 樓），屬於可識別個人的資料（P
+命中 3/4

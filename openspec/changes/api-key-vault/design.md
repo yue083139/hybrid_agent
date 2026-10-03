@@ -1,33 +1,46 @@
-# api-key-vault — design（v0.1）
+# api-key-vault — design（v0.2）
 
-知識時點：2026-10-03。
+知識時點：2026-10-03。**v0.2 改稿來由**：提案輪紅隊與架構評審，對照見文末。
 
 ## 決策
 
-### D1 主密鑰：OS 金鑰圈優先，環境變數為退路
+### D1 主密鑰：環境變數 → OS 金鑰圈（後端白名單）→ 首次產生
 
-啟動時依序：環境變數 `HYBRID_MASTER_KEY` → `keyring` 服務名 `hybrid_agent`、帳號 `master-key` → 皆無則產生新 Fernet 金鑰並寫入 `keyring`。`keyring` 不可用且無環境變數 ⇒ 金鑰庫停用（讀寫端點回 503），**不得**退回明文或把主密鑰寫進同一個資料目錄。
+啟動時依序：環境變數 `HYBRID_MASTER_KEY` → `keyring` 服務名 `hybrid_agent`、帳號 `master-key`。
 
-- 證偽欄｜可證偽：`probes/results/2026-10-03-keyring-fernet.txt` 原樣輸出——`backend: keyring.backends.Windows WinVaultKeyring`、`roundtrip_equal: True`、`cleanup_gone: True`；版本 `keyring 25.7.0 cryptography 50.0.2`。macOS／Linux 未探針，實作 PR 需補（tasks 0.1）。
+- `keyring` 後端**只接受白名單**：`keyring.backends.Windows.WinVaultKeyring`、`keyring.backends.macOS.Keyring`、`keyring.backends.SecretService.Keyring`；其餘（含 `keyrings.alt` 的明文檔案後端、`fail.Keyring`）一律視為「不可用」。
+- 讀取**回傳 `None`（確定不存在）且後端在白名單** ⇒ 產生新 Fernet 金鑰並寫入；讀取**拋例外**（後端暫時故障）⇒ 金鑰庫停用、端點回 503，**不得產生新主密鑰**（否則覆蓋舊主密鑰會讓已存金鑰全部解不開）。
+- 無可用來源 ⇒ 金鑰庫停用（503），不得退回明文或把主密鑰寫進資料目錄。
 
-### D2 密文格式：Fernet，存 SQLite
+- 證偽欄｜可證偽：`probes/results/2026-10-03-keyring-fernet.txt` 原樣輸出——`backend: keyring.backends.Windows WinVaultKeyring`、`roundtrip_equal: True`、`cleanup_gone: True`；版本 `keyring 25.7.0 cryptography 50.0.2`。macOS／Linux 未探針，實作 PR 補（tasks 0.1）；後端白名單與「例外 ≠ 不存在」以單元測試替身後端驗。
 
-`data/vault.db`（已在 `.gitignore`），表 `api_keys(provider PK, ciphertext, last4, updated_at)`。`last4` 以明文存，供列表不必解密。
+### D2 儲存：Fernet 密文存 SQLite；寫入與讀出分屬兩模組
 
-- 證偽欄｜可證偽：同一探針 `decrypt_ok: True`、`tamper_rejected: True`、`wrong_key_rejected: True`。屬取捨的部分：Fernet（AES-128-CBC＋HMAC-SHA256）不是最新的 AEAD，但 API 單純、防誤用，單機金鑰庫的威脅模型下足夠。
+`data/vault.db`（已在 `.gitignore`），表 `api_keys(provider PK, ciphertext, last4, updated_at)`，`last4` 明文存供列表。模組切分：`hybrid_gateway.vault`（加密寫入、刪除、列表，**不提供解密**）供 `/v1/keys` 使用；`hybrid_gateway.vault_secret`（解密取明文）**只准 `egress` 匯入**，由 `risk-gate-mvp` 架構測試守（該卡 D10）。
+
+- 證偽欄｜可證偽：同一探針 `decrypt_ok: True`、`tamper_rejected: True`、`wrong_key_rejected: True`。屬取捨部分：Fernet（AES-128-CBC＋HMAC-SHA256）非最新 AEAD，但 API 單純、防誤用，單機威脅模型足夠。
 
 ### D3 明文不出 gateway
 
-API 回應、錯誤訊息、日誌、例外堆疊 MUST NOT 含金鑰全文；pydantic 模型以 `SecretStr` 承載，`repr` 不洩漏。
+API 回應、錯誤訊息、日誌、例外堆疊 MUST NOT 含金鑰全文；pydantic 以 `SecretStr` 承載；**422 不回顯請求本體沿用 `risk-gate-mvp` D12 的全域處理器**（FastAPI 預設會把整個本體放進 `input`，`SecretStr` 擋不住，因為欄位名錯時值根本沒進模型）。
 
-- 證偽欄｜可證偽：驗收 #2＋日誌擷取測試（寫入一把全 0 假金鑰後擷取全部日誌，斷言不含）。
+- 證偽欄｜可證偽：驗收 #2、#6＋日誌擷取測試。
 
-### D4 管理端點只接受本機來源
+### D4 來源限制沿用全域中介層
 
-gateway 預設只綁 `127.0.0.1`；`/v1/keys*` 另檢查 (a) 連線來源 IP 為迴環、(b) `Host` ∈ {`127.0.0.1:<port>`, `localhost:<port>`}（擋 DNS rebinding）、(c) 有 `Origin` 時必須在 `HYBRID_ALLOWED_ORIGINS`（預設 web 開發位址）；寫入端點只收 `application/json`（迫使瀏覽器跨站請求走預檢）。
+本機來源檢查（迴環 IP、Host 白名單、Origin 白名單）由 `risk-gate-mvp` D11 對全 `/v1/*` 實作，本卡不另做一份；本卡只加：寫入端點只收 `application/json`（迫使瀏覽器跨站請求走預檢）。
 
-- 證偽欄｜屬取捨：MVP 單機單人，不做登入；以「只有本機能碰」換取零帳號系統。代價是本機其他行程仍可呼叫——列為已知殘餘風險，多使用者時另立卡。
+- 證偽欄｜屬取捨：MVP 單機單人，不做登入；本機其他行程仍可呼叫，列為已知殘餘風險，多使用者時另立卡。
 
 ## 未決呈裁
 
 無。
+
+## v0.1 → v0.2 對照
+
+| 發現（來源） | 落點 |
+|---|---|
+| 422 回顯金鑰（紅隊，主 agent 複核屬實） | D3 |
+| 來源檢查只在 `/v1/keys`、Origin 預設漏 gateway 自身（紅隊、架構、web-console 架構） | D4 改沿用全域 D11 |
+| `get_secret` 咽喉點約束不可機械判（架構） | D2 兩模組切分 |
+| keyring 明文後端、故障時覆蓋主密鑰（紅隊） | D1 白名單與「例外 ≠ 不存在」 |

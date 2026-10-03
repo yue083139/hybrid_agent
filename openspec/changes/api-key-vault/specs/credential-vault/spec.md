@@ -24,10 +24,22 @@ gateway MUST 以主密鑰加密儲存各雲端供應商的 API 金鑰；任何 A
 - **WHEN** 環境變數未設且 OS 金鑰圈不可用
 - **THEN** 金鑰端點 MUST 回 503，資料目錄中 MUST NOT 出現主密鑰或明文金鑰
 
-### Requirement: 金鑰管理端點只接受本機來源
+### Requirement: 主密鑰後端不可信或暫時故障時必須停用而非重建
 
-`/v1/keys` 系列端點 MUST 拒絕非迴環來源、`Host` 標頭不在本機白名單、或 `Origin` 不在允許清單的請求。
+`keyring` 後端不在白名單時 MUST 視為不可用；讀取主密鑰拋出例外時金鑰庫 MUST 停用，MUST NOT 產生新主密鑰。
 
-#### Scenario: DNS rebinding
-- **WHEN** 請求來自迴環位址但 `Host` 標頭為 `evil.example:8000`
-- **THEN** MUST 回 403
+#### Scenario: 後端暫時故障
+- **WHEN** 讀取主密鑰時 `keyring` 拋出例外
+- **THEN** 金鑰端點 MUST 回 503，且 MUST NOT 寫入新主密鑰
+
+#### Scenario: 明文檔案後端
+- **WHEN** `keyring` 選到的後端不在白名單
+- **THEN** 金鑰庫 MUST 停用並回 503
+
+### Requirement: 格式錯誤的寫入不得回顯金鑰
+
+`/v1/keys` 系列端點的請求格式驗證失敗時，回應 MUST NOT 含請求本體中的金鑰。
+
+#### Scenario: 欄位名打錯
+- **WHEN** 對 `PUT /v1/keys/openai` 送出 `{"apikey": <金鑰>}`
+- **THEN** 回應狀態 MUST 為 422，回應本體 MUST NOT 含該金鑰

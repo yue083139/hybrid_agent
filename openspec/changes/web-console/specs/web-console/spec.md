@@ -4,9 +4,13 @@
 
 對話介面 MUST 對每則使用者訊息顯示 gateway 回傳的風險等級、命中類別與實際路由；介面 MUST NOT 自行判定風險。
 
-#### Scenario: 高危訊息
-- **WHEN** gateway 回傳等級 `HIGH_RISK`、類別 `CONTRACT`、路由 `LOCAL`
-- **THEN** 該訊息 MUST 顯示「高危」「合約」「本地回答」字樣
+#### Scenario: 被降級的高危訊息
+- **WHEN** gateway 回傳等級 `HIGH_RISK`、類別 `CONTRACT`、路由 `LOCAL`、`requested_provider` 為 `openai`
+- **THEN** 該訊息 MUST 顯示「高危」「合約」「降級」「本地回答」字樣
+
+#### Scenario: 使用者選擇本地模型
+- **WHEN** 使用者選定 `ollama`，gateway 回傳路由 `LOCAL`、`requested_provider` 為 `ollama`
+- **THEN** 該訊息 MUST 顯示「本地模型」，MUST NOT 顯示「降級」
 
 ### Requirement: 金鑰輸入送出後不得留存於介面
 
