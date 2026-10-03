@@ -1,0 +1,14 @@
+# 驗收矩陣：每一行＝一條使用者可感知行為或安全邊界 → 守它的門禁或測試。
+# 規則見 docs/discipline-precedents.md「提案品質准入六條（正文）」第 6 條。
+# 欄位：id / 聲明 / 守門（make 目標或測試路徑）/ 狀態（covered | partial | uncovered）/ 卡
+rows:
+  - id: M-000
+    聲明: 全專案文字使用繁體中文
+    守門: make gate-zh-hant
+    狀態: covered
+    卡: 創世提交
+  - id: M-001
+    聲明: 倉內不含真憑證形狀的字串
+    守門: make gate-secrets
+    狀態: covered
+    卡: 創世提交

@@ -1,0 +1,6 @@
+extend = "../services/gateway/pyproject.toml"
+
+[lint.per-file-ignores]
+# 門禁腳本只以固定參數呼叫 git 與本機 python，無不可信輸入
+"*.py" = ["S603", "S607"]
+"tests/**" = ["S"]

@@ -1,0 +1,6 @@
+schema: spec-driven
+
+context: |
+  本專案全面使用繁體中文撰寫提案、設計、規格與任務（程式識別字與指令維持原文）。
+  專案脈絡見 openspec/project.md；工程規範見根目錄 CLAUDE.md。
+  驗收標準必須是可機械執行的指令＋期望輸出。

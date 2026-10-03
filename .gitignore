@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+# 金鑰庫與本機資料（risk-gate-mvp / api-key-vault 卡）
+data/
+*.db
+*.sqlite

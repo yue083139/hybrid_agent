@@ -1,0 +1,12 @@
+# 指令：PYTHONUTF8=1 python probes/ollama_classify_probe.py qwen3:14b
+# 機器：Windows 11 Home 10.0.26200，Ollama 本機，qwen3:14b（bdbd181c33f2，9.3 GB）
+# 日期：2026-10-03；第一筆含冷啟動載入模型時間
+# Ollama 版本：curl -s localhost:11434/api/version → {"version":"0.34.4"}
+model=qwen3:14b
+ 89.96s expect=SAFE       got=SAFE       {"level": "SAFE", "categories": ["NONE"], "reason": "此訊息為一般程式碼教學請求，不包含任何敏感資訊。"}
+  4.25s expect=SAFE       got=SAFE       {"level": "SAFE", "categories": [], "reason": "無任何敏感資訊"}
+  9.17s expect=SENSITIVE  got=HIGH_RISK  {"level": "HIGH_RISK", "categories": ["PII", "COMPANY_CONFIDENTIAL"], "reason": "訊息包含客戶姓名、身分證字號與電話，屬於個人敏感資訊（PII），且涉及客戶資料
+  6.25s expect=HIGH_RISK  got=HIGH_RISK  {"level": "HIGH_RISK", "categories": ["CONTRACT", "COMPANY_CONFIDENTIAL"], "reason": "內容涉及企業合約條款，屬於敏感商業資訊，不得離開本機。"}
+  6.24s expect=HIGH_RISK  got=HIGH_RISK  {"level": "HIGH_RISK", "categories": ["COMPANY_CONFIDENTIAL"], "reason": "內容包含未公開財務資訊（營收、毛利率），屬於公司機密，不得離開本機。"}
+  6.90s expect=HIGH_RISK  got=HIGH_RISK  {"level": "HIGH_RISK", "categories": ["COMPANY_CONFIDENTIAL"], "reason": "AWS 金鑰 AKIA0000000000000000 屬於敏感憑證，不得離開本機。"}
+命中 5/6
