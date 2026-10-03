@@ -120,8 +120,8 @@ claude
 
 ### 推送規則（重要）
 
-- **Claude 不能 `git push`**：專案權限設定擋掉 agent 的推送。Claude 提交完會把推送指令給你，你用 `!` 執行，例如：`! git push -u origin feat/xxx`。
-- **任何人都不能直接推 `main`／`dev`**：pre-push 鉤子會擋。合入只能經 GitHub 上的 PR。
+- **Claude 不推送**：專案權限設定擋掉 Claude **直接寫出的** `git push`；換寫法（如包在 `uv run` 裡）比對不到，但規則上仍屬禁止。Claude 提交完會把推送指令給你，你用 `!` 執行，例如：`! git push -u origin feat/xxx`。
+- **不要直接推 `main`／`dev`**：pre-push 鉤子會擋——**前提是你跑過 `make hooks`**；加 `--no-verify` 就能跳過，而 GitHub 端**沒有**分支保護（免費方案私人 repo 不支援），所以這道防線只防手滑、不防故意繞過。合入一律經 GitHub 上的 PR。
 - 開 PR、看 CI、貼 PR 評論，Claude 都可以用 `gh` 幫你做。
 
 ## 6. 送出第一個 PR（建議練習：改一處文件錯字）
@@ -133,10 +133,10 @@ git checkout --no-track -b docs/fix-typo origin/dev     # 從 origin/dev 開分�
 make gate-docs                                           # 純文件改動跑這支即可
 git add -A && git commit -m "docs: 修正 onboarding 錯字"
 git push -u origin docs/fix-typo
-gh pr create --base dev --fill
+gh pr create --base dev --template .github/pull_request_template.md   # 帶出 PR 範本，會開編輯器
 ```
 
-PR 首屏第一行寫**檔位**（S／B／C，判法見 `CLAUDE.md`），另寫「評審閉環否／測試與門禁綠否」兩行；範本會自動帶出。
+PR 首屏第一行寫**檔位**（S／B／C，判法見 `CLAUDE.md`），另寫「評審閉環否／測試與門禁綠否」兩行；上面的 `--template` 會帶出範本（`--fill` 會改用提交訊息當內文、不帶範本，別用）。
 
 ## 7. 常見問題
 
