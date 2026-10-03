@@ -1,4 +1,5 @@
 """門禁的負例：證明「錯時會紅」（CLAUDE.md 基本紀律「先對標、多方向驗證」）。"""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -69,3 +70,59 @@ def test_gate_exit_codes(repo: Path):
     (repo / "a.md").write_text("ok\n", encoding="utf-8")
     r = subprocess.run([sys.executable, str(OPS / "gate_secrets.py"), str(repo)], capture_output=True)
     assert r.returncode == 0
+
+
+
+@pytest.mark.parametrize("gate", [gate_secrets, gate_zh_hant])
+@pytest.mark.parametrize("encoding", ["utf-16", "gbk"])
+def test_non_utf8_file_is_red(repo: Path, gate, encoding: str):
+    # 評審實證：UTF-16 檔裡的金鑰與 GBK 檔裡的簡體字，舊版門禁 0 findings、退出碼 0
+    payload = "AKIA" + "ABCDEFGH12345678 " + chr(0x8FD9) + "\n"
+    (repo / "out.txt").write_bytes(payload.encode(encoding))
+    hits = gate.scan(repo)
+    assert len(hits) == 1 and "無法以 UTF-8 解碼" in hits[0]
+
+
+HOOK = OPS.parent / ".githooks" / "pre-push"
+SHA_A, SHA_0 = "1" * 40, "0" * 40
+
+
+def _run_hook(stdin: str, env_extra: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+    env.update(env_extra or {})
+    return subprocess.run(
+        ["bash", str(HOOK), "origin", "url"], input=stdin, capture_output=True, text=True, env=env
+    )
+
+
+def _line(remote_ref: str) -> str:
+    return f"refs/heads/feat {SHA_A} {remote_ref} {SHA_0}\n"
+
+
+@pytest.mark.parametrize("remote_ref", ["refs/heads/main", "refs/heads/dev"])
+def test_prepush_blocks_protected(remote_ref: str):
+    r = _run_hook(_line(remote_ref))
+    assert r.returncode == 1
+    assert "拒絕" in r.stderr
+
+
+@pytest.mark.parametrize(
+    "remote_ref", ["refs/heads/feat/x", "refs/heads/maintenance", "refs/heads/dev-notes"]
+)
+def test_prepush_allows_feature(remote_ref: str):
+    assert _run_hook(_line(remote_ref)).returncode == 0
+
+
+def test_prepush_blocks_when_any_ref_protected():
+    lines = _line("refs/heads/feat/a") + _line("refs/heads/main")
+    assert _run_hook(lines).returncode == 1
+
+
+def test_prepush_blocks_any_push_under_claude_code():
+    r = _run_hook(_line("refs/heads/feat/x"), {"CLAUDECODE": "1"})
+    assert r.returncode == 1
+    assert "CLAUDECODE" in r.stderr
+
+
+def test_prepush_ignores_other_claudecode_values():
+    assert _run_hook(_line("refs/heads/feat/x"), {"CLAUDECODE": "0"}).returncode == 0

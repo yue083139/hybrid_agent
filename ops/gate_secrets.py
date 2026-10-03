@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _files import tracked_text_files  # noqa: E402
+from _files import UNDECODABLE, read_utf8, tracked_text_files  # noqa: E402
 
 PATTERNS = {
     "OpenAI/Anthropic 金鑰": re.compile(r"sk-(?:proj-|ant-[a-z0-9]+-)?([A-Za-z0-9_\-]{20,})"),
@@ -26,9 +26,9 @@ def _is_fixture(body: str) -> bool:
 def scan(root: Path) -> list[str]:
     hits = []
     for path in tracked_text_files(root):
-        try:
-            text = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
+        text = read_utf8(path)
+        if text is None:
+            hits.append(f"{path.relative_to(root).as_posix()}: {UNDECODABLE}")
             continue
         for n, line in enumerate(text.splitlines(), 1):
             for name, pat in PATTERNS.items():

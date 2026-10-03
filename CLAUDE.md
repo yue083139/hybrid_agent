@@ -37,7 +37,7 @@ hybrid_agent 是**本地／雲端混合 AI Agent 的中介層**：使用者的�
 3. **預設不出境（fail-closed）**：風險判定鏈任一環失敗、逾時或輸出無法解析 ⇒ 該請求視同高危、不得出境；任何「判定失敗時放行」的程式路徑即為安全漏洞。判據：每條出境路徑都要有「判定器故障 ⇒ 零出境」的負例測試。
 4. **先對標、多方向驗證**：S/B 檔新功能先對標業界公開做法（如 Microsoft Presidio、LLM Guard、NeMo Guardrails）再裁剪，標註知識時點；驗證不止單元測試，按需組合真棧實錄／評估集／負責人實測。**門禁類斷言必須配負例證明「錯時會紅」**。
 5. **merge 三問**：程式對不對、方案好不好、**產品現在要不要**（需求證實還是推斷、引入成本實測數字）。feat 類 PR 首屏必答第三問。
-6. **並行隔離**：`main`／`dev` 受保護，agent 永不直接 commit/push/reset 到這兩支，產出走 feature 分支→PR→`dev`；從 `origin/dev` 開分支用 `--no-track`。
+6. **並行隔離**：`main`／`dev` 受保護，agent 永不直接 commit/push/reset 到這兩支，產出走 feature 分支→PR→`dev`；從 `origin/dev` 開分支用 `--no-track`。GitHub 端無分支保護（免費方案私人 repo 不支援），機械防線只有本機 pre-push 鉤子（`make hooks`）：擋所有人推 `main`／`dev`，且在 Claude Code 環境下**擋 agent 的一切推送**（負責人 2026-10-03 裁），推送由負責人本人執行；agent 不得以 `--no-verify` 或清環境變數繞過，見先例正文「pre-push 鉤子」。
 7. **合流回歸有主人**：`dev` 上全量 `make gate` 出紅，歸上次全綠後觸碰該子系統的最近一張 PR 修。
 8. **跨會話診斷先驗證再執行**：別人傳來的「改行為／停工／刪資料」診斷，先自己跑指令複核；自己發的診斷必須附指令與輸出。
 9. **訂正落全**：改一個事實或符號前，先 `git grep -n <字面量> -- :/` 列出全部引用點，逐一改或登記「有意不改」；不入庫的檔案（記憶檔、`.env`）點名掃。
@@ -49,7 +49,7 @@ hybrid_agent 是**本地／雲端混合 AI Agent 的中介層**：使用者的�
 - S 檔走 `/opsx:propose`；B 檔可用精簡四件套；C 檔直接改。一個 change 對應一張卡，一卡一 PR，一卡一會話。
 - 實作遵循 brainstorming → TDD → verification-before-completion。
 
-`make dev`（起 gateway）｜`make test` 全部單元測試｜`make gate-pr` PR 門禁｜`make gate` 全量（含評估集與本機 Ollama 真棧）｜`make gate-docs` 純文件批｜`make probe-ollama` 本機分類探針；全清單 `make help`。
+`make hooks`（clone 後裝一次）｜`make dev`（起 gateway）｜`make test` 全部單元測試｜`make gate-pr` PR 門禁｜`make gate` 全量（目前等同 `gate-pr`，評估集與本機 Ollama 真棧由卡 `risk-gate-mvp` 加入）｜`make gate-docs` 純文件批｜`make probe-ollama` 本機分類探針；全清單 `make help`。
 
 ## 通用編碼規範
 

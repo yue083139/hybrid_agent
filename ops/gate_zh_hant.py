@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _files import tracked_text_files  # noqa: E402
+from _files import UNDECODABLE, read_utf8, tracked_text_files  # noqa: E402
 
 SIMPLIFIED_ONLY = set("这们说时为国门发实现设计验证对话务开关问题个来还经过让应该统规则级录权险数输处档审评环测试线层断从与将")  # noqa: E501  zh-hant: allow
 ALLOW_MARK = "zh-hant: allow"
@@ -17,9 +17,9 @@ ALLOW_MARK = "zh-hant: allow"
 def scan(root: Path) -> list[str]:
     hits = []
     for path in tracked_text_files(root):
-        try:
-            text = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
+        text = read_utf8(path)
+        if text is None:
+            hits.append(f"{path.relative_to(root).as_posix()}: {UNDECODABLE}")
             continue
         for n, line in enumerate(text.splitlines(), 1):
             if ALLOW_MARK in line:

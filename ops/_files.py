@@ -17,3 +17,19 @@ def tracked_text_files(root: Path) -> list[Path]:
             continue
         files.append(p)
     return files
+
+
+UNDECODABLE = (
+    "無法以 UTF-8 解碼，門禁無法檢查其內容（本倉文字檔一律 UTF-8，二進位檔請加副檔名至 BINARY_SUFFIXES）"
+)
+
+
+def read_utf8(path: Path) -> str | None:
+    """回傳內容；非 UTF-8 回 None，由呼叫方計為紅。
+
+    不可靜默跳過：Windows PowerShell 5 以 `>` 寫檔預設 UTF-16，跳過即讓檔內金鑰與簡體字假綠。
+    """
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return None

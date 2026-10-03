@@ -49,3 +49,13 @@
 **出處**：專案初始化。
 
 `main` 的第一個提交（治理文件＋骨架）由建立專案的會話直接提交，不走 PR——此時 `dev` 尚不存在、也沒有可對碼的基線。**這是唯一例外**：之後所有變更（含治理文件）一律走 feature 分支→PR→`dev`。創世提交中的治理文件屬「管評審本身的文件」，按 B 檔規則應有無關方對碼；此對碼**補在第一個 PR 的評審輪一併進行**，不另開。
+
+## pre-push 鉤子（2026-10-03）
+
+**出處**：PR #1 治理文件無關方對碼的發現——`.claude/settings.json` 的 `Bash(git push origin main:*)` 只比對指令字面前綴，`git push origin HEAD:main`、`git push -f origin main`、已設上游時的裸 `git push` 都穿透；而 GitHub 分支保護 API 回 403「Upgrade to GitHub Pro or make this repository public」。負責人 2026-10-03 裁「好，做鉤子」，並續裁擋「自動推送」的範圍為「Claude 的推送一律擋」（含 feature 分支）。
+
+**判據句**：`.githooks/pre-push` 有兩道：①環境變數 `CLAUDECODE=1`（Claude Code 的 Bash 工具會設，本機 `echo $CLAUDECODE` 實測 → `1`）⇒ 一律拒推；②讀 Git 傳入的「遠端分支」欄，目標為 `main`／`dev` ⇒ 拒推，不看指令寫法。`make hooks` 以 `core.hooksPath` 指向 `.githooks`，鉤子隨倉同步，但**每次 clone 後要裝一次**。
+
+**它防不了什麼**：`git push --no-verify` 或 `CLAUDECODE= git push` 跳過鉤子（agent 這樣做即違反基本紀律「並行隔離」）；沒執行 `make hooks` 的 clone 不受保護；在 GitHub 網頁上直接編輯 `main`／`dev` 也不經本機。真正無法繞過的只有 GitHub 端分支保護（需 Pro 或公開 repo）。
+
+**未併入本次的同族發現**：同一對碼指出 `.claude/settings.json` 的 allow 清單（`uv:*`、`git diff:*`）可能不經審批讀到 `.env`。權限設定由負責人決定，未改；登記在此待裁。
