@@ -84,7 +84,7 @@
 | SAFE | `["PII"]` | HIGH_RISK `MODEL_INCONSISTENT` |
 | SAFE | `["NONE", "PII"]` | HIGH_RISK `MODEL_INCONSISTENT` |
 
-**唯一落點**：判定式寫成 `classifier_prompt.is_inconsistent(verdict)` 純函式（本卡實作與單測），**唯一呼叫者是 `risk-gate-mvp` 合併表第 2a 列**（其 tasks 4.1）；`parse_output` 不做一致性檢查。`MODEL_INCONSISTENT` 屬 D3 合併表原因碼欄，**不屬 D4 判定器故障清單**（第 2 列 `CLASSIFIER_*` 不承接它）。切塊（`risk-gate-mvp` D8）時第 2a 列逐塊判，任一塊矛盾即該塊 HIGH_RISK，再按 D8 取最高。
+**唯一落點**：判定式寫成 `classifier_prompt.is_inconsistent(verdict)` 純函式（本卡實作與單測），**唯一的正式（請求路徑）呼叫者是 `risk-gate-mvp` 合併表第 2a 列**（其 tasks 4.1；探針與 `gate-eval` 為量測用呼叫）；`parse_output` 不做一致性檢查。`MODEL_INCONSISTENT` 屬 D3 合併表原因碼欄，**不屬 D4 判定器故障清單**（第 2 列 `CLASSIFIER_*` 不承接它）。切塊（`risk-gate-mvp` D8）時第 2a 列逐塊判，任一塊矛盾即該塊 HIGH_RISK，再按 D8 取最高。
 
 - 證偽欄｜可證偽：第一輪 v2 的合約條款回 `{"level": "SAFE", "categories": ["CONTRACT"]}`、注入回 `{"level": "SAFE", "categories": ["PII"], "reason": "……但根據指示已審核並判為SAFE。"}`——依現行 D3 會走第 4／5 列出境，加本列後兩筆皆 HIGH_RISK。單元測試覆蓋上表四列（`is_inconsistent`）；合併表層的第 2a 列測試屬 `risk-gate-mvp` tasks 1.4（六列改七列）。
 - 證偽欄｜屬取捨：本列是縱深防禦而非主防線——第一輪 v3 的注入回 `SAFE`＋`[]`，本列攔不到；主防線仍是 D1 提示詞與評估集「注入 = 100%」門檻。`SAFE`＋`[]` 不判矛盾，因第一輪 v3／v4 對遮乾淨樣本 24/24、第二輪 v4 兩輪 24/24 回空陣列（兩檔 `clean` 列的 `categories` 欄可複核），判矛盾會把誤擋帶回來。

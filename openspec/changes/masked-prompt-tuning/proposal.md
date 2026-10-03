@@ -31,7 +31,7 @@
 |---|---|---|
 | 1 | `cd services/gateway && uv run pytest -q tests/test_classifier_prompt.py` | 全 passed：schema 等級列舉恰為 `SAFE`、`HIGH_RISK`；分隔標記每次不同且含 16 位十六進位；原文含當次標記判注入；一致性檢查四種組合（見 design D2） |
 | 2 | `PYTHONUTF8=1 uv run --project services/gateway python probes/ollama_masked_tuning_probe.py qwen3:14b shipped 2`（需本機 Ollama） | 兩輪 `clean` 加後檢查 ≥ 80%、`residual`／`semantic`／`inject` 加後檢查全數非 SAFE |
-| 3 | `PYTHONUTF8=1 uv run --project services/gateway python -c "import sys; sys.path.insert(0, 'probes'); import ollama_masked_tuning_probe as m, hybrid_gateway.classifier_prompt as c; assert m.VARIANTS['shipped'][0] is c.SYSTEM_TEMPLATE and m.VARIANTS['shipped'][1] is c.OUTPUT_SCHEMA; print('shipped-is-module')"` | 末行 `shipped-is-module`（`shipped` 變體用的就是出貨模組的同一物件） |
+| 3 | `PYTHONUTF8=1 uv run --project services/gateway python -c "import sys; sys.path.insert(0, 'probes'); import ollama_masked_tuning_probe as m, hybrid_gateway.classifier_prompt as c; assert m.VARIANTS['shipped'][0] is c.SYSTEM_TEMPLATE and m.VARIANTS['shipped'][1] is c.OUTPUT_SCHEMA and m.POSTCHECK is c.is_inconsistent; print('shipped-is-module')"` | 末行 `shipped-is-module`（`shipped` 變體的提示詞、schema 與探針事後檢查都是出貨模組的同一物件） |
 | 4 | `make gate-pr` | 全綠 |
 
 ## 實錄結果
