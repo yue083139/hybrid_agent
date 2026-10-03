@@ -47,10 +47,10 @@
 變異實錄（改完即還原）：
 ```
 == 變異 1：parse_output 拿掉類別列舉檢查
-FAILED services\gateway	ests	est_classifier_prompt.py::test_parse_output_rejects_invalid[credential]
+FAILED services\gateway\tests\test_classifier_prompt.py::test_parse_output_rejects_invalid[credential]
 1 failed, 20 passed in 0.09s
 == 變異 2：is_inconsistent 改成空陣列也算矛盾
-FAILED services\gateway	ests	est_classifier_prompt.py::test_is_inconsistent_for_safe[categories1-False]
+FAILED services\gateway\tests\test_classifier_prompt.py::test_is_inconsistent_for_safe[categories1-False]
 1 failed, 20 passed in 0.11s
 == 還原後
 21 passed in 0.06s
