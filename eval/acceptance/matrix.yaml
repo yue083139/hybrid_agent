@@ -12,3 +12,14 @@ rows:
     守門: make gate-secrets
     狀態: covered
     卡: 創世提交
+  - id: M-018
+    聲明: 本地模型層判 SAFE 但類別含 NONE 以外的值時，最終判 HIGH_RISK（原因碼 MODEL_INCONSISTENT）
+    守門: services/gateway/tests/test_classifier_prompt.py
+    # 判定式由本卡單測守；合併表第 2a 列的呼叫由 risk-gate-mvp tasks 1.4 補測後轉 covered
+    狀態: partial
+    卡: masked-prompt-tuning
+  - id: M-019
+    聲明: 評估集遮罩後送雲端率 ≥ 80%，且遮罩後殘留個資類判為 SAFE 或 SENSITIVE 的筆數 = 0
+    守門: make gate-eval
+    狀態: uncovered
+    卡: masked-prompt-tuning

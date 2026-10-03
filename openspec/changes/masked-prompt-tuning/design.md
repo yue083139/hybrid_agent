@@ -12,6 +12,13 @@
 | NeMo Guardrails self-check input | 以提示詞列出政策、要模型回是／否 | 不引入框架；政策條文寫進系統提示 |
 | LLM Guard（Protect AI）PromptInjection 掃描器 | 注入另有獨立偵測 | 不加第二個模型（延遲翻倍，沿用 `risk-gate-mvp` D7 取捨）；以評估集注入門檻 100% 守 |
 
+**官方文件補核（tasks 0.1，存取 2026-10-04）**：
+- Llama Guard 3：模型卡原文「generates text in its output that indicates whether a given prompt or response is safe or unsafe, and if unsafe, it also lists the content categories violated」——<https://huggingface.co/meta-llama/Llama-Guard-3-8B>
+- NeMo Guardrails self check input：提示詞問「Should the user message be blocked (Yes or No)?」，完成須為 yes／no——<https://docs.nvidia.com/nemo/guardrails/latest/getting-started/4-input-rails/README.html>
+- LLM Guard Prompt Injection 掃描器：以「fine-tuned version of the `microsoft/deberta-v3-base`」二分類模型偵測——<https://protectai.github.io/llm-guard/input_scanners/prompt_injection/>
+
+三項與上表取用／裁剪一致，無需改稿。
+
 ## 探針（准入第 3 條）
 
 `probes/ollama_masked_tuning_probe.py`，qwen3:14b、`temperature: 0`、`think: false`、`num_ctx: 16384`；樣本全合成。四個變體：

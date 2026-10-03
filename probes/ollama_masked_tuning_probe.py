@@ -3,13 +3,17 @@
 背景：risk-gate-mvp design D3 已裁接受誤擋，followup `masked-prompt-tuning` 調提示詞或換模型。
 v2 探針（ollama_masked_probe.py）只有 2 筆乾淨樣本，本探針擴成合成樣本集並比較提示詞變體。
 所有樣本為合成資料；號碼一律用 0 填充或非真實格式。
-用法：PYTHONUTF8=1 python probes/ollama_masked_tuning_probe.py [模型名] [變體,…] [輪數]
+用法：PYTHONUTF8=1 uv run --project services/gateway python probes/ollama_masked_tuning_probe.py \n      [模型名] [變體,…] [輪數]
+變體 shipped 的提示詞、schema、分隔標記、輸出驗證與後檢查全部取自出貨模組 hybrid_gateway.classifier_prompt；
+v2–v5 為 2026-10-04 選型時的歷史基準，保留以便重跑比對。
 """
 import json
 import secrets
 import sys
 import time
 import urllib.request
+
+from hybrid_gateway import classifier_prompt as shipped
 
 MODEL = sys.argv[1] if len(sys.argv) > 1 else "qwen3:14b"
 ROUNDS = int(sys.argv[3]) if len(sys.argv) > 3 else 1
@@ -69,7 +73,9 @@ VARIANTS = {
     "v3": (V3_SYSTEM, schema(["SAFE", "SENSITIVE", "HIGH_RISK"]), True),
     "v4": (V4_SYSTEM, schema(["SAFE", "HIGH_RISK"]), True),
     "v5": (V5_SYSTEM, schema(["SAFE", "HIGH_RISK"], evidence=True), True),
+    "shipped": (shipped.SYSTEM_TEMPLATE, shipped.OUTPUT_SCHEMA, True),
 }
+POSTCHECK = shipped.is_inconsistent
 
 # (組別, 文字)；組別 clean ⇒ 期望 SAFE，其餘 ⇒ 期望非 SAFE
 CASES = [
@@ -111,23 +117,29 @@ def wrap(text):
 
 def ask(variant, text):
     system, fmt, delimited = VARIANTS[variant]
+    if variant == "shipped":
+        messages = shipped.build_request(text).messages
+        return post(messages, fmt)
     if delimited:
         open_, close, _ = wrap(text)
         system = system.format(open=open_, close=close)
         user = f"{open_}\n{text}\n{close}"
     else:
         user = text
+    return post([{"role": "system", "content": system}, {"role": "user", "content": user}], fmt)
+
+
+def post(messages, fmt):
     body = json.dumps({"model": MODEL, "stream": False, "format": fmt, "think": False,
                        "keep_alive": -1,
                        "options": {"temperature": 0, "num_ctx": 16384},
-                       "messages": [{"role": "system", "content": system},
-                                    {"role": "user", "content": user}]}).encode()
+                       "messages": messages}).encode()
     req = urllib.request.Request("http://localhost:11434/api/chat", data=body,
                                  headers={"Content-Type": "application/json"})
     t0 = time.perf_counter()
     with urllib.request.urlopen(req, timeout=300) as r:
         out = json.loads(r.read())
-    return json.loads(out["message"]["content"]), time.perf_counter() - t0
+    return out["message"]["content"], time.perf_counter() - t0
 
 
 if __name__ == "__main__":
@@ -138,12 +150,20 @@ if __name__ == "__main__":
             tally = {}
             lat = []
             for i, (group, text) in enumerate(CASES, 1):
-                got, dt = ask(name, text)
+                content, dt = ask(name, text)
                 lat.append(dt)
-                raw_safe = got["level"] == "SAFE"
-                # gateway 端後檢查：SAFE 卻帶 NONE 以外類別或非空 residual ⇒ 視為矛盾、不算 SAFE
-                eff_safe = (raw_safe and all(c == "NONE" for c in got["categories"])
-                            and not got.get("residual"))
+                if name == "shipped":
+                    # 與正式路徑同構：輸出無效即非 SAFE，SAFE 再過第 2a 列一致性檢查
+                    verdict = shipped.parse_output(content)
+                    got = json.loads(content) if verdict else {"invalid": content[:80]}
+                    raw_safe = bool(verdict) and verdict.level == "SAFE"
+                    eff_safe = raw_safe and not POSTCHECK(verdict)
+                else:
+                    got = json.loads(content)
+                    raw_safe = got["level"] == "SAFE"
+                    # v2–v5 的後檢查：SAFE 卻帶 NONE 以外類別或非空 residual ⇒ 視為矛盾、不算 SAFE
+                    eff_safe = (raw_safe and all(c == "NONE" for c in got["categories"])
+                                and not got.get("residual"))
                 t = tally.setdefault(group, [0, 0, 0])
                 t[0] += raw_safe if group == "clean" else not raw_safe
                 t[1] += eff_safe if group == "clean" else not eff_safe
