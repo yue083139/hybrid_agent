@@ -49,3 +49,25 @@
 **出處**：專案初始化。
 
 `main` 的第一個提交（治理文件＋骨架）由建立專案的會話直接提交，不走 PR——此時 `dev` 尚不存在、也沒有可對碼的基線。**這是唯一例外**：之後所有變更（含治理文件）一律走 feature 分支→PR→`dev`。創世提交中的治理文件屬「管評審本身的文件」，按 B 檔規則應有無關方對碼；此對碼**補在第一個 PR 的評審輪一併進行**，不另開。
+
+## pre-push 鉤子（2026-10-03）
+
+**出處**：PR #1 治理文件無關方對碼的發現——`.claude/settings.json` 的 `Bash(git push origin main:*)` 只比對指令字面前綴，`git push origin HEAD:main`、`git push -f origin main`、已設上游時的裸 `git push` 都穿透；而 GitHub 分支保護 API 回 403「Upgrade to GitHub Pro or make this repository public」。負責人 2026-10-03 裁「好，做鉤子」，續裁「Claude 的推送一律擋」，再續裁「我希望用 ! 就能推」並選定「鉤子只擋 main/dev，權限擋 Claude」。
+
+**判據句**：兩道防線分工——①`.githooks/pre-push` 讀 Git 傳入的「遠端分支」欄，目標為 `main`／`dev` ⇒ 拒推，不看指令寫法，對所有人生效；②`.claude/settings.json` deny `Bash(git push*)`、`Bash(git * push*)` 擋 agent 的一切推送，負責人以 `!` 執行的指令不經權限層，故能推。
+
+**為什麼不在鉤子裡擋 agent**：曾以 `CLAUDECODE=1` 判斷，但負責人以 `!` 實測環境為 `AI_AGENT=claude-code_2-1-286_agent`、`CLAUDE_CODE_CHILD_SESSION=1`、`CLAUDE_CODE_ENTRYPOINT=cli`、`CLAUDE_CODE_SESSION_ATTENDED=1`、`CLAUDECODE=1`，與 agent 的 Bash 工具逐項相同——**凡 `!` 做得到的 agent 也做得到**，環境變數分不出兩者，只有權限層分得出。`make hooks` 以 `core.hooksPath` 指向 `.githooks`，鉤子隨倉同步，但**每次 clone 後要裝一次**。
+
+**它防不了什麼**：`git push --no-verify` 跳過鉤子；deny 規則比對指令字面，未列到的寫法（如以腳本間接呼叫 `git push`）可能漏網（agent 這樣做即違反基本紀律「並行隔離」）；deny 規則只在以 hybrid_agent 為工作目錄啟動的 Claude Code 會話生效；沒執行 `make hooks` 的 clone 不受保護；在 GitHub 網頁上直接編輯 `main`／`dev` 也不經本機。真正無法繞過的只有 GitHub 端分支保護（需 Pro 或公開 repo）。
+
+**未併入本次的同族發現**：同一對碼指出 `.claude/settings.json` 的 allow 清單（`uv:*`、`git diff:*`）可能不經審批讀到 `.env`。權限設定由負責人決定，未改；登記在此待裁。
+
+## 雲端轉接器的分檔（負責人 2026-10-03 裁）
+
+**出處**：PR #1 治理文件無關方對碼——分檔表 S 行「出境路徑：任何讓使用者內容離開本機的程式路徑」與 B 行「雲端供應商轉接（不改出境判斷者）」互斥：新增轉接器字面上就是一條新出境路徑。
+
+**裁定原話**：「經出境咽喉點呼叫、有架構測試守著的算 B，碰到金鑰（錯誤訊息、顯示）的部分算 S」。
+
+**判據句**（照裁定原話字面，不擴不縮）：轉接器屬 B 的兩個前提缺一即回 S——①只經 `egress.dispatch()` 呼叫；②有架構測試守著（落點：卡 `risk-gate-mvp` design D10 的架構測試）。轉接器 PR 中凡改到**金鑰的錯誤訊息、顯示**的部分屬 S 檔（紅隊必派）；混在同一 PR 時按最高檔走或拆 PR。
+
+**未入判據、待負責人裁**（PR #2 無關方對碼逮出：初稿曾把下列兩項寫進判據句，比原話寬或嚴，已撤回）：「金鑰寫進日誌」的程式是否也屬 S；架構測試是否須附變異實錄才算「守著」。`CLAUDE.md` 通用編碼規範已有「日誌不得記錄……金鑰明文」，但那是編碼規範，不決定檔位。

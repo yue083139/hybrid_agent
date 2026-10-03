@@ -4,10 +4,14 @@ SHELL := bash
 export PYTHONUTF8 := 1
 GW := uv run --project services/gateway
 
-.PHONY: help dev test lint gate-zh-hant gate-secrets gate-openspec gate-docs gate-pr gate probe-ollama
+.PHONY: help hooks dev test lint gate-zh-hant gate-secrets gate-openspec gate-docs gate-pr gate probe-ollama
 
 help: ## 列出所有目標
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
+
+hooks: ## 安裝本機 git 鉤子（pre-push 拒推 main／dev）；clone 後執行一次
+	git config core.hooksPath .githooks
+	@echo "core.hooksPath=$$(git config core.hooksPath)"
 
 dev: ## 起 gateway（http://127.0.0.1:8000）
 	cd services/gateway && uv run uvicorn hybrid_gateway.app:app --reload --host 127.0.0.1 --port 8000
@@ -33,7 +37,7 @@ gate-docs: gate-zh-hant gate-secrets gate-openspec ## 純文件批的門禁
 
 gate-pr: lint test gate-docs ## PR 門禁（B/C 檔）
 
-gate: gate-pr ## 全量門禁（S 檔合入前；評估集與 Ollama 真棧由 risk-gate-mvp 卡加入）
+gate: gate-pr ## 全量門禁（目前等同 gate-pr；評估集與 Ollama 真棧由 risk-gate-mvp 卡加入）
 
 probe-ollama: ## 本機 Ollama 分類探針（需 ollama serve），MODEL=qwen3:14b
 	python probes/ollama_classify_probe.py $(or $(MODEL),qwen3:14b)

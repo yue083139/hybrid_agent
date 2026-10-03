@@ -12,6 +12,7 @@
 
 ```bash
 cp .env.example .env
+make hooks      # 裝 pre-push 鉤子（拒推 main／dev）
 uv sync --project services/gateway
 make dev        # 起 gateway
 make gate-pr    # PR 門禁

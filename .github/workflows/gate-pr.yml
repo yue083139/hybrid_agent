@@ -13,6 +13,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm install -g @fission-ai/openspec
+      - run: npm install -g @fission-ai/openspec@1.6.0
       - run: uv sync --project services/gateway
       - run: make gate-pr
