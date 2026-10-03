@@ -118,11 +118,7 @@ def test_prepush_blocks_when_any_ref_protected():
     assert _run_hook(lines).returncode == 1
 
 
-def test_prepush_blocks_any_push_under_claude_code():
-    r = _run_hook(_line("refs/heads/feat/x"), {"CLAUDECODE": "1"})
-    assert r.returncode == 1
-    assert "CLAUDECODE" in r.stderr
-
-
-def test_prepush_ignores_other_claudecode_values():
-    assert _run_hook(_line("refs/heads/feat/x"), {"CLAUDECODE": "0"}).returncode == 0
+def test_prepush_does_not_depend_on_claude_env():
+    # ! 與 Claude 的 Bash 工具環境相同，鉤子只依目標分支判斷；擋 Claude 交給權限層
+    assert _run_hook(_line("refs/heads/feat/x"), {"CLAUDECODE": "1"}).returncode == 0
+    assert _run_hook(_line("refs/heads/main"), {"CLAUDECODE": "1"}).returncode == 1

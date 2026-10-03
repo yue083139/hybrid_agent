@@ -17,8 +17,8 @@
       "Bash(git branch:*)"
     ],
     "deny": [
-      "Bash(git push origin main:*)",
-      "Bash(git push origin dev:*)",
+      "Bash(git push*)",
+      "Bash(git * push*)",
       "Bash(rm -rf:*)",
       "Read(./.env)",
       "Read(./**/.env)"

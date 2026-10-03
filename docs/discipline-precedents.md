@@ -52,10 +52,12 @@
 
 ## pre-push 鉤子（2026-10-03）
 
-**出處**：PR #1 治理文件無關方對碼的發現——`.claude/settings.json` 的 `Bash(git push origin main:*)` 只比對指令字面前綴，`git push origin HEAD:main`、`git push -f origin main`、已設上游時的裸 `git push` 都穿透；而 GitHub 分支保護 API 回 403「Upgrade to GitHub Pro or make this repository public」。負責人 2026-10-03 裁「好，做鉤子」，並續裁擋「自動推送」的範圍為「Claude 的推送一律擋」（含 feature 分支）。
+**出處**：PR #1 治理文件無關方對碼的發現——`.claude/settings.json` 的 `Bash(git push origin main:*)` 只比對指令字面前綴，`git push origin HEAD:main`、`git push -f origin main`、已設上游時的裸 `git push` 都穿透；而 GitHub 分支保護 API 回 403「Upgrade to GitHub Pro or make this repository public」。負責人 2026-10-03 裁「好，做鉤子」，續裁「Claude 的推送一律擋」，再續裁「我希望用 ! 就能推」並選定「鉤子只擋 main/dev，權限擋 Claude」。
 
-**判據句**：`.githooks/pre-push` 有兩道：①環境變數 `CLAUDECODE=1`（Claude Code 的 Bash 工具會設，本機 `echo $CLAUDECODE` 實測 → `1`）⇒ 一律拒推；②讀 Git 傳入的「遠端分支」欄，目標為 `main`／`dev` ⇒ 拒推，不看指令寫法。`make hooks` 以 `core.hooksPath` 指向 `.githooks`，鉤子隨倉同步，但**每次 clone 後要裝一次**。
+**判據句**：兩道防線分工——①`.githooks/pre-push` 讀 Git 傳入的「遠端分支」欄，目標為 `main`／`dev` ⇒ 拒推，不看指令寫法，對所有人生效；②`.claude/settings.json` deny `Bash(git push*)`、`Bash(git * push*)` 擋 agent 的一切推送，負責人以 `!` 執行的指令不經權限層，故能推。
 
-**它防不了什麼**：`git push --no-verify` 或 `CLAUDECODE= git push` 跳過鉤子（agent 這樣做即違反基本紀律「並行隔離」）；沒執行 `make hooks` 的 clone 不受保護；在 GitHub 網頁上直接編輯 `main`／`dev` 也不經本機。真正無法繞過的只有 GitHub 端分支保護（需 Pro 或公開 repo）。
+**為什麼不在鉤子裡擋 agent**：曾以 `CLAUDECODE=1` 判斷，但負責人以 `!` 實測環境為 `AI_AGENT=claude-code_2-1-286_agent`、`CLAUDE_CODE_CHILD_SESSION=1`、`CLAUDE_CODE_ENTRYPOINT=cli`、`CLAUDE_CODE_SESSION_ATTENDED=1`、`CLAUDECODE=1`，與 agent 的 Bash 工具逐項相同——**凡 `!` 做得到的 agent 也做得到**，環境變數分不出兩者，只有權限層分得出。`make hooks` 以 `core.hooksPath` 指向 `.githooks`，鉤子隨倉同步，但**每次 clone 後要裝一次**。
+
+**它防不了什麼**：`git push --no-verify` 跳過鉤子；deny 規則比對指令字面，未列到的寫法（如以腳本間接呼叫 `git push`）可能漏網（agent 這樣做即違反基本紀律「並行隔離」）；deny 規則只在以 hybrid_agent 為工作目錄啟動的 Claude Code 會話生效；沒執行 `make hooks` 的 clone 不受保護；在 GitHub 網頁上直接編輯 `main`／`dev` 也不經本機。真正無法繞過的只有 GitHub 端分支保護（需 Pro 或公開 repo）。
 
 **未併入本次的同族發現**：同一對碼指出 `.claude/settings.json` 的 allow 清單（`uv:*`、`git diff:*`）可能不經審批讀到 `.env`。權限設定由負責人決定，未改；登記在此待裁。
