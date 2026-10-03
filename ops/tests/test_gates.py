@@ -74,7 +74,7 @@ def test_gate_exit_codes(repo: Path):
 
 
 @pytest.mark.parametrize("gate", [gate_secrets, gate_zh_hant])
-@pytest.mark.parametrize("encoding", ["utf-16", "gbk"])
+@pytest.mark.parametrize("encoding", ["utf-16", "utf-16-le", "gbk"])
 def test_non_utf8_file_is_red(repo: Path, gate, encoding: str):
     # 評審實證：UTF-16 檔裡的金鑰與 GBK 檔裡的簡體字，舊版門禁 0 findings、退出碼 0
     payload = "AKIA" + "ABCDEFGH12345678 " + chr(0x8FD9) + "\n"
