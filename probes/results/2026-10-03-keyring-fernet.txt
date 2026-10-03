@@ -1,0 +1,9 @@
+# 指令：PYTHONUTF8=1 uv run --no-project --with keyring --with cryptography python probes/keyring_fernet_probe.py
+# 機器：Windows 11 Home 10.0.26200；日期 2026-10-03
+backend: keyring.backends.Windows WinVaultKeyring
+roundtrip_equal: True
+decrypt_ok: True
+tamper_rejected: True
+wrong_key_rejected: True
+cleanup_gone: True
+keyring 25.7.0 cryptography 50.0.2

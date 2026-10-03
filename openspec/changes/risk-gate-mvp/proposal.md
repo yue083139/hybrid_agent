@@ -1,0 +1,43 @@
+# risk-gate-mvp — 請求風險判定與出境路由（v0.2）
+
+檔位：**S**（風險分級口徑＋出境路徑＋引入 `contracts/openapi.yaml`）｜主人：@yue083139｜狀態：提案輪已評（四路 NOT CLEARED），v0.2 改稿；未決 1 已裁（接受誤擋）、契約草案已批准（2026-10-03），未決 2 不阻塞；提案定稿，待實作
+
+## 首屏決策摘要
+
+1. **規則層先遮、模型層判遮罩後文字**：選了「確定性規則層遮罩 → 本地模型判剩下的內容」／代價：以 qwen3:14b 現行提示詞，遮乾淨的請求也多半被判非 SAFE，「遮罩後送雲端」很少走得到（負責人 2026-10-03 裁：接受，另卡調整）／可被 `make gate-eval`「原文出境筆數 = 0」證偽。
+2. **預設不出境**：判定器例外、逾時、輸出無法解析、疑似截斷 ⇒ `HIGH_RISK`／代價：Ollama 掛掉時只能拒絕／可被「判定器故障 ⇒ 雲端呼叫 0 次」負例證偽。
+3. **上下文與塊長有可證上界**：`num_ctx=16384`、每塊 ≤ 3000 碼位、總長 ≤ 12000／代價：超過 12000 碼位一律本地處理／可被探針 `probes/results/2026-10-03-ollama-ctx.txt`（最壞情況 emoji 灌滿一塊 6016 token）證偽。
+4. **出境與金鑰明文只有一個咽喉點、所有 `/v1/*` 只收本機同源**：`egress.dispatch()` 唯一呼叫轉接器與取金鑰；全域 Host／Origin 檢查／代價：轉接器不能各自加捷徑、無遠端存取／可被架構測試與 DNS rebinding 負例證偽。
+
+**矩陣落點**：新增 M-010～M-017（見 tasks 1.1），覆蓋分級、遮罩、故障不出境、咽喉點、延遲、評估集門檻、全域來源檢查、422 不回顯。
+
+**merge 三問第三問（產品現在要不要）**：需求證實——負責人 2026-10-03 立案時明訂「專案主軸是開發一個中介層讓使用者的 request 可以被判斷是安全或高危資訊」；本卡即主軸本體，其餘三卡都依賴它。
+
+## 目標
+
+- gateway 對每則請求產出：風險等級（`SAFE`／`SENSITIVE`／`HIGH_RISK`）、命中類別、規則層片段位置、原因碼、路由決策（`CLOUD`／`CLOUD_MASKED`／`LOCAL`／`BLOCK`）。
+- 實作遮罩與還原、`POST /v1/classify`、`POST /v1/chat`（雲端端以假轉接器接上，真轉接器屬 `provider-adapters` 卡）、`GET /v1/settings`（唯讀）、`GET /readyz`。
+- 全 `/v1/*` 的本機來源檢查中介層與 422 不回顯處理器（`api-key-vault` 沿用）。
+- 合成資料評估集與 `make gate-eval`，掛進 `make gate`。
+
+## 邊界（本卡不做）
+
+- 真雲端轉接器（`provider-adapters`）、金鑰保管（`api-key-vault`）、介面（`web-console`）。
+- 多輪對話上下文分級（本卡只判當則訊息；多輪見 followup）、企業自訂詞庫、使用者手動覆寫判定、串流。
+- 銀行帳號、地址、護照號碼的規則辨識（格式不夠確定，誤報高；先交本地模型層）——followup 卡 `risk-rules-extended`，主人 @yue083139。
+
+## 驗收（可機械執行；先寫驗收再實作）
+
+| # | 指令 | 期望輸出 |
+|---|---|---|
+| 1 | `make test` | 末行 `N passed`、0 failed；含 tasks 1.4 列出的負例 |
+| 2 | `cd services/gateway && uv run pytest -q tests/test_egress_failclosed.py` | 判定器拋例外／逾時／回非法 JSON／回列舉外等級／疑似截斷五種情境，假雲端轉接器 `calls == 0`，全 passed |
+| 3 | `cd services/gateway && uv run pytest -q tests/test_architecture.py` | `providers`、`vault_secret` 只被 `egress` 匯入，passed；變異實錄兩次（`app.py` 匯入 `providers`、`api/keys.py` 匯入 `vault_secret`）各轉紅 |
+| 4 | `make gate-eval`（需本機 Ollama＋`qwen3:14b`） | 末行 `gate-eval: PASS`，印出 design D6 表內全部讀數，有門檻者皆過 |
+| 5 | `cd services/gateway && uv run pytest -q tests/test_origin_guard.py` | `/v1/chat` 帶 `Host: evil.example:8000` ⇒ 403；帶 gateway 自身 `Origin` 的 PUT ⇒ 非 403；passed |
+| 6 | `cd services/gateway && uv run pytest -q tests/test_validation_no_echo.py` | 對 `/v1/chat`、`/v1/keys/*` 送格式錯的本體，422 回應不含所送字串；passed |
+| 7 | `make gate-openspec` | 0 錯誤 |
+
+## 實錄結果
+
+（完成時追加真實指令與原樣輸出）

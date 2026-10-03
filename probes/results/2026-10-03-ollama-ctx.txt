@@ -1,0 +1,9 @@
+# 指令：PYTHONUTF8=1 python probes/ollama_ctx_probe.py qwen3:14b
+# 機器：Windows 11 Home 10.0.26200，Ollama 0.34.4；日期 2026-10-03
+# 第 2 列 25.24s 含以新 num_ctx 重新載入模型的時間
+model=qwen3:14b
+繁中 6000 碼位, 預設 ctx                       prompt_eval_count=2050     4.72s
+繁中 6000 碼位, num_ctx=16384                prompt_eval_count=4633    25.24s
+繁中 3000 碼位, num_ctx=16384（第 1 次）         prompt_eval_count=2324     3.04s
+繁中 3000 碼位, num_ctx=16384（第 2 次）         prompt_eval_count=2324     2.36s
+emoji 3000 碼位, num_ctx=16384（最壞情況）       prompt_eval_count=6016    12.03s
