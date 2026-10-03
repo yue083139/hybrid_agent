@@ -1,0 +1,33 @@
+## ADDED Requirements
+
+### Requirement: API 金鑰必須加密儲存且明文不得離開 gateway
+
+gateway MUST 以主密鑰加密儲存各雲端供應商的 API 金鑰；任何 API 回應、錯誤訊息與日誌 MUST NOT 含金鑰全文，列表 MUST 只回是否已設定、末四碼與更新時間。
+
+#### Scenario: 寫入後列出
+- **WHEN** 使用者寫入 `openai` 的金鑰後呼叫 `GET /v1/keys`
+- **THEN** 回應 MUST 含 `configured: true` 與末四碼，MUST NOT 含金鑰全文
+
+#### Scenario: 日誌不含金鑰
+- **WHEN** 寫入一把金鑰並擷取該期間全部日誌
+- **THEN** 日誌 MUST NOT 含該金鑰全文
+
+### Requirement: 密文被竄改或主密鑰不符時必須拒絕
+
+讀取金鑰時密文驗證失敗 MUST 拋出可辨識錯誤並 MUST NOT 回傳任何明文；主密鑰不可取得時金鑰庫 MUST 停用，MUST NOT 退回明文儲存。
+
+#### Scenario: 竄改密文
+- **WHEN** 資料庫中的密文被改動一個位元組
+- **THEN** 讀取 MUST 失敗且不回傳明文
+
+#### Scenario: 無主密鑰來源
+- **WHEN** 環境變數未設且 OS 金鑰圈不可用
+- **THEN** 金鑰端點 MUST 回 503，資料目錄中 MUST NOT 出現主密鑰或明文金鑰
+
+### Requirement: 金鑰管理端點只接受本機來源
+
+`/v1/keys` 系列端點 MUST 拒絕非迴環來源、`Host` 標頭不在本機白名單、或 `Origin` 不在允許清單的請求。
+
+#### Scenario: DNS rebinding
+- **WHEN** 請求來自迴環位址但 `Host` 標頭為 `evil.example:8000`
+- **THEN** MUST 回 403
