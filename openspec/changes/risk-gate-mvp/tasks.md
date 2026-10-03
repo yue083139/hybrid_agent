@@ -3,7 +3,8 @@
 ## 0. 實作前
 
 - [ ] 0.1 補核 design「業界對標」三項的官方文件並附連結與存取日期
-- [ ] 0.2 負責人裁 design「未決呈裁」兩項，並批准 `contracts/openapi.yaml` v0.1 草案（design D10）
+- [x] 0.2a 負責人裁 design 未決 1（2026-10-03：接受誤擋）
+- [ ] 0.2 負責人批准 `contracts/openapi.yaml` v0.1 草案（design D10）
 
 ## 1. 驗收先行
 
