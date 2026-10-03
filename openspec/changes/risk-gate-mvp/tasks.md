@@ -1,4 +1,4 @@
-# risk-gate-mvp — tasks（v0.2）
+# risk-gate-mvp — tasks（v0.3）
 
 ## 0. 實作前
 
@@ -11,7 +11,7 @@
 - [ ] 1.1 `eval/acceptance/matrix.yaml` 新增 M-010 分級、M-011 遮罩不含原片段、M-012 故障不出境、M-013 單一咽喉點、M-014 延遲、M-015 評估集門檻、M-016 全域來源檢查、M-017 422 不回顯
 - [ ] 1.2 寫 `contracts/openapi.yaml` v0.1
 - [ ] 1.3 寫評估集 `eval/risk-set/cases.jsonl`（全合成，筆數配比見 design D6）與 `ops/gate_eval.py`，`make gate-eval` 掛進 `make gate`
-- [ ] 1.4 先寫失敗的測試：規則層各辨識器正負例、合併表（D3）六列各一、五種故障情境（D4）、切塊與上界（D8）、隨機分隔標記（D7）、遮罩還原與日誌（D9）、架構測試（D10）、來源檢查（D11）、422 不回顯（D12）
+- [ ] 1.4 先寫失敗的測試：規則層各辨識器正負例、合併表（D3）七列各一（含第 2a 列）、五種故障情境（D4）、切塊與上界（D8）、隨機分隔標記（D7）、遮罩還原與日誌（D9）、架構測試（D10）、來源檢查（D11）、422 不回顯（D12）
 
 ## 2. 規則層
 
@@ -22,11 +22,11 @@
 
 - [ ] 3.1 Ollama 用戶端（D5 參數）、逾時、錯誤、疑似截斷一律映射 `HIGH_RISK`（D4）
 - [ ] 3.2 啟動預熱與 `/readyz`
-- [ ] 3.3 隨機分隔標記與系統提示（D7）
+- [ ] 3.3 隨機分隔標記與系統提示（D7）：匯入 `hybrid_gateway.classifier_prompt`（`build_request`、`parse_output`），不另寫提示詞字面量；`marker_in_text` 判 HIGH_RISK 的合併表落點於 4.1 前寫死（`masked-prompt-tuning` 架構評審 followup，主人 @yue083139）
 
 ## 4. 合併、路由、介面
 
-- [ ] 4.1 合併表（D3）、切塊（D8）
+- [ ] 4.1 合併表（D3，第 2a 列呼叫 `classifier_prompt.is_inconsistent`、逐塊判）、切塊（D8）
 - [ ] 4.2 `egress.dispatch()`、`vault_secret` 介面樁、假雲端轉接器、`HYBRID_HIGH_RISK_ACTION` 與 `LOCAL_UNAVAILABLE`（D10）
 - [ ] 4.3 遮罩還原；日誌過濾
 - [ ] 4.4 `POST /v1/classify`、`POST /v1/chat`、`GET /v1/settings`
