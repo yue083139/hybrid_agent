@@ -6,7 +6,7 @@
 
 1. **改寫分類提示詞並把模型層等級收成兩級**：明定占位符、緊鄰的欄位標籤、角色名詞、任務類型不算敏感，等級列舉只剩 `SAFE`／`HIGH_RISK`、拿不準判 `HIGH_RISK`／代價：模型不再能表達「中間等級」，`SENSITIVE` 只由規則層＋合併表產生／可被探針 `probes/results/2026-10-04-ollama-masked-tuning-r2.txt` 證偽（第二輪兩次：遮乾淨 12/12、殘留個資 8/8、語意類 2/2、注入 6/6 判非 SAFE；現行提示詞注入 4/6 判 SAFE）。
 2. **gateway 端加確定性一致性檢查（合併表第 2a 列為唯一落點）**：模型回 `SAFE` 但類別含 `NONE` 以外的值 ⇒ `HIGH_RISK`（原因碼 `MODEL_INCONSISTENT`）／代價：模型偶發「SAFE＋類別亂填」時多擋一筆／可被單元測試與探針證偽：現行提示詞下合約條款回 `SAFE`＋`CONTRACT`、注入回 `SAFE`＋`PII`（`probes/results/2026-10-04-ollama-masked-tuning-r1.txt`），依現行 D3 合併表會出境。
-3. **提示詞單一來源**：系統提示、輸出 schema、隨機分隔標記收在 `hybrid_gateway/classifier_prompt.py`，探針與日後的 Ollama 用戶端、`gate-eval` 都匯入它／代價：提前落一個尚無呼叫者的模組／可被驗收 #3 的 grep 證偽（探針 `shipped` 變體須匯入出貨模組）。
+3. **提示詞單一來源**：系統提示、輸出 schema、隨機分隔標記收在 `hybrid_gateway/classifier_prompt.py`，探針與日後的 Ollama 用戶端、`gate-eval` 都匯入它／代價：提前落一個尚無呼叫者的模組／可被驗收 #3 的同一物件斷言證偽（探針 `shipped` 變體用的須是出貨模組的常數本身）。
 4. **遮罩後送雲端率設門檻 ≥ 80%，配對「殘留個資判 SAFE 或 SENSITIVE = 0」**（原為只報讀數；配對行補現行「原文出境」只計判 SAFE 的缺口）／代價：日後換模型或改提示詞若讓誤擋回升或殘留放行即紅／可被 `make gate-eval` 證偽。
 
 **矩陣落點**：新增 M-018（等級類別矛盾 ⇒ HIGH_RISK）、M-019（遮罩後送雲端率 ≥ 80% 且殘留個資遮罩出境 = 0），見 tasks 1.1。

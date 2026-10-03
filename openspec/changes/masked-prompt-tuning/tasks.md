@@ -11,7 +11,7 @@
 
 ## 2. 實作
 
-- [ ] 2.1 `services/gateway/src/hybrid_gateway/classifier_prompt.py`（design D1 提示詞逐字、D2 `is_inconsistent`、D3／D4 `parse_output` 與 `build_request`）
+- [ ] 2.1 `services/gateway/src/hybrid_gateway/classifier_prompt.py`（公開名寫死：`SYSTEM_TEMPLATE`（design D1 提示詞逐字）、`OUTPUT_SCHEMA`、`build_request`、`parse_output`、`is_inconsistent`；對應 design D1–D4）
 - [ ] 2.2 探針 `probes/ollama_masked_tuning_probe.py` 新增 `shipped` 變體，提示詞、schema、標記與後檢查全部匯入自 2.1（探針以 `uv run --project services/gateway` 執行）；v2–v5 保留為歷史基準
 - [ ] 2.3 以 `shipped` 重跑兩輪，原樣輸出入 `probes/results/2026-10-04-ollama-masked-tuning-shipped.txt`
 
