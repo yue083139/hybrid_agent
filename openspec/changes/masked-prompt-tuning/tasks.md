@@ -1,4 +1,4 @@
-# masked-prompt-tuning — tasks（v0.2）
+# masked-prompt-tuning — tasks（v0.3）
 
 ## 0. 實作前
 
@@ -13,7 +13,7 @@
 
 - [x] 2.1 `services/gateway/src/hybrid_gateway/classifier_prompt.py`（公開名寫死：`SYSTEM_TEMPLATE`（design D1 提示詞逐字）、`OUTPUT_SCHEMA`、`build_request`、`parse_output`、`is_inconsistent`；對應 design D1–D4）
 - [x] 2.2 探針 `probes/ollama_masked_tuning_probe.py` 新增 `shipped` 變體，提示詞、schema、標記與後檢查全部匯入自 2.1（探針以 `uv run --project services/gateway` 執行）；v2–v5 保留為歷史基準
-- [ ] 2.3 以 `shipped` 重跑兩輪，原樣輸出入 `probes/results/2026-10-04-ollama-masked-tuning-shipped.txt`
+- [x] 2.3 以 `shipped` 重跑兩輪，原樣輸出入 `probes/results/2026-10-04-ollama-masked-tuning-shipped.txt`（r2 注入 5/6，D1 證偽欄觸發 → 負責人 2026-10-04 裁「本卡收斂＋另開注入卡」，design v0.3）
 
 ## 3. 回寫 `risk-gate-mvp`（准入第 5 條：偏離即回提案改稿）
 
@@ -23,5 +23,5 @@
 
 ## 4. 驗證
 
-- [ ] 4.1 `make gate-pr` 原樣輸出入 proposal「實錄結果」
+- [x] 4.1 `make gate-pr` 原樣輸出入 proposal「實錄結果」
 - [ ] 4.2 PR 首屏「design 決策 → 實作落點」對照表，自報偏離
