@@ -74,7 +74,8 @@ def parse_output(raw: str) -> ModelVerdict | None:
     """
     try:
         data = json.loads(raw)
-    except (json.JSONDecodeError, TypeError):
+    # ValueError 涵蓋 JSONDecodeError 與 UnicodeDecodeError；RecursionError 來自極深巢狀
+    except (ValueError, TypeError, RecursionError):
         return None
     if not isinstance(data, dict):
         return None

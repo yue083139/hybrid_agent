@@ -42,7 +42,7 @@
 
 **驗收 #1** `cd services/gateway && uv run pytest -q tests/test_classifier_prompt.py`
 ```
-21 passed in 0.03s
+24 passed in 0.04s（實作輪紅隊返修後，含深巢狀、非法 UTF-8、None 三例）
 ```
 變異實錄（改完即還原）：
 ```
@@ -73,8 +73,8 @@ shipped-is-module
 ```
 All checks passed!
 All checks passed!
-22 passed, 1 warning in 0.57s
-28 passed in 2.70s
+25 passed, 1 warning in 0.39s
+28 passed in 2.17s
 gate-zh-hant: 0 處簡體字
 gate-secrets: 0 findings
 Totals: 5 passed, 0 failed (5 items)
