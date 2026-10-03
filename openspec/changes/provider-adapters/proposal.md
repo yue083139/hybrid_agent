@@ -1,6 +1,6 @@
 # provider-adapters — 雲端與本地模型對話轉接（v0.1）
 
-檔位：**B，待裁**（雲端供應商轉接，不改出境判斷；治理對碼指出分檔表 S／B 兩行對轉接器互斥，裁定前本卡碰金鑰的錯誤處理部分按 S 處理）｜主人：@yue083139｜狀態：**草稿——未達提案准入第 3 條，不許送審**（理由見「探針」）｜依賴：`risk-gate-mvp`（`egress.dispatch()` 與轉接器介面）、`api-key-vault`（金鑰由 `egress` 經 `vault_secret.get_secret()` 取得後傳入轉接器，轉接器不自行取金鑰；見 `risk-gate-mvp` D10）
+檔位：**B**（轉接器只經 `egress.dispatch()` 呼叫、由架構測試守住）；**碰金鑰的部分（錯誤訊息、金鑰顯示，即驗收 #3 與 M-032）屬 S**，實作時拆為獨立 S 檔 PR 或整 PR 按 S 走（負責人 2026-10-03 裁，見先例正文「雲端轉接器的分檔」）｜主人：@yue083139｜狀態：**草稿——未達提案准入第 3 條，不許送審**（理由見「探針」）｜依賴：`risk-gate-mvp`（`egress.dispatch()` 與轉接器介面）、`api-key-vault`（金鑰由 `egress` 經 `vault_secret.get_secret()` 取得後傳入轉接器，轉接器不自行取金鑰；見 `risk-gate-mvp` D10）
 
 ## 首屏決策摘要（決策段兼證偽欄）
 
