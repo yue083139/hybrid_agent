@@ -1,5 +1,5 @@
 # hybrid_agent gateway 對外介面契約 v0.1（risk-gate-mvp tasks 1.2；/v1/keys* 為 api-key-vault tasks 0.2）
-# 狀態：v0.1 已批准——負責人 2026-10-04 原話「批准契約草案 N1–N9」。此後改動須先提 OpenSpec 提案經負責人批准（契約即法律）。
+# 狀態：v0.1 已批准——負責人 2026-10-04 原話「批准契約草案 N1–N9」；評審返修 N10–N16 於同日原話「批准」。此後改動須先提 OpenSpec 提案經負責人批准（契約即法律）。
 # 依據：risk-gate-mvp design D3／D4／D7／D10／D11／D12（v0.4）、api-key-vault design D2／D3／D4（v0.2）。
 # 本檔新定的命名（D10 只有文字描述者），已批准凍結：
 #   N1 /v1/chat 請求只收當則訊息 message（字串），不收對話歷史——判定只針對當則（risk-gate-mvp「多輪見 followup」），
@@ -12,7 +12,7 @@
 #   N7 /v1/settings 欄位 high_risk_action、classifier_model
 #   N8 金鑰狀態欄位 provider／configured／last4／updated_at；寫入本體欄位 api_key（writeOnly）
 #   N9 422 本體只含 detail[].loc 與 detail[].type，不含 input 與 msg（D12：msg 可能夾帶輸入片段）
-# 評審返修新增（待負責人批准；批准前同受凍結約束）：
+# 評審返修新增（負責人 2026-10-04 批准）：
 #   N10 /v1/chat 已判可出境但送不出去：409 KEY_NOT_CONFIGURED、503 VAULT_UNAVAILABLE、502 PROVIDER_ERROR；本體只含 code，不轉傳上游訊息
 #   N11 規則層注入短路（合併表第 1a 列）時 categories 為空陣列；risk-gate-mvp D2 表的 INJECTION 只是內部標籤、不回 API
 #   N12 Span 起訖以 Unicode 碼位計；前端須換算（如 Array.from），不可直接用 UTF-16 字串索引
