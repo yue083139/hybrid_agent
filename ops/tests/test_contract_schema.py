@@ -1,0 +1,70 @@
+"""契約 contracts/openapi.yaml 的永久負例：凍結的約束一旦被放寬即轉紅。
+
+反例來自契約 v0.1 雙通道評審（N10、N13、N14、N16）；合法例確保約束沒有誤殺正常回應。
+"""
+from pathlib import Path
+
+import pytest
+import yaml
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT202012
+
+ROOT = Path(__file__).resolve().parents[2]
+DOC = yaml.safe_load((ROOT / "contracts" / "openapi.yaml").read_text(encoding="utf-8"))
+REGISTRY = Registry().with_resource("urn:api", Resource.from_contents(DOC, default_specification=DRAFT202012))
+
+KEY = "sk-" + "0" * 30
+OK_CHAT = {"answer": "hi", "level": "SAFE", "categories": [], "spans": [], "reason_code": "CLEAN",
+           "route": "CLOUD", "requested_provider": "openai"}
+
+
+def valid(schema: str, instance: object) -> bool:
+    v = Draft202012Validator({"$ref": f"urn:api#/components/schemas/{schema}"}, registry=REGISTRY)
+    return v.is_valid(instance)
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance"),
+    [
+        ("ChatResponse", {**OK_CHAT, "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED"}),
+        ("ChatResponse", {**OK_CHAT, "level": "SENSITIVE", "reason_code": "MASKED"}),
+        ("ChatResponse", {**OK_CHAT, "level": "HIGH_RISK", "route": "BLOCK"}),
+        ("ChatResponse", {**OK_CHAT, "answer": None}),
+        ("ChatResponse", {**OK_CHAT, "requested_provider": "ollama"}),
+        ("ChatResponse", {**OK_CHAT, "original_text": "客戶身分證"}),
+        ("ChatRequest", {"message": "hi", "target": {"provider": "gemini", "model": "../../v1beta/files?x"}}),
+        ("ChatRequest", {"message": "hi", "history": ["前文"],
+                         "target": {"provider": "openai", "model": "m"}}),
+        ("KeyWrite", {"api_key": "ab12"}),
+        ("KeyWrite", {"api_key": "sk-" + "0" * 20 + " x"}),
+        ("KeyStatus", {"provider": "openai", "configured": True, "last4": "0000", "updated_at": None,
+                       "api_key": KEY}),
+        ("ErrorBody", {"code": "PROVIDER_ERROR", "message": "upstream said ..."}),
+        ("Health", {"status": "ok", "version": "0.1.0", "extra": 1}),
+        ("Span", {"start": 0, "end": 3, "type": "EMAIL", "text": "a@b"}),
+    ],
+    ids=["high-risk-cloud", "sensitive-cloud", "block-with-answer", "cloud-null-answer", "ollama-cloud",
+         "chat-extra-field", "model-path-traversal", "chat-history", "api-key-short", "api-key-space",
+         "status-leaks-key", "error-upstream-message", "health-extra", "span-with-text"],
+)
+def test_contract_rejects(schema, instance):
+    assert not valid(schema, instance)
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance"),
+    [
+        ("ChatResponse", OK_CHAT),
+        ("ChatResponse", {**OK_CHAT, "level": "HIGH_RISK", "route": "BLOCK", "answer": None,
+                          "reason_code": "LOCAL_UNAVAILABLE"}),
+        ("ChatResponse", {**OK_CHAT, "level": "SENSITIVE", "route": "CLOUD_MASKED", "reason_code": "MASKED",
+                          "spans": [{"start": 3, "end": 13, "type": "TW_NATIONAL_ID"}]}),
+        ("ChatRequest", {"message": "hi", "target": {"provider": "ollama", "model": "qwen3:14b"}}),
+        ("KeyWrite", {"api_key": KEY}),
+        ("ErrorBody", {"code": "KEY_NOT_CONFIGURED"}),
+    ],
+    ids=["safe-cloud", "block-null", "masked", "ollama-model", "key-ok", "error-code"],
+)
+def test_contract_accepts(schema, instance):
+    assert valid(schema, instance)
