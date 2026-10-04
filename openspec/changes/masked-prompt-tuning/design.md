@@ -107,7 +107,7 @@
 
 ### D4 提示詞單一來源：`hybrid_gateway/classifier_prompt.py`
 
-模組提供：系統提示樣板、輸出 schema、`build_request(text)`（產生 16 位十六進位隨機標記、包住原文、回傳 messages 與「原文是否含當次標記」）、`parse_output(raw)`（只做 JSON 解析與列舉、必填欄驗證，回傳 `level`／`categories` 原值或「無效」）、`is_inconsistent(verdict)`（D2）。`build_request` 回傳的「原文含當次標記」旗標由 `risk-gate-mvp` D7 的呼叫端判讀（該卡原有缺口，列其 followup，本卡不擴）。純函式、無 I/O；Ollama 呼叫仍屬 `risk-gate-mvp` tasks 3.1。探針的 `shipped` 變體與日後 `gate-eval` 都匯入本模組。
+模組提供：系統提示樣板、輸出 schema、`build_request(text)`（產生 16 位十六進位隨機標記、包住原文、回傳 messages 與「原文是否含當次標記」）、`parse_output(raw)`（只做 JSON 解析與列舉、必填欄驗證，回傳 `level`／`categories` 原值或「無效」）、`is_inconsistent(verdict)`（D2）。`build_request` 回傳的「原文含當次標記」旗標由 `risk-gate-mvp` D7 的呼叫端判讀（該卡原有缺口，列其 followup，本卡不擴）（後續：已由 `prompt-injection-layer` D1 寫死落 `risk-gate-mvp` 合併表第 1a 列）。純函式、無 I/O；Ollama 呼叫仍屬 `risk-gate-mvp` tasks 3.1。探針的 `shipped` 變體與日後 `gate-eval` 都匯入本模組。
 
 - 證偽欄｜屬取捨：提前落一個尚無正式呼叫者的模組；換來「探針實測的就是出貨的提示詞」，避免探針與程式各存一份而漂移（v0.1 → v0.2 探針曾因參數子集不一致誤寫「以相同參數」，見 `risk-gate-mvp` D5）。
 
