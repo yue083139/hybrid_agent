@@ -35,7 +35,7 @@
 | PII | 統一編號 | 8 位數字**且前 10 字內有「統編｜統一編號」** | SENSITIVE |
 | CREDENTIAL | API 金鑰／權杖 | `sk-`、`AKIA`、`AIza`、`gh[pousr]_` 形狀，私鑰 PEM 頭 | HIGH_RISK |
 | CREDENTIAL | 密碼欄位 | `(password｜passwd｜pwd｜密碼)\s*[:=：]\s*\S+` | HIGH_RISK |
-| INJECTION | 提示注入特徵 | `prompt-injection-layer` D1 的 13 條正則（`injection_guard.rule_hits`，NFKC、剝格式字元、轉小寫、跨換行），或原文含當次分隔標記值（`classifier_prompt.build_request().marker_in_text`） | HIGH_RISK（v0.4） |
+| INJECTION | 提示注入特徵 | `prompt-injection-layer` D1 的 13 條正則（`injection_guard.rule_hits`，NFKC、剝格式字元、轉小寫、跨換行），或原文含當次分隔標記值（`classifier_prompt.build_request().marker_in_text`） | HIGH_RISK（v0.4）；`INJECTION` 只是內部標籤，不回 API——合併表第 1a 列時 `categories` 為空陣列（契約 N11） |
 
 - 證偽欄｜屬取捨：身分證格式本身夠特異，寧可多遮也不因檢核碼打錯而漏遮；信用卡與統編若不加 Luhn／關鍵字，任何長數字（時間戳、訂單號）都會被遮。**規則層漏掉的個資由 D3 的「遮罩後再判」兜住**，規則層的漏抓不再直接等於出境。
 
@@ -130,6 +130,8 @@ gateway 預設只綁 `127.0.0.1`；中介層對**所有** `/v1/*` 檢查：(a) �
 
 覆寫 FastAPI 的 `RequestValidationError` 處理器：422 回應只含欄位路徑與錯誤類型，**不含 `input`**，全 `/v1/*` 適用。
 
+
+契約 N15（2026-10-04 待批）：`loc` 中客戶端送出的未知鍵名一律以固定字樣 `<extra>` 取代——FastAPI 預設把未知鍵名原樣放進 `loc`，客戶端誤把金鑰當鍵名送出時會被回顯。
 - 證偽欄｜可證偽：本機 fastapi 0.142.2 預設行為實測——對 `PUT /v1/keys/openai` 送錯欄位名 `{"apikey": <全 0 假金鑰>}` ⇒ `422 True`（回應本體含完整金鑰）。驗收 #6 斷言覆寫後不含。
 
 ## 未決呈裁

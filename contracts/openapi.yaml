@@ -12,6 +12,14 @@
 #   N7 /v1/settings 欄位 high_risk_action、classifier_model
 #   N8 金鑰狀態欄位 provider／configured／last4／updated_at；寫入本體欄位 api_key（writeOnly）
 #   N9 422 本體只含 detail[].loc 與 detail[].type，不含 input 與 msg（D12：msg 可能夾帶輸入片段）
+# 評審返修新增（待負責人批准；批准前同受凍結約束）：
+#   N10 /v1/chat 已判可出境但送不出去：409 KEY_NOT_CONFIGURED、503 VAULT_UNAVAILABLE、502 PROVIDER_ERROR；本體只含 code，不轉傳上游訊息
+#   N11 規則層注入短路（合併表第 1a 列）時 categories 為空陣列；risk-gate-mvp D2 表的 INJECTION 只是內部標籤、不回 API
+#   N12 Span 起訖以 Unicode 碼位計；前端須換算（如 Array.from），不可直接用 UTF-16 字串索引
+#   N13 target.model 限 ^[A-Za-z0-9._:-]{1,128}$——模型 ID 不經判定、部分供應商拼入網址路徑
+#   N14 api_key 至少 20 字元且不含空白——過短時末四碼即等於或近於全文
+#   N15 422 的 loc 中，客戶端送出的未知鍵名一律以固定字樣 "<extra>" 取代，不回顯鍵名
+#   N16 403／415／503 皆回只含 code 的 ErrorBody；Health 封 additionalProperties；ChatResponse 以 allOf 寫入路由不變量
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
@@ -40,6 +48,9 @@ paths:
               schema: { $ref: "#/components/schemas/Health" }
         "503":
           description: 尚未就緒（預熱中或 Ollama 不可用）
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
   /v1/classify:
     post:
       summary: 只判定不回答
@@ -71,7 +82,18 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ChatResponse" }
         "403": { $ref: "#/components/responses/OriginRejected" }
+        "409":
+          description: 已判可出境，但所選雲端供應商未設定金鑰（N10）；未發出任何對外請求
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "502":
+          description: 已判可出境，雲端供應商回錯或無回應（N10）；不轉傳上游訊息（可能含金鑰）
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
   /v1/settings:
     get:
       summary: 目前設定（唯讀；寫入另立卡）
@@ -115,6 +137,9 @@ paths:
         "403": { $ref: "#/components/responses/OriginRejected" }
         "415":
           description: Content-Type 非 application/json
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "503": { $ref: "#/components/responses/VaultUnavailable" }
     delete:
@@ -128,6 +153,9 @@ components:
   responses:
     OriginRejected:
       description: 非本機來源、Host 或 Origin 不在白名單（risk-gate-mvp D11）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
     ValidationError:
       description: 請求格式錯誤；回應不回顯請求內容（risk-gate-mvp D12）
       content:
@@ -135,9 +163,13 @@ components:
           schema: { $ref: "#/components/schemas/ValidationErrorBody" }
     VaultUnavailable:
       description: 金鑰庫停用（主密鑰來源不可用或後端故障，api-key-vault D1）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
   schemas:
     Health:
       type: object
+      additionalProperties: false
       required: [status, version]
       properties:
         status: { type: string, enum: [ok] }
@@ -164,7 +196,10 @@ components:
       required: [provider, model]
       properties:
         provider: { $ref: "#/components/schemas/Provider" }
-        model: { type: string, minLength: 1, description: 供應商的模型 ID；清單由 provider-adapters 卡提供 }
+        model:
+          type: string
+          pattern: "^[A-Za-z0-9._:-]{1,128}$"
+          description: 供應商的模型 ID；不經判定、部分供應商拼入網址路徑，故限字元集（N13）；清單由 provider-adapters 卡提供
     Provider:
       type: string
       enum: [openai, gemini, anthropic, ollama]
@@ -176,6 +211,7 @@ components:
       enum: [SAFE, SENSITIVE, HIGH_RISK]
     Category:
       type: string
+      description: 規則層注入短路（合併表第 1a 列）時 categories 為空陣列；INJECTION 不回 API（N11）
       enum: [PII, CONTRACT, COMPANY_CONFIDENTIAL, CREDENTIAL, NONE]
     Route:
       type: string
@@ -200,7 +236,7 @@ components:
       type: object
       additionalProperties: false
       required: [start, end, type]
-      description: 規則層命中片段在原文中的位置（碼位、左閉右開）；不含原文
+      description: 規則層命中片段在原文中的位置（Unicode 碼位、左閉右開）；不含原文。前端須以碼位換算（如 Array.from），不可直接用 UTF-16 索引（N12）
       properties:
         start: { type: integer, minimum: 0 }
         end: { type: integer, minimum: 1 }
@@ -221,6 +257,18 @@ components:
       type: object
       additionalProperties: false
       required: [answer, level, categories, spans, reason_code, route, requested_provider]
+      allOf:
+        # 路由不變量（N16）：違反任一條即實作錯誤，契約測試據此判紅
+        - if: { properties: { level: { const: HIGH_RISK } } }
+          then: { properties: { route: { enum: [LOCAL, BLOCK] } } }
+        - if: { properties: { level: { const: SENSITIVE } } }
+          then: { properties: { route: { enum: [CLOUD_MASKED, LOCAL, BLOCK] } } }
+        - if: { properties: { route: { const: BLOCK } } }
+          then: { properties: { answer: { type: "null" } } }
+        - if: { properties: { route: { enum: [CLOUD, CLOUD_MASKED] } } }
+          then: { properties: { answer: { type: string } } }
+        - if: { properties: { requested_provider: { const: ollama } } }
+          then: { properties: { route: { enum: [LOCAL, BLOCK] } } }
       properties:
         answer:
           type: [string, "null"]
@@ -243,7 +291,12 @@ components:
       additionalProperties: false
       required: [api_key]
       properties:
-        api_key: { type: string, minLength: 1, writeOnly: true }
+        api_key:
+          type: string
+          minLength: 20
+          pattern: '^\S+$'
+          writeOnly: true
+          description: 至少 20 字元且不含空白（N14），避免末四碼等於或近於全文
     KeyStatus:
       type: object
       additionalProperties: false
@@ -259,6 +312,15 @@ components:
       required: [keys]
       properties:
         keys: { type: array, items: { $ref: "#/components/schemas/KeyStatus" } }
+    ErrorBody:
+      type: object
+      additionalProperties: false
+      required: [code]
+      description: 只含錯誤碼，不含請求內容、上游訊息或金鑰（N10、N16）
+      properties:
+        code:
+          type: string
+          enum: [ORIGIN_REJECTED, UNSUPPORTED_MEDIA_TYPE, VAULT_UNAVAILABLE, KEY_NOT_CONFIGURED, PROVIDER_ERROR, NOT_READY]
     ValidationErrorBody:
       type: object
       additionalProperties: false
@@ -271,5 +333,8 @@ components:
             additionalProperties: false
             required: [loc, type]
             properties:
-              loc: { type: array, items: { type: [string, integer] } }
+              loc:
+                type: array
+                items: { type: [string, integer] }
+                description: 客戶端送出的未知鍵名以固定字樣 "<extra>" 取代，不回顯（N15）
               type: { type: string }
