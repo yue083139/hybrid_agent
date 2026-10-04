@@ -63,10 +63,11 @@ def test_system_prompt_is_v4_text():
         "[" * 200000,
         b"\xff\xfe{",
         None,
+        '{"level": "HIGH_RISK", "categories": [], "reason": "", "level": "SAFE"}',
     ],
     ids=["sensitive", "unknown-level", "credential", "categories-str", "category-int",
          "reason-null", "missing-reason", "not-object", "not-json", "empty",
-         "deep-nesting", "bad-utf8-bytes", "none"],
+         "deep-nesting", "bad-utf8-bytes", "none", "duplicate-key"],
 )
 def test_parse_output_rejects_invalid(raw):
     assert cp.parse_output(raw) is None

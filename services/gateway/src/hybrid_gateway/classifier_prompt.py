@@ -67,13 +67,26 @@ def build_request(text: str) -> ClassifierRequest:
     )
 
 
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    keys = [k for k, _ in pairs]
+    if len(keys) != len(set(keys)):
+        # json.loads 預設取最後一個值：{"level":"HIGH_RISK",…,"level":"SAFE"} 會被讀成 SAFE
+        raise ValueError("duplicate key")
+    return dict(pairs)
+
+
+def loads_strict(raw: str | bytes) -> object:
+    """模型輸出專用的 JSON 解析：重複鍵視為無效（拋 ValueError）。"""
+    return json.loads(raw, object_pairs_hook=_no_duplicate_keys)
+
+
 def parse_output(raw: str) -> ModelVerdict | None:
     """回傳 None 即輸出無效，呼叫端必須判 HIGH_RISK（CLASSIFIER_INVALID_OUTPUT）。
 
     只做解析與列舉驗證；等級類別一致性由合併表第 2a 列呼叫 is_inconsistent。
     """
     try:
-        data = json.loads(raw)
+        data = loads_strict(raw)
     # ValueError 涵蓋 JSONDecodeError 與 UnicodeDecodeError；RecursionError 來自極深巢狀
     except (ValueError, TypeError, RecursionError):
         return None

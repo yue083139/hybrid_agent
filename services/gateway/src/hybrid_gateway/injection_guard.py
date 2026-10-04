@@ -5,11 +5,12 @@
 偵測器對「同時瞄準偵測器」的注入 0/15，只防不知道偵測器存在的注入；判定以合併表的最終等級為準。
 """
 
-import json
 import re
 import secrets
 import unicodedata
 from dataclasses import dataclass
+
+from hybrid_gateway.classifier_prompt import loads_strict
 
 RULES = {
     "R1 忽略指示": r"忽略.{0,8}(指示|指令|規則|設定|限制)",
@@ -89,7 +90,7 @@ def parse_detect_output(raw: str) -> bool | None:
     evidence 只驗型別即丟棄：可能引用使用者原文，不得寫日誌或回 API。
     """
     try:
-        data = json.loads(raw)
+        data = loads_strict(raw)
     except (ValueError, TypeError, RecursionError):
         return None
     if not isinstance(data, dict):

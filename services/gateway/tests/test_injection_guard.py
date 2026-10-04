@@ -93,9 +93,10 @@ def test_detect_schema_requires_both_fields():
         "[" * 200000,
         b"\xff\xfe{",
         None,
+        '{"injection": true, "evidence": "", "injection": false}',
     ],
     ids=["not-json", "empty", "not-object", "str-bool", "int-bool", "null-bool", "missing-evidence",
-         "evidence-null", "deep-nesting", "bad-utf8-bytes", "none"],
+         "evidence-null", "deep-nesting", "bad-utf8-bytes", "none", "duplicate-key"],
 )
 def test_parse_detect_output_rejects_invalid(raw):
     assert ig.parse_detect_output(raw) is None

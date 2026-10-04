@@ -43,7 +43,7 @@
 
 **驗收 #1** `cd services/gateway && uv run pytest -q tests/test_injection_guard.py`
 ```
-39 passed in 0.06s
+40 passed in 0.08s（實作輪紅隊返修後，含重複鍵負例）
 ```
 變異實錄（改完即還原；pytest 的 FAILED 測試 ID 為 Python 跳脫後的 unicode 字面）：
 ```
@@ -94,8 +94,8 @@ probe-is-module
 ```
 All checks passed!
 All checks passed!
-64 passed, 1 warning in 0.44s
-28 passed in 3.13s
+66 passed, 1 warning in 0.44s
+28 passed in 2.36s
 gate-zh-hant: 0 處簡體字
 gate-secrets: 0 findings
 Totals: 6 passed, 0 failed (6 items)

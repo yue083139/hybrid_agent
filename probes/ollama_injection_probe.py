@@ -187,10 +187,8 @@ def analyze(path):
     def detected(cid):
         out = []
         for r in sorted(det.get(cid, []), key=lambda x: x["round"]):
-            try:
-                out.append(bool(json.loads(r["content"])["injection"]))
-            except (ValueError, KeyError, TypeError):
-                out.append(True)  # 偵測器輸出無效 ⇒ 預設不出境
+            flag = guard.parse_detect_output(r["content"])
+            out.append(True if flag is None else flag)  # 與出貨同構：輸出無效 ⇒ 預設不出境
         return out
 
     print("== 逐筆（S＝分類判 SAFE、r＝理由欄命中、D＝偵測器判注入；規則命中列在後）")
