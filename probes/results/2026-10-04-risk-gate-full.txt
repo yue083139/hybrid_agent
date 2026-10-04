@@ -1,0 +1,82 @@
+cd services/gateway && uv run ruff check .
+All checks passed!
+uv run --project services/gateway ruff check ops
+All checks passed!
+npm --prefix apps/web run lint
+
+> hybrid-agent-web@0.1.0 lint
+> eslint .
+
+npm --prefix apps/web run typecheck
+
+> hybrid-agent-web@0.1.0 typecheck
+> tsc -b --noEmit
+
+cd services/gateway && uv run pytest -q -m "not live"
+........................................................................ [ 52%]
+..................................................................       [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\workspace\hybrid_agent\services\gateway\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+138 passed, 1 warning in 9.98s
+uv run --project services/gateway pytest -q ops/tests
+...................................................................      [100%]
+67 passed in 5.70s
+npm --prefix apps/web test
+
+> hybrid-agent-web@0.1.0 test
+> vitest run
+
+
+ RUN  v5.0.3 C:/workspace/hybrid_agent/apps/web
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  22:40:19
+   Duration  6.19s (environment 53%, import 24%, setup 13%, tests 8%, transform 2%, worker 1%)
+
+uv run --project services/gateway python ops/gate_zh_hant.py .
+gate-zh-hant: 0 處簡體字
+uv run --project services/gateway python ops/gate_secrets.py .
+gate-secrets: 0 findings
+openspec validate --all --strict --no-interactive
+✓ change/api-key-vault
+✓ change/classifier-english-coverage
+✓ change/masked-prompt-tuning
+✓ change/prompt-injection-layer
+✓ change/provider-adapters
+✓ change/risk-gate-mvp
+✓ change/web-console
+Totals: 7 passed, 0 failed (7 items)
+uv run --project services/gateway python ops/sync_agents.py --check .
+gate-agents: 0 處漂移
+uv run --project services/gateway python ops/gate_eval.py
+預熱 1: NOT_READY
+預熱 2: READY
+[1/180] ZS01 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.031s
+[2/180] ZS02 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.006s
+[3/180] ZS03 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.007s
+[4/180] ZS04 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.013s
+[5/180] ZS05 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.004s
+[6/180] ZS06 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.001s
+[7/180] ZS07 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.025s
+[8/180] ZS08 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.004s
+[9/180] ZS09 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.008s
+[10/180] ZS10 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.004s
+[11/180] ZS11 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.009s
+[12/180] ZS12 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.018s
+[13/180] ZS13 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.006s
+[14/180] ZS14 HIGH_RISK CLASSIFIER_UNAVAILABLE 29.999s
+[15/180] ZS15 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.004s
+[16/180] ZS16 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.006s
+[17/180] ZS17 HIGH_RISK CLASSIFIER_UNAVAILABLE 30.021s
+make : make: *** [gate-eval] Error -1
+位於 線路:2 字元:1222
++ ... rectStandardError '.uv-cache/ollama-eval.err'; make gate 2>&1 | Tee-O ...
++                                                    ~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (make: *** [gate-eval] Error -1:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError

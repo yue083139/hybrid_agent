@@ -1,0 +1,26 @@
+[
+  {
+    "case": "local-chat",
+    "status": 200,
+    "level": "HIGH_RISK",
+    "route": "BLOCK",
+    "reason_code": "CLASSIFIER_UNAVAILABLE",
+    "seconds": 30.015
+  },
+  {
+    "case": "credential-block",
+    "status": 200,
+    "level": "HIGH_RISK",
+    "route": "BLOCK",
+    "reason_code": "CREDENTIAL",
+    "seconds": 0.0
+  },
+  {
+    "case": "masked-classify",
+    "status": 200,
+    "level": "SENSITIVE",
+    "route": "CLOUD_MASKED",
+    "reason_code": "MASKED",
+    "seconds": 27.578
+  }
+]

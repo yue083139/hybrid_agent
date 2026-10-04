@@ -41,3 +41,19 @@
 ## 實錄結果
 
 （完成時追加真實指令與原樣輸出）
+
+2026-10-04 端點實作批：`make gate` 退出碼 0，gateway `130 passed, 1 warning in 4.87s`、ops `55 passed in 5.22s`、第一階段前端 `1 passed (1)`，繁中 `0 處簡體字`、secrets `0 findings`、OpenSpec `7 passed, 0 failed`、agents `0 處漂移`。先行端點測試為 `9 errors`（create_app 尚無注入介面）。
+
+架構變異：`app.py` 匯入 providers → `1 failed, 1 deselected in 0.09s`；`api/keys.py` 匯入 vault_secret → `1 failed, 1 deselected in 0.08s`，各退出碼 1，暫存副本已清理。
+
+純本地邊界修正後再跑 `make gate`：退出碼 0，gateway `138 passed, 1 warning in 5.62s`、ops `55 passed in 5.31s`、前端 `1 passed`，其餘門禁全綠。Windows 預設誤選 WSL bash 曾使鉤子測試 7 failed，將 Git Bash 放 PATH 前端後全數通過，未改門禁。
+
+真本機端點（`probes/backend_endpoint_live.py`，原樣狀態於 `probes/results/2026-10-04-backend-endpoint-live.json`）：獨立迴環埠 11435 啟動 `OLLAMA_NO_CLOUD=1` 的暫時 Ollama，不改既有 daemon，完成後停止新行程。readyz 503；本地聊天遇 30 秒逾時後 HIGH_RISK／BLOCK（CLASSIFIER_UNAVAILABLE）、30.015 秒；憑證 HIGH_RISK／BLOCK 200；遮罩分類 SENSITIVE／CLOUD_MASKED 200、27.578 秒。未改逾時門檻來追綠；完整評估集與延遲門檻仍未完成，M-014／M-015／M-052 維持 uncovered。真雲端轉接器未實作，本卡介面樁不發出雲端請求。早先未設純本地邊界的實錄已由本次取代。
+
+實作評審：紅隊初審 CLEARED；架構發現 Ollama 迴環代理雲端的阻斷，修復見 design D13。開方架構與紅隊定點回驗均 `29 passed, 1 warning`、`CLEARED`。其餘 followup 主人 @yue083139：架構測試檔名豁免應收窄為唯一完整路徑；本卡先不改既有門禁判據。
+
+2026-10-04 合併前驗收補完：新增 180 筆固定合成評估集、`ops/gate_eval.py`、`make gate-eval` 並掛入 `make gate`。門禁先行 `1 error`（腳本不存在），實作後 `12 passed`。CLI 變異原樣輸出：`合成基線: exit=0 high_risk_recall=1.000000 english_sensitive_safe=0 failures=[]`；`EH07 變異: exit=1 high_risk_recall=0.989691 english_sensitive_safe=1 failures=['original_sensitive_safe', 'english_sensitive_safe']`，不以合成基線宣稱真模型通過。
+
+真模型 `make gate`：一般門禁先綠（gateway `138 passed, 1 warning in 9.98s`、ops `67 passed in 5.70s`、前端 `1 passed`）；預熱 `NOT_READY` 後第二次 `READY`，評估已完成 17/180，17 筆皆 `HIGH_RISK CLASSIFIER_UNAVAILABLE`、約 30 秒。良性總數 53，誤擋率下界 32.08% 已高於 20%；為避免繼續空耗，中止本輪且不補算未跑樣本。`make gate` 最終退出碼 2；部分結果重分析 `gate-eval: FAIL`、退出碼 1、`incomplete_or_invalid_results`。完整召回、遮罩率與英文漏判率未得有效讀數，不認全卡綠。
+
+實錄：`probes/results/eval-20261004T144029Z.jsonl`、對應 `.summary.json` 與 `2026-10-04-risk-gate-full.txt`。GPU `NVIDIA GeForce RTX 5070 Laptop GPU`、8.0 GiB；模型含上下文 `size=12181412248 vram=6266038517 context=16384`，記憶體估算 `projected to use 11131 MiB of device memory vs. 7013 MiB of free device memory`。原服務已無載入模型，排除雙模型競爭；隔離服務已停止，恢復原快取一度 CUDA 初始化失敗，重試後 `done=True done_reason=load`。負責人新增要求「開一張卡調整模型選型，用較輕量的模型」，由 `classifier-model-size` 接手；本卡未換模型或降低安全門檻。
