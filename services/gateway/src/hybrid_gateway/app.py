@@ -1,17 +1,86 @@
+import asyncio
+import logging
+import secrets
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from hybrid_gateway import __version__
+from hybrid_gateway.api_guard import OriginGuard, validation_no_echo
+from hybrid_gateway.config import Settings, get_settings
+from hybrid_gateway.egress import DispatchFailure, dispatch
+from hybrid_gateway.models import ChatRequest, ChatResponse, ClassifyRequest, ClassifyResponse
+from hybrid_gateway.ollama_client import OllamaClient
+from hybrid_gateway.risk import classify
 
 # src/hybrid_gateway/app.py → 倉根 apps/web/dist（npm run build 產出）
 DEFAULT_WEB_DIST = Path(__file__).resolve().parents[4] / "apps" / "web" / "dist"
 
 
-def create_app(web_dist: Path | None = DEFAULT_WEB_DIST) -> FastAPI:
-    app = FastAPI(title="hybrid_agent gateway", version=__version__)
+def create_app(
+    web_dist: Path | None = DEFAULT_WEB_DIST, *, settings: Settings | None = None, ollama_transport=None
+) -> FastAPI:
+    settings = settings or get_settings()
+    ollama = OllamaClient(settings.ollama_base_url, settings.ollama_classifier_model, ollama_transport)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        warmup = asyncio.create_task(ollama.warmup())
+        # 先啟動 HTTP；預熱中 readyz 為 503，不阻塞行程存活端點。
+        await asyncio.sleep(0)
+        yield
+        warmup.cancel()
+        with suppress(asyncio.CancelledError):
+            await warmup
+        await ollama.client.aclose()
+
+    app = FastAPI(title="hybrid_agent gateway", version=__version__, lifespan=lifespan)
+    app.state.ollama = ollama
+    app.state.settings = settings
+    app.state.vault = None
+    app.add_middleware(OriginGuard, settings=settings)
+    app.add_exception_handler(RequestValidationError, validation_no_echo)
+
+    @app.get("/readyz")
+    def readyz():
+        return (
+            {"status": "ok", "version": __version__}
+            if ollama.ready
+            else JSONResponse({"code": "NOT_READY"}, status_code=503)
+        )
+
+    @app.get("/v1/settings")
+    def current_settings():
+        return {
+            "high_risk_action": settings.high_risk_action,
+            "classifier_model": settings.ollama_classifier_model,
+        }
+
+    @app.post("/v1/classify", response_model=ClassifyResponse)
+    async def classify_request(body: ClassifyRequest):
+        decision = await classify(body.text, ollama, settings.high_risk_action)
+        return decision.result
+
+    @app.post("/v1/chat", response_model=ChatResponse)
+    async def chat(body: ChatRequest):
+        decision = await classify(body.message, ollama, settings.high_risk_action)
+        try:
+            result = await dispatch(decision, body.message, body.target, ollama, vault=app.state.vault)
+        except DispatchFailure as e:
+            return JSONResponse({"code": e.code}, status_code=e.status)
+        logging.getLogger("hybrid_gateway.request").info(
+            "id=%s level=%s categories=%s reason_code=%s route=%s",
+            secrets.token_hex(8),
+            result.level,
+            ",".join(result.categories),
+            result.reason_code,
+            result.route,
+        )
+        return result
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:

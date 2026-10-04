@@ -41,3 +41,13 @@
 ## 實錄結果
 
 （完成時追加真實指令與原樣輸出）
+
+2026-10-04 端點實作批：`make gate` 退出碼 0，gateway `130 passed, 1 warning in 4.87s`、ops `55 passed in 5.22s`、第一階段前端 `1 passed (1)`，繁中 `0 處簡體字`、secrets `0 findings`、OpenSpec `7 passed, 0 failed`、agents `0 處漂移`。先行端點測試為 `9 errors`（create_app 尚無注入介面）。
+
+架構變異：`app.py` 匯入 providers → `1 failed, 1 deselected in 0.09s`；`api/keys.py` 匯入 vault_secret → `1 failed, 1 deselected in 0.08s`，各退出碼 1，暫存副本已清理。
+
+純本地邊界修正後再跑 `make gate`：退出碼 0，gateway `138 passed, 1 warning in 5.62s`、ops `55 passed in 5.31s`、前端 `1 passed`，其餘門禁全綠。Windows 預設誤選 WSL bash 曾使鉤子測試 7 failed，將 Git Bash 放 PATH 前端後全數通過，未改門禁。
+
+真本機端點（`probes/backend_endpoint_live.py`，原樣狀態於 `probes/results/2026-10-04-backend-endpoint-live.json`）：獨立迴環埠 11435 啟動 `OLLAMA_NO_CLOUD=1` 的暫時 Ollama，不改既有 daemon，完成後停止新行程。readyz 503；本地聊天遇 30 秒逾時後 HIGH_RISK／BLOCK（CLASSIFIER_UNAVAILABLE）、30.015 秒；憑證 HIGH_RISK／BLOCK 200；遮罩分類 SENSITIVE／CLOUD_MASKED 200、27.578 秒。未改逾時門檻來追綠；完整評估集與延遲門檻仍未完成，M-014／M-015／M-052 維持 uncovered。真雲端轉接器未實作，本卡介面樁不發出雲端請求。早先未設純本地邊界的實錄已由本次取代。
+
+實作評審：紅隊初審 CLEARED；架構發現 Ollama 迴環代理雲端的阻斷，修復見 design D13。開方架構與紅隊定點回驗均 `29 passed, 1 warning`、`CLEARED`。其餘 followup 主人 @yue083139：架構測試檔名豁免應收窄為唯一完整路徑；本卡先不改既有門禁判據。

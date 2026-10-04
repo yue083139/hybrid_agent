@@ -34,7 +34,7 @@ def test_routes_registered_after_create_app_still_reachable(tmp_path):
     def late() -> dict[str, str]:
         return {"ok": "yes"}
 
-    r = TestClient(app).get("/v1/late")
+    r = TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 1)).get("/v1/late")
     assert r.status_code == 200 and r.json() == {"ok": "yes"}
 
 

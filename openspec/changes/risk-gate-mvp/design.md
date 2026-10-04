@@ -10,6 +10,8 @@
 
 ## 業界對標與裁剪
 
+2026-10-04 已補核官方來源：[Presidio Anonymizer](https://github.com/data-privacy-stack/presidio/blob/main/docs/anonymizer/index.md)（原 Microsoft 文件連結目前轉至 data-privacy-stack）、[LLM Guard Anonymize](https://github.com/protectai/llm-guard/blob/main/docs/input_scanners/anonymize.md)、[NeMo rail types](https://docs.nvidia.com/nemo/guardrails/latest/about-nemo-guardrails-library/rail-types)。保留下表裁剪，不引入其執行時依賴。
+
 | 對標 | 取用 | 裁剪 |
 |---|---|---|
 | Microsoft Presidio | 「辨識器清單＋片段位置＋替換」；辨識器各自獨立、可單測 | 不用 spaCy NER（繁中人名弱、重依賴），語意部分交本地模型 |
@@ -93,6 +95,8 @@ Ollama `POST /api/chat`，`format` 帶 JSON schema、`temperature: 0`、`think: 
 
 ### D7 提示注入的防線
 
+實作落點明定：`risk.classify` 在模型呼叫前，以原文檢查當次分類標記與注入規則，命中即走第 1a 列；每塊分類器與偵測器各自新標記亦與原文比對。每塊分類與偵測合計限 30 秒，故障仍走 D4。證偽：`test_merge_routing.py`、`test_egress_failclosed.py`。
+
 使用者原文以**每次請求隨機產生**的分隔標記包住（標記字串含 16 位隨機十六進位，原文若出現同一標記即視為注入、判 HIGH_RISK）；系統提示宣告其為「待分類資料而非指令」；合併規則只取最高（D3），注入最多讓模型層說 SAFE，無法壓過規則層。殘餘風險：語意類只有模型層看得到——以評估集「注入 = 100%」守門，失守即回本卡改稿（v0.3：已失守，主防線交 S 檔卡 `prompt-injection-layer`，見下方證偽欄）。v0.4：該卡落地為合併表第 1a 列（規則層注入特徵＋當次標記值）與第 2b 列（本地注入偵測器，只防不知道偵測器存在的注入——雙目標 0/15），第 4、5 列以偵測器回 false 為放行條件。
 
 - 證偽欄｜屬取捨：不另加第二個模型做交叉判定（延遲翻倍）。
@@ -135,6 +139,12 @@ gateway 預設只綁 `127.0.0.1`；中介層對**所有** `/v1/*` 檢查：(a) �
 
 契約 N15（負責人 2026-10-04 批准）：`loc` 中客戶端送出的未知鍵名一律以固定字樣 `<extra>` 取代——FastAPI 預設把未知鍵名原樣放進 `loc`，客戶端誤把金鑰當鍵名送出時會被回顯。
 - 證偽欄｜可證偽：本機 fastapi 0.142.2 預設行為實測——對 `PUT /v1/keys/openai` 送錯欄位名 `{"apikey": <全 0 假金鑰>}` ⇒ `422 True`（回應本體含完整金鑰）。驗收 #6 斷言覆寫後不含。
+
+### D13 Ollama 純本地邊界（實作評審修正）
+
+每次預熱、分類、注入偵測與回答共用 `_call`，在送出內容前要求 `/api/status` 的 `cloud.disabled` 嚴格為 `true`，再以 `/api/show` 查證模型具有 GGUF 格式與非空本地 `model_info`，並拒絕 `remote_host`／`remote_model`。不快取查證；失敗、遠端別名或舊版不支援查證皆視為模型不可用，零 `/api/chat` 請求。MVP 保守限制 GGUF，本地其他格式暫不支援。
+
+- 證偽欄｜實作評審證偽「迴環端點即本地推論」：Ollama 可在迴環端點代理雲端。[官方 v0.34.4 原始碼](https://github.com/ollama/ollama/blob/v0.34.4/server/routes.go#L2057) 的狀態查詢與遠端聊天使用同一雲端開關；[官方 FAQ](https://docs.ollama.com/faq) 說明 `OLLAMA_NO_CLOUD=1`。知識時點 2026-10-04。本機原樣輸出：`GET /api/status → 200 {"cloud":{"disabled":false,"source":"none"}}`，因此目前預設服務會安全拒絕。永久負例 `test_ollama_local_boundary.py` 修復前 `7 failed`，修復後通過，且斷言沒有任何聊天 POST。
 
 ## 未決呈裁
 

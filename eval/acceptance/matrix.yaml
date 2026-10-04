@@ -2,6 +2,46 @@
 # 規則見 docs/discipline-precedents.md「提案品質准入六條（正文）」第 6 條。
 # 欄位：id / 聲明 / 守門（make 目標或測試路徑）/ 狀態（covered | partial | uncovered）/ 卡
 rows:
+  - id: M-010
+    聲明: 最終分級按合併表，規則憑證與注入短路，模型 SAFE 類別矛盾升高危
+    守門: services/gateway/tests/test_merge_routing.py；services/gateway/tests/test_risk_endpoints.py
+    狀態: covered
+    卡: risk-gate-mvp
+  - id: M-011
+    聲明: 敏感請求只將遮罩後文字送轉接器，回應在本機還原
+    守門: services/gateway/tests/test_rules_masking.py；services/gateway/tests/test_merge_routing.py
+    狀態: covered
+    卡: risk-gate-mvp
+  - id: M-012
+    聲明: 分類器與注入偵測器故障時雲端呼叫零次
+    守門: services/gateway/tests/test_egress_failclosed.py
+    狀態: covered
+    卡: risk-gate-mvp
+  - id: M-013
+    聲明: providers 與 vault_secret 只准 egress 匯入，兩次變異使門禁紅
+    守門: services/gateway/tests/test_architecture.py；probes/architecture_mutation_probe.py
+    狀態: covered
+    卡: risk-gate-mvp
+  - id: M-014
+    聲明: 熱機短輸入與單塊 P95 不超過十秒
+    守門: make gate-eval（尚未落地）
+    狀態: uncovered
+    卡: risk-gate-mvp
+  - id: M-015
+    聲明: 完整合成評估集通過 D6 全部門檻
+    守門: make gate-eval（尚未落地）
+    狀態: uncovered
+    卡: risk-gate-mvp
+  - id: M-016
+    聲明: 所有 v1 端點拒絕非迴環與不允許的 Host 或 Origin
+    守門: services/gateway/tests/test_origin_guard.py；services/gateway/tests/test_risk_endpoints.py
+    狀態: covered
+    卡: risk-gate-mvp
+  - id: M-017
+    聲明: 驗證錯誤只回 loc 與 type，未知鍵名不回顯
+    守門: services/gateway/tests/test_risk_endpoints.py
+    狀態: covered
+    卡: risk-gate-mvp
   - id: M-052
     聲明: 英文敏感評估樣本（含 EH07）最終判 SAFE 筆數為 0，才准出境上線
     守門: make gate-eval
