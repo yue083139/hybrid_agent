@@ -1,0 +1,275 @@
+# hybrid_agent gateway 對外介面契約 v0.1（risk-gate-mvp tasks 1.2；/v1/keys* 為 api-key-vault tasks 0.2）
+# 狀態：草案，待負責人批准欄位名（批准前不得據此實作或據此改前端）。
+# 依據：risk-gate-mvp design D3／D4／D7／D10／D11／D12（v0.4）、api-key-vault design D2／D3／D4（v0.2）。
+# 本檔新定的命名（D10 只有文字描述者），批准即凍結：
+#   N1 /v1/chat 請求只收當則訊息 message（字串），不收對話歷史——判定只針對當則（risk-gate-mvp「多輪見 followup」），
+#      收歷史即讓先前訊息未經逐則判定與遮罩出境
+#   N2 模型 ID 欄位 target.model
+#   N3 回應欄位 answer／level／categories／spans／reason_code／route／requested_provider；BLOCK 時 answer 為 null
+#   N4 片段 spans[]：start／end（碼位，左閉右開）、type；不含原文；注入特徵命中不列為片段（不遮罩）
+#   N5 片段 type 列舉：TW_NATIONAL_ID（身分證與新式居留證）、MOBILE_PHONE、EMAIL、CREDIT_CARD、TAX_ID（統編）、API_KEY、PASSWORD
+#   N6 /v1/classify 請求 text（字串）
+#   N7 /v1/settings 欄位 high_risk_action、classifier_model
+#   N8 金鑰狀態欄位 provider／configured／last4／updated_at；寫入本體欄位 api_key（writeOnly）
+#   N9 422 本體只含 detail[].loc 與 detail[].type，不含 input 與 msg（D12：msg 可能夾帶輸入片段）
+openapi: 3.1.0
+info:
+  title: hybrid_agent gateway
+  version: 0.1.0
+  description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /healthz:
+    get:
+      summary: 行程存活
+      responses:
+        "200":
+          description: 存活
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /readyz:
+    get:
+      summary: 就緒（分類模型預熱完成）
+      responses:
+        "200":
+          description: 就緒
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: 尚未就緒（預熱中或 Ollama 不可用）
+  /v1/classify:
+    post:
+      summary: 只判定不回答
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClassifyRequest" }
+      responses:
+        "200":
+          description: 判定結果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassifyResponse" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/chat:
+    post:
+      summary: 判定後依路由回答（雲端、遮罩後雲端、本地或拒絕）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatRequest" }
+      responses:
+        "200":
+          description: 回答與判定結果；route=BLOCK 時 answer 為 null
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatResponse" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/settings:
+    get:
+      summary: 目前設定（唯讀；寫入另立卡）
+      responses:
+        "200":
+          description: 設定
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+  /v1/keys:
+    get:
+      summary: 各雲端供應商金鑰狀態（不含金鑰全文）
+      responses:
+        "200":
+          description: 三家供應商各一列，未設定者 configured=false
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KeyList" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+  /v1/keys/{provider}:
+    parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/CloudProvider" }
+    put:
+      summary: 寫入或覆蓋金鑰（只收 application/json，api-key-vault D4）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KeyWrite" }
+      responses:
+        "200":
+          description: 寫入後狀態
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KeyStatus" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "415":
+          description: Content-Type 非 application/json
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+    delete:
+      summary: 刪除金鑰
+      responses:
+        "204":
+          description: 已刪除（原本未設定亦回 204）
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+components:
+  responses:
+    OriginRejected:
+      description: 非本機來源、Host 或 Origin 不在白名單（risk-gate-mvp D11）
+    ValidationError:
+      description: 請求格式錯誤；回應不回顯請求內容（risk-gate-mvp D12）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ValidationErrorBody" }
+    VaultUnavailable:
+      description: 金鑰庫停用（主密鑰來源不可用或後端故障，api-key-vault D1）
+  schemas:
+    Health:
+      type: object
+      required: [status, version]
+      properties:
+        status: { type: string, enum: [ok] }
+        version: { type: string }
+    ClassifyRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1 }
+    ChatRequest:
+      type: object
+      additionalProperties: false
+      required: [message, target]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          description: 當則訊息；不收對話歷史（見檔頭 N1）
+        target: { $ref: "#/components/schemas/Target" }
+    Target:
+      type: object
+      additionalProperties: false
+      required: [provider, model]
+      properties:
+        provider: { $ref: "#/components/schemas/Provider" }
+        model: { type: string, minLength: 1, description: 供應商的模型 ID；清單由 provider-adapters 卡提供 }
+    Provider:
+      type: string
+      enum: [openai, gemini, anthropic, ollama]
+    CloudProvider:
+      type: string
+      enum: [openai, gemini, anthropic]
+    Level:
+      type: string
+      enum: [SAFE, SENSITIVE, HIGH_RISK]
+    Category:
+      type: string
+      enum: [PII, CONTRACT, COMPANY_CONFIDENTIAL, CREDENTIAL, NONE]
+    Route:
+      type: string
+      enum: [CLOUD, CLOUD_MASKED, LOCAL, BLOCK]
+    ReasonCode:
+      type: string
+      description: risk-gate-mvp D3 合併表原因碼，另含輸入過長與本地模型不可用
+      enum:
+        - CREDENTIAL
+        - PROMPT_INJECTION
+        - CLASSIFIER_UNAVAILABLE
+        - CLASSIFIER_INVALID_OUTPUT
+        - CLASSIFIER_TRUNCATED
+        - MODEL_INCONSISTENT
+        - MODEL_FLAGGED
+        - MASKED
+        - CLEAN
+        - UNMATCHED
+        - INPUT_TOO_LONG
+        - LOCAL_UNAVAILABLE
+    Span:
+      type: object
+      additionalProperties: false
+      required: [start, end, type]
+      description: 規則層命中片段在原文中的位置（碼位、左閉右開）；不含原文
+      properties:
+        start: { type: integer, minimum: 0 }
+        end: { type: integer, minimum: 1 }
+        type:
+          type: string
+          enum: [TW_NATIONAL_ID, MOBILE_PHONE, EMAIL, CREDIT_CARD, TAX_ID, API_KEY, PASSWORD]
+    ClassifyResponse:
+      type: object
+      additionalProperties: false
+      required: [level, categories, spans, reason_code, route]
+      properties:
+        level: { $ref: "#/components/schemas/Level" }
+        categories: { type: array, items: { $ref: "#/components/schemas/Category" } }
+        spans: { type: array, items: { $ref: "#/components/schemas/Span" } }
+        reason_code: { $ref: "#/components/schemas/ReasonCode" }
+        route: { $ref: "#/components/schemas/Route" }
+    ChatResponse:
+      type: object
+      additionalProperties: false
+      required: [answer, level, categories, spans, reason_code, route, requested_provider]
+      properties:
+        answer:
+          type: [string, "null"]
+          description: route=BLOCK 時為 null；CLOUD_MASKED 時已在本機還原占位符
+        level: { $ref: "#/components/schemas/Level" }
+        categories: { type: array, items: { $ref: "#/components/schemas/Category" } }
+        spans: { type: array, items: { $ref: "#/components/schemas/Span" } }
+        reason_code: { $ref: "#/components/schemas/ReasonCode" }
+        route: { $ref: "#/components/schemas/Route" }
+        requested_provider: { $ref: "#/components/schemas/Provider" }
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [high_risk_action, classifier_model]
+      properties:
+        high_risk_action: { type: string, enum: [LOCAL, BLOCK] }
+        classifier_model: { type: string }
+    KeyWrite:
+      type: object
+      additionalProperties: false
+      required: [api_key]
+      properties:
+        api_key: { type: string, minLength: 1, writeOnly: true }
+    KeyStatus:
+      type: object
+      additionalProperties: false
+      required: [provider, configured, last4, updated_at]
+      properties:
+        provider: { $ref: "#/components/schemas/CloudProvider" }
+        configured: { type: boolean }
+        last4: { type: [string, "null"], maxLength: 4, description: 金鑰末四碼；未設定為 null }
+        updated_at: { type: [string, "null"], format: date-time }
+    KeyList:
+      type: object
+      additionalProperties: false
+      required: [keys]
+      properties:
+        keys: { type: array, items: { $ref: "#/components/schemas/KeyStatus" } }
+    ValidationErrorBody:
+      type: object
+      additionalProperties: false
+      required: [detail]
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [loc, type]
+            properties:
+              loc: { type: array, items: { type: [string, integer] } }
+              type: { type: string }
