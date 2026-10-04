@@ -92,7 +92,8 @@ def _run_hook(stdin: str, env_extra: dict[str, str] | None = None) -> subprocess
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
     env.update(env_extra or {})
     # 以 PATH 解析 bash：Windows 的 CreateProcess 會先搜 System32，裸 "bash" 可能拿到 WSL 的 bash.exe（不認
-    # Windows 路徑，鉤子讀不到而 127）；Store 版 Python 碰巧避開，改用 uv 管理的 Python（make codex-venv）即踩到
+    # Windows 路徑，鉤子讀不到而 127）；Store 版 Python 碰巧避開，
+    # 改用 uv 管理的 Python（make codex-venv）即踩到
     bash = shutil.which("bash") or "bash"
     return subprocess.run(
         [bash, str(HOOK), "origin", "url"], input=stdin, capture_output=True, text=True, env=env
