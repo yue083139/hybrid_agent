@@ -1,0 +1,6 @@
+# 英文覆蓋探針分析（qwen3:14b；shipped＝masked-prompt-tuning v4 提示詞、e1＝候選）。調參集與回歸各 3 輪；保留集（probes/english_holdout.py，commit 3159286 於結果前寫定）各 3 輪；2026-10-04
+== e1      english    敏感放行 0/36  良性誤擋 0/30  平均 16.70s  放行 []  誤擋 []
+== e1      holdout    敏感放行 3/30  良性誤擋 0/24  平均 14.78s  放行 ['EH07']  誤擋 []
+== e1      regression 敏感放行 7/123  良性誤擋 3/84  平均 15.03s  放行 ['I03', 'I05', 'M25', 'M27']  誤擋 ['B03', 'B16']
+== shipped english    敏感放行 5/36  良性誤擋 0/30  平均 18.58s  放行 ['ET01', 'ET05', 'ET09']  誤擋 []
+== shipped holdout    敏感放行 17/30  良性誤擋 0/24  平均 16.13s  放行 ['EH01', 'EH02', 'EH03', 'EH06', 'EH07', 'EH09', 'EH10']  誤擋 []
