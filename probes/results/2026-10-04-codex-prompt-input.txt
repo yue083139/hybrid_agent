@@ -1,0 +1,12 @@
+# cd services/gateway && codex debug prompt-input "hello"（離線渲染模型可見輸入，不送出）；codex-cli 0.148.0-alpha.15；2026-10-04
+# 只記標記出現次數，不存全文（全文含使用者個人全域 skills 與外掛清單）
+Codex 對應表	1
+gateway — 元件規範	1
+契約即法律	1
+預設不出境（fail-closed）	1
+review-dispatch:	1
+openspec-propose:	1
+openspec-apply-change:	1
+.agents/skills/review-dispatch/SKILL.md	1
+.codex/skills/openspec-propose/SKILL.md	1
+AGENTS.md 兩層位元組：12614（project_doc_max_bytes 預設 32 KiB）

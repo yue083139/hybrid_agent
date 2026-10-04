@@ -1,0 +1,16 @@
+# codex execpolicy check --rules .codex/rules/hybrid_agent.rules -- <指令>；codex-cli 0.148.0-alpha.15；2026-10-04
+== git push origin feat/x
+{"matchedRules":[{"prefixRuleMatch":{"matchedPrefix":["git","push"],"decision":"forbidden","justification":"推送由負責人自己執行（CLAUDE.md 紀律 6）"}}],"decision":"forbidden"}
+
+== git push
+{"matchedRules":[{"prefixRuleMatch":{"matchedPrefix":["git","push"],"decision":"forbidden","justification":"推送由負責人自己執行（CLAUDE.md 紀律 6）"}}],"decision":"forbidden"}
+
+== rm -rf data
+{"matchedRules":[{"prefixRuleMatch":{"matchedPrefix":["rm","-rf"],"decision":"forbidden","justification":"對應 .claude/settings.json deny rm -rf"}}],"decision":"forbidden"}
+
+== git status
+{"matchedRules":[]}
+
+== git -C ../x push
+{"matchedRules":[]}
+

@@ -5,7 +5,7 @@ export PYTHONUTF8 := 1
 GW := uv run --project services/gateway
 WEB := npm --prefix apps/web
 
-.PHONY: help hooks dev dev-web web-install test lint gate-zh-hant gate-secrets gate-openspec gate-docs gate-pr gate probe-ollama
+.PHONY: help hooks dev dev-web web-install test lint gate-zh-hant gate-secrets gate-openspec gate-agents gate-docs gate-pr gate probe-ollama sync-agents review-codex codex-venv
 
 help: ## 列出所有目標
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -43,7 +43,20 @@ gate-secrets: ## 倉內不得含真憑證形狀
 gate-openspec: ## openspec 卡與規格嚴格驗證
 	openspec validate --all --strict --no-interactive
 
-gate-docs: gate-zh-hant gate-secrets gate-openspec ## 純文件批的門禁
+gate-agents: ## Codex 規範（AGENTS.md 等）與 CLAUDE.md 同步，手改或漏產生即紅
+	$(GW) python ops/sync_agents.py --check .
+
+sync-agents: ## 由 CLAUDE.md 與 .claude/skills 重新產生 Codex 規範；改 CLAUDE.md 後必跑
+	$(GW) python ops/sync_agents.py --write .
+
+CODEX ?= codex
+codex-venv: ## Windows：讓 gateway venv 在 Codex 沙箱內可用（uv 管理的 Python＋複製模式安裝；review-codex 預檢不過時執行）
+	cd services/gateway && uv venv --python-preference only-managed --python 3.12 --allow-existing .venv && UV_LINK_MODE=copy uv sync --reinstall
+
+review-codex: ## 以 Codex 隔離會話評審（一次性 worktree 副本）：make review-codex CHANNEL=red|arch DISPATCH=<派單檔> [DIR=<工作樹>] [CODEX=<執行檔>]
+	$(GW) python ops/review_codex.py $(CHANNEL) $(DISPATCH) $(or $(DIR),.) --codex "$(CODEX)"
+
+gate-docs: gate-zh-hant gate-secrets gate-openspec gate-agents ## 純文件批的門禁
 
 gate-pr: lint test gate-docs ## PR 門禁（B/C 檔）
 
