@@ -1,7 +1,7 @@
 # hybrid_agent gateway 對外介面契約 v0.1（risk-gate-mvp tasks 1.2；/v1/keys* 為 api-key-vault tasks 0.2）
-# 狀態：草案，待負責人批准欄位名（批准前不得據此實作或據此改前端）。
+# 狀態：v0.1 已批准——負責人 2026-10-04 原話「批准契約草案 N1–N9」。此後改動須先提 OpenSpec 提案經負責人批准（契約即法律）。
 # 依據：risk-gate-mvp design D3／D4／D7／D10／D11／D12（v0.4）、api-key-vault design D2／D3／D4（v0.2）。
-# 本檔新定的命名（D10 只有文字描述者），批准即凍結：
+# 本檔新定的命名（D10 只有文字描述者），已批准凍結：
 #   N1 /v1/chat 請求只收當則訊息 message（字串），不收對話歷史——判定只針對當則（risk-gate-mvp「多輪見 followup」），
 #      收歷史即讓先前訊息未經逐則判定與遮罩出境
 #   N2 模型 ID 欄位 target.model

@@ -9,7 +9,7 @@
 ## 1. 驗收先行
 
 - [ ] 1.1 `eval/acceptance/matrix.yaml` 新增 M-010 分級、M-011 遮罩不含原片段、M-012 故障不出境、M-013 單一咽喉點、M-014 延遲、M-015 評估集門檻、M-016 全域來源檢查、M-017 422 不回顯
-- [ ] 1.2 寫 `contracts/openapi.yaml` v0.1
+- [x] 1.2 寫 `contracts/openapi.yaml` v0.1（含 `/v1/keys*`；欄位命名 N1–N9 見檔頭，負責人 2026-10-04 批准）
 - [ ] 1.3 寫評估集 `eval/risk-set/cases.jsonl`（全合成，筆數配比見 design D6）與 `ops/gate_eval.py`，`make gate-eval` 掛進 `make gate`
 - [ ] 1.4 先寫失敗的測試：規則層各辨識器正負例、合併表（D3）九列各一（含第 1a、2a、2b 列），另「偵測器未呼叫 ⇒ 第 6 列 UNMATCHED」與「第 1a 列命中時分類器與偵測器呼叫 0 次」各一（v0.4）、五種故障情境（D4）、切塊與上界（D8）、隨機分隔標記（D7）、遮罩還原與日誌（D9）、架構測試（D10）、來源檢查（D11）、422 不回顯（D12）
 

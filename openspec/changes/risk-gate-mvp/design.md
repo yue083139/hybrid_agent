@@ -111,7 +111,7 @@ Ollama `POST /api/chat`，`format` 帶 JSON schema、`temperature: 0`、`think: 
 ### D10 出境咽喉點、金鑰取用與契約
 
 - `hybrid_gateway.egress.dispatch()` 是唯一呼叫雲端轉接器、也是**唯一取用金鑰明文**的位置：`egress` 呼叫 `hybrid_gateway.vault_secret.get_secret(provider)` 後把金鑰當參數傳給轉接器；轉接器不自行取金鑰。架構測試判：`hybrid_gateway.providers` 與 `hybrid_gateway.vault_secret` 兩個模組都只准被 `egress` 匯入（`/v1/keys` 用的是另一個只寫不讀明文的模組，見 `api-key-vault` D2）。
-- `contracts/openapi.yaml` v0.1 由本卡引入，含：
+- `contracts/openapi.yaml` v0.1 由本卡引入（**已落檔並經負責人 2026-10-04 批准；欄位名以該檔為準，本段為摘要**），含：
   - `POST /v1/classify`：回等級、類別、片段位置（起訖碼位與類型，不含原文）、原因碼、路由。原因碼列舉含 D3 表全部原因碼（v0.4 起含 `PROMPT_INJECTION`；`MODEL_INCONSISTENT` 自 v0.3）；注入偵測器的 `evidence` 不回傳。
   - `POST /v1/chat`：請求含訊息與 `target`（`provider` ∈ `openai`｜`gemini`｜`anthropic`｜`ollama`，及模型 ID）；回應含回答、等級、類別、**片段位置**、原因碼、`route`（`CLOUD`｜`CLOUD_MASKED`｜`LOCAL`｜`BLOCK`）與 `requested_provider`。使用者選 `ollama` 時一律 `LOCAL` 不出境，判定仍跑以供顯示；選雲端而被降級時 `route=LOCAL`、`requested_provider` 為原選擇，介面據此顯示「高危降級」。
   - `GET /v1/settings`（唯讀）：`high_risk_action`、分類模型名。寫入設定另立卡。
