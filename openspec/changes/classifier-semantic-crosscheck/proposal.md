@@ -1,0 +1,43 @@
+# 單向語意交叉驗證提案（v0.1）
+
+檔位：S；主人：@yue083139；狀態：待負責人裁定方向與契約變更，未送評審、未實作。
+
+## 決策摘要
+
+- 保留 4B 原有完整提示與判定，不採用繁中提示候選；代價是已知模型漏判仍須另一層攔截，以完整安全門禁證偽。
+- 新增只升高危的本地語意訊號：具體合約條件、未公開公司資料、未遮罩個資；代價是可能誤擋，以獨立開發樣本與 SAFE 誤擋 ≤ 20% 證偽。
+- 在遮罩文字判訊號，不移除未辨識內容，不改實際出境文字；代價是規則辨識不完備，以殘留零放行與長文門禁證偽。
+- 新增 `SEMANTIC_RULE` 原因碼明示規則來源；代價是凍結契約及前端列舉更新，須負責人明確批准，不能冒用 `MODEL_FLAGGED`。
+
+矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-055；既有 M-053 保持未通過，完整門禁全綠後才可採用。
+
+## Why
+
+使用者要完成輕量模型，再補齊 draft PR，做到開網頁、填金鑰、看回答。模型提示補強雖開發72/72，正式180仍FAIL且英文EH07回歸；原卡已用完既定評審，保留失敗實錄交負責人裁，不追加調參或評審。
+
+## What Changes
+
+- 回到模型選型已凍結的原完整分類提示（826950d）；未命中規則的請求照原完整鏈，不降低其分級。
+- 新增純本地、只升高危的語意規則，訊號與精確候選見 design；故障高危、雲端零呼叫。
+- **BREAKING**：`contracts/openapi.yaml` 的 ReasonCode 增加 `SEMANTIC_RULE`；gateway、前端解析及繁中原因文案同步。不新增端點、欄位、category、span type 或 migration。
+- 契約未批准前僅寫提案與獨立探針，不修改契約或正式程式。
+
+## Capabilities
+
+### New Capabilities
+
+- `classifier-semantic-crosscheck`：遮罩後語意訊號與單向分級。
+
+### Modified Capabilities
+
+無；未歸檔風險卡的安全門檻與凍結契約變更單獨呈批。
+
+## Impact
+
+gateway 風險規則、契約原因碼、前端解析與顯示、永久零出境測試。依賴 `classifier-model-size`、`risk-gate-mvp`；整合前端 `web-console-phase2` 的 enum。後續仍須接通 `api-key-vault` 與雲端轉接器。
+
+## 已有證據與採用門檻
+
+純規則開發探針源碼0346ee9：`probes/semantic_rule_probe.py --output probes/results/2026-10-05-semantic-rule-dev.json`。原樣輸出 `completed=20, correct=20, model_calls=0, cloud_calls=0`；僅驗證規則原型，不能證明完整模型安全或所有內容不漏判。
+
+採用仍須提案／實作各一輪雙通道、先紅驗收、完整180筆、英文敏感零SAFE、殘留零放行、召回與延遲全達標、負責人終審與合併態全量門禁。任何失敗不採用，不改標註或門檻。
