@@ -141,10 +141,11 @@ codex
 | `$openspec-propose <想做的事>` | `/opsx:propose` |
 | `$openspec-apply-change` | `/opsx:apply` |
 | `$review-dispatch` | `Skill(review-dispatch)`（派評審前填九槽骨架） |
-| `make review-codex CHANNEL=red DISPATCH=<派單檔>` | 派 finder-tail 子代理；Codex 以唯讀沙箱另起一個會話評審，回報寫到派單檔旁 |
+| `make review-codex CHANNEL=red DISPATCH=<派單檔>` | 派 finder-tail 子代理；Codex 在受評提交的一次性副本另起會話評審（可跑測試，改不到你的工作樹），回報寫到派單檔旁 |
 
 - 推送規則同第 5 節：**Codex 不推送**，提交完由你自己推；規則只比對指令開頭，換寫法比對不到但仍屬禁止，最後防線是 pre-push 鉤子。
 - Codex 桌面版的 CLI 可能不在 PATH，`make review-codex` 加 `CODEX=<codex.exe 完整路徑>`。
+- Windows 第一次用 `make review-codex` 前先跑 `make codex-venv`：Store 版 Python 與 uv 預設的硬連結安裝在 Codex 沙箱內不可用，評審員會跑不了測試（派單前會自動預檢，不過時回報會寫明「未實跑」）。
 - 評審內容會送到 OpenAI；倉內只有合成資料（紀律 11），派單不要貼真實個資或金鑰。
 - Claude 寫的 PR 可以交給 Codex 評、反之亦然——兩者都算「與 PR 內容無關的另一頂層會話」。
 

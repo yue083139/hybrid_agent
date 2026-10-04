@@ -43,7 +43,7 @@ CODEX ?= codex
 codex-venv: ## Windows：讓 gateway venv 在 Codex 沙箱內可用（uv 管理的 Python＋複製模式安裝；review-codex 預檢不過時執行）
 	cd services/gateway && uv venv --python-preference only-managed --python 3.12 --allow-existing .venv && UV_LINK_MODE=copy uv sync --reinstall
 
-review-codex: ## 以 Codex 唯讀會話評審：make review-codex CHANNEL=red|arch DISPATCH=<派單檔> [DIR=<工作樹>] [CODEX=<執行檔>]
+review-codex: ## 以 Codex 隔離會話評審（一次性 worktree 副本）：make review-codex CHANNEL=red|arch DISPATCH=<派單檔> [DIR=<工作樹>] [CODEX=<執行檔>]
 	$(GW) python ops/review_codex.py $(CHANNEL) $(DISPATCH) $(or $(DIR),.) --codex "$(CODEX)"
 
 gate-docs: gate-zh-hant gate-secrets gate-openspec gate-agents ## 純文件批的門禁
