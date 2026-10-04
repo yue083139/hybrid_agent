@@ -2,6 +2,11 @@
 # 規則見 docs/discipline-precedents.md「提案品質准入六條（正文）」第 6 條。
 # 欄位：id / 聲明 / 守門（make 目標或測試路徑）/ 狀態（covered | partial | uncovered）/ 卡
 rows:
+  - id: M-053
+    聲明: 較輕量分類模型僅在完整安全與延遲驗收通過後採用，故障不自動換模型或出境
+    守門: make gate-eval；services/gateway/tests/test_egress_failclosed.py（待整合 risk-gate-mvp）
+    狀態: uncovered
+    卡: classifier-model-size
   - id: M-052
     聲明: 英文敏感評估樣本（含 EH07）最終判 SAFE 筆數為 0，才准出境上線
     守門: make gate-eval
