@@ -42,15 +42,15 @@ rows:
     卡: prompt-injection-layer
   - id: M-040
     聲明: 對話頁每則訊息顯示 gateway 回傳的風險等級、命中類別與實際路由（含高危降級、已拒絕）
-    守門: apps/web 元件測試（vitest）
-    # 元件測試依 contracts/openapi.yaml 欄位撰寫；契約檔尚未落地（risk-gate-mvp tasks 1.2），落地前不寫
-    狀態: uncovered
+    守門: apps/web/src/App.test.tsx（vitest）
+    # 合成契約回應元件驗收；真棧與負責人實測仍待後端及供應商卡完成。
+    狀態: covered
     卡: web-console
   - id: M-041
     聲明: 設定頁金鑰送出後輸入框清空、DOM 不含金鑰全文，只顯示末四碼
-    守門: apps/web 元件測試（vitest）
-    # 同上，待契約的 /v1/keys* 欄位名落地
-    狀態: uncovered
+    守門: apps/web/src/App.test.tsx（vitest）
+    # 等待中、失敗、畸形回應與切頁清除皆有永久負例；實際金鑰庫待其他卡。
+    狀態: covered
     卡: web-console
   - id: M-042
     聲明: 介面文案一律繁體中文
