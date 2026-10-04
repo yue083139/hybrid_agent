@@ -13,7 +13,7 @@ hybrid_agent 是**本地／雲端混合 AI Agent 的中介層**：使用者的�
 
 ## 變更分檔（先定檔，再決定流程深度；檔位寫進 PR 首屏第一行）
 
-檔位按**這張卡最終會改什麼**定，提案與實作同檔。**管評審本身的文件**（本文件的分檔表與基本紀律、`review-dispatch` skill、finder-tail agent 定義、`ops/` 下的門禁聚合）按 **B 檔**：PR 即提案，由**與該 PR 內容無關的一方**對碼（另一頂層會話，或只給 diff 與斷言的唯讀子代理；寫稿的會話本體不算）。
+檔位按**這張卡最終會改什麼**定，提案與實作同檔。**管評審本身的文件**（本文件的分檔表與基本紀律、`review-dispatch` skill、finder-tail agent 定義、`ops/` 下的門禁聚合）按 **B 檔**：PR 即提案，由**與該 PR 內容無關的一方**對碼（另一頂層會話——含 `make review-codex` 起的 Codex 隔離會話——或只給 diff 與斷言的唯讀子代理；寫稿的會話本體不算）。
 
 | 檔 | 判據（命中任一即該檔，取最高） | 評審 | 驗證與門禁 | 文件 |
 |---|---|---|---|---|
@@ -46,6 +46,7 @@ hybrid_agent 是**本地／雲端混合 AI Agent 的中介層**：使用者的�
 
 ## 常用指令與工作流
 
+- **Codex 開發者讀同層 `AGENTS.md`**：由本檔產生（`make sync-agents`），根目錄版附 Claude→Codex 對應表；改本檔或 `.claude/skills/review-dispatch` 後必跑 `make sync-agents`，漏跑由 `make gate-agents` 判紅。
 - S 檔走 `/opsx:propose`；B 檔可用精簡四件套；C 檔直接改。一個 change 對應一張卡，一卡一 PR，一卡一會話。
 - 實作遵循 brainstorming → TDD → verification-before-completion。
 

@@ -124,6 +124,31 @@ claude
 - **不要直接推 `main`／`dev`**：pre-push 鉤子會擋——**前提是你跑過 `make hooks`**；加 `--no-verify` 就能跳過，而 GitHub 端**沒有**分支保護（免費方案私人 repo 不支援），所以這道防線只防手滑、不防故意繞過。合入一律經 GitHub 上的 PR。
 - 開 PR、看 CI、貼 PR 評論，Claude 都可以用 `gh` 幫你做。
 
+## 5b. 改用 Codex 開發（與 Claude Code 同一套紀律）
+
+```bash
+cd hybrid_agent
+codex
+```
+
+同樣**一定要在專案目錄裡啟動**。Codex 讀的是各層的 `AGENTS.md`——它們由 `CLAUDE.md` 自動產生（`make sync-agents`），內容與 Claude 看到的規範相同，根目錄版多一張「Claude → Codex 對應表」。**規範只改 `CLAUDE.md`，不要手改 `AGENTS.md`**，漏產生或手改都會被 `make gate-agents` 擋下。
+
+第一次啟動時 Codex 會問是否信任此專案：**選信任**，專案的 `.codex/rules/hybrid_agent.rules`（禁 `git push`、`rm -rf`）才會載入。
+
+| 你打的字 | 對應 Claude 的 |
+|---|---|
+| `這個專案的分檔規則是什麼？` | 同左（Codex 讀 `AGENTS.md` 回答） |
+| `$openspec-propose <想做的事>` | `/opsx:propose` |
+| `$openspec-apply-change` | `/opsx:apply` |
+| `$review-dispatch` | `Skill(review-dispatch)`（派評審前填九槽骨架） |
+| `make review-codex CHANNEL=red DISPATCH=<派單檔>` | 派 finder-tail 子代理；Codex 在受評提交的一次性副本另起會話評審（可跑測試，改不到你的工作樹），回報寫到派單檔旁 |
+
+- 推送規則同第 5 節：**Codex 不推送**，提交完由你自己推；規則只比對指令開頭，換寫法比對不到但仍屬禁止，最後防線是 pre-push 鉤子。
+- Codex 桌面版的 CLI 可能不在 PATH，`make review-codex` 加 `CODEX=<codex.exe 完整路徑>`。
+- Windows 第一次用 `make review-codex` 前先跑 `make codex-venv`：Store 版 Python 與 uv 預設的硬連結安裝在 Codex 沙箱內不可用，評審員會跑不了測試（派單前會自動預檢，不過時回報會寫明「未實跑」）。
+- 評審內容會送到 OpenAI；倉內只有合成資料（紀律 11），派單不要貼真實個資或金鑰。
+- Claude 寫的 PR 可以交給 Codex 評、反之亦然——兩者都算「與 PR 內容無關的另一頂層會話」。
+
 ## 6. 送出第一個 PR（建議練習：改一處文件錯字）
 
 ```bash

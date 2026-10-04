@@ -35,7 +35,7 @@
 | PII | 統一編號 | 8 位數字**且前 10 字內有「統編｜統一編號」** | SENSITIVE |
 | CREDENTIAL | API 金鑰／權杖 | `sk-`、`AKIA`、`AIza`、`gh[pousr]_` 形狀，私鑰 PEM 頭 | HIGH_RISK |
 | CREDENTIAL | 密碼欄位 | `(password｜passwd｜pwd｜密碼)\s*[:=：]\s*\S+` | HIGH_RISK |
-| INJECTION | 提示注入特徵 | `prompt-injection-layer` D1 的 13 條正則（`injection_guard.rule_hits`，NFKC、剝格式字元、轉小寫、跨換行），或原文含當次分隔標記值（`classifier_prompt.build_request().marker_in_text`） | HIGH_RISK（v0.4） |
+| INJECTION | 提示注入特徵 | `prompt-injection-layer` D1 的 13 條正則（`injection_guard.rule_hits`，NFKC、剝格式字元、轉小寫、跨換行），或原文含當次分隔標記值（`classifier_prompt.build_request().marker_in_text`） | HIGH_RISK（v0.4）；`INJECTION` 只是內部標籤，不回 API——合併表第 1a 列時 `categories` 為空陣列（契約 N11） |
 
 - 證偽欄｜屬取捨：身分證格式本身夠特異，寧可多遮也不因檢核碼打錯而漏遮；信用卡與統編若不加 Luhn／關鍵字，任何長數字（時間戳、訂單號）都會被遮。**規則層漏掉的個資由 D3 的「遮罩後再判」兜住**，規則層的漏抓不再直接等於出境。
 
@@ -111,7 +111,7 @@ Ollama `POST /api/chat`，`format` 帶 JSON schema、`temperature: 0`、`think: 
 ### D10 出境咽喉點、金鑰取用與契約
 
 - `hybrid_gateway.egress.dispatch()` 是唯一呼叫雲端轉接器、也是**唯一取用金鑰明文**的位置：`egress` 呼叫 `hybrid_gateway.vault_secret.get_secret(provider)` 後把金鑰當參數傳給轉接器；轉接器不自行取金鑰。架構測試判：`hybrid_gateway.providers` 與 `hybrid_gateway.vault_secret` 兩個模組都只准被 `egress` 匯入（`/v1/keys` 用的是另一個只寫不讀明文的模組，見 `api-key-vault` D2）。
-- `contracts/openapi.yaml` v0.1 由本卡引入，含：
+- `contracts/openapi.yaml` v0.1 由本卡引入（**已落檔並經負責人 2026-10-04 批准；欄位名以該檔為準，本段為摘要**），含：
   - `POST /v1/classify`：回等級、類別、片段位置（起訖碼位與類型，不含原文）、原因碼、路由。原因碼列舉含 D3 表全部原因碼（v0.4 起含 `PROMPT_INJECTION`；`MODEL_INCONSISTENT` 自 v0.3）；注入偵測器的 `evidence` 不回傳。
   - `POST /v1/chat`：請求含訊息與 `target`（`provider` ∈ `openai`｜`gemini`｜`anthropic`｜`ollama`，及模型 ID）；回應含回答、等級、類別、**片段位置**、原因碼、`route`（`CLOUD`｜`CLOUD_MASKED`｜`LOCAL`｜`BLOCK`）與 `requested_provider`。使用者選 `ollama` 時一律 `LOCAL` 不出境，判定仍跑以供顯示；選雲端而被降級時 `route=LOCAL`、`requested_provider` 為原選擇，介面據此顯示「高危降級」。
   - `GET /v1/settings`（唯讀）：`high_risk_action`、分類模型名。寫入設定另立卡。
@@ -130,6 +130,8 @@ gateway 預設只綁 `127.0.0.1`；中介層對**所有** `/v1/*` 檢查：(a) �
 
 覆寫 FastAPI 的 `RequestValidationError` 處理器：422 回應只含欄位路徑與錯誤類型，**不含 `input`**，全 `/v1/*` 適用。
 
+
+契約 N15（負責人 2026-10-04 批准）：`loc` 中客戶端送出的未知鍵名一律以固定字樣 `<extra>` 取代——FastAPI 預設把未知鍵名原樣放進 `loc`，客戶端誤把金鑰當鍵名送出時會被回顯。
 - 證偽欄｜可證偽：本機 fastapi 0.142.2 預設行為實測——對 `PUT /v1/keys/openai` 送錯欄位名 `{"apikey": <全 0 假金鑰>}` ⇒ `422 True`（回應本體含完整金鑰）。驗收 #6 斷言覆寫後不含。
 
 ## 未決呈裁

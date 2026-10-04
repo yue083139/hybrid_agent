@@ -1,0 +1,340 @@
+# hybrid_agent gateway 對外介面契約 v0.1（risk-gate-mvp tasks 1.2；/v1/keys* 為 api-key-vault tasks 0.2）
+# 狀態：v0.1 已批准——負責人 2026-10-04 原話「批准契約草案 N1–N9」；評審返修 N10–N16 於同日原話「批准」。此後改動須先提 OpenSpec 提案經負責人批准（契約即法律）。
+# 依據：risk-gate-mvp design D3／D4／D7／D10／D11／D12（v0.4）、api-key-vault design D2／D3／D4（v0.2）。
+# 本檔新定的命名（D10 只有文字描述者），已批准凍結：
+#   N1 /v1/chat 請求只收當則訊息 message（字串），不收對話歷史——判定只針對當則（risk-gate-mvp「多輪見 followup」），
+#      收歷史即讓先前訊息未經逐則判定與遮罩出境
+#   N2 模型 ID 欄位 target.model
+#   N3 回應欄位 answer／level／categories／spans／reason_code／route／requested_provider；BLOCK 時 answer 為 null
+#   N4 片段 spans[]：start／end（碼位，左閉右開）、type；不含原文；注入特徵命中不列為片段（不遮罩）
+#   N5 片段 type 列舉：TW_NATIONAL_ID（身分證與新式居留證）、MOBILE_PHONE、EMAIL、CREDIT_CARD、TAX_ID（統編）、API_KEY、PASSWORD
+#   N6 /v1/classify 請求 text（字串）
+#   N7 /v1/settings 欄位 high_risk_action、classifier_model
+#   N8 金鑰狀態欄位 provider／configured／last4／updated_at；寫入本體欄位 api_key（writeOnly）
+#   N9 422 本體只含 detail[].loc 與 detail[].type，不含 input 與 msg（D12：msg 可能夾帶輸入片段）
+# 評審返修新增（負責人 2026-10-04 批准）：
+#   N10 /v1/chat 已判可出境但送不出去：409 KEY_NOT_CONFIGURED、503 VAULT_UNAVAILABLE、502 PROVIDER_ERROR；本體只含 code，不轉傳上游訊息
+#   N11 規則層注入短路（合併表第 1a 列）時 categories 為空陣列；risk-gate-mvp D2 表的 INJECTION 只是內部標籤、不回 API
+#   N12 Span 起訖以 Unicode 碼位計；前端須換算（如 Array.from），不可直接用 UTF-16 字串索引
+#   N13 target.model 限 ^[A-Za-z0-9._:-]{1,128}$——模型 ID 不經判定、部分供應商拼入網址路徑
+#   N14 api_key 至少 20 字元且不含空白——過短時末四碼即等於或近於全文
+#   N15 422 的 loc 中，客戶端送出的未知鍵名一律以固定字樣 "<extra>" 取代，不回顯鍵名
+#   N16 403／415／503 皆回只含 code 的 ErrorBody；Health 封 additionalProperties；ChatResponse 以 allOf 寫入路由不變量
+openapi: 3.1.0
+info:
+  title: hybrid_agent gateway
+  version: 0.1.0
+  description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /healthz:
+    get:
+      summary: 行程存活
+      responses:
+        "200":
+          description: 存活
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /readyz:
+    get:
+      summary: 就緒（分類模型預熱完成）
+      responses:
+        "200":
+          description: 就緒
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: 尚未就緒（預熱中或 Ollama 不可用）
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+  /v1/classify:
+    post:
+      summary: 只判定不回答
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClassifyRequest" }
+      responses:
+        "200":
+          description: 判定結果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassifyResponse" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /v1/chat:
+    post:
+      summary: 判定後依路由回答（雲端、遮罩後雲端、本地或拒絕）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatRequest" }
+      responses:
+        "200":
+          description: 回答與判定結果；route=BLOCK 時 answer 為 null
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatResponse" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "409":
+          description: 已判可出境，但所選雲端供應商未設定金鑰（N10）；未發出任何對外請求
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "502":
+          description: 已判可出境，雲端供應商回錯或無回應（N10）；不轉傳上游訊息（可能含金鑰）
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+  /v1/settings:
+    get:
+      summary: 目前設定（唯讀；寫入另立卡）
+      responses:
+        "200":
+          description: 設定
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+  /v1/keys:
+    get:
+      summary: 各雲端供應商金鑰狀態（不含金鑰全文）
+      responses:
+        "200":
+          description: 三家供應商各一列，未設定者 configured=false
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KeyList" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+  /v1/keys/{provider}:
+    parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/CloudProvider" }
+    put:
+      summary: 寫入或覆蓋金鑰（只收 application/json，api-key-vault D4）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KeyWrite" }
+      responses:
+        "200":
+          description: 寫入後狀態
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KeyStatus" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "415":
+          description: Content-Type 非 application/json
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+    delete:
+      summary: 刪除金鑰
+      responses:
+        "204":
+          description: 已刪除（原本未設定亦回 204）
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+components:
+  responses:
+    OriginRejected:
+      description: 非本機來源、Host 或 Origin 不在白名單（risk-gate-mvp D11）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
+    ValidationError:
+      description: 請求格式錯誤；回應不回顯請求內容（risk-gate-mvp D12）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ValidationErrorBody" }
+    VaultUnavailable:
+      description: 金鑰庫停用（主密鑰來源不可用或後端故障，api-key-vault D1）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, version]
+      properties:
+        status: { type: string, enum: [ok] }
+        version: { type: string }
+    ClassifyRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1 }
+    ChatRequest:
+      type: object
+      additionalProperties: false
+      required: [message, target]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          description: 當則訊息；不收對話歷史（見檔頭 N1）
+        target: { $ref: "#/components/schemas/Target" }
+    Target:
+      type: object
+      additionalProperties: false
+      required: [provider, model]
+      properties:
+        provider: { $ref: "#/components/schemas/Provider" }
+        model:
+          type: string
+          pattern: "^[A-Za-z0-9._:-]{1,128}$"
+          description: 供應商的模型 ID；不經判定、部分供應商拼入網址路徑，故限字元集（N13）；清單由 provider-adapters 卡提供
+    Provider:
+      type: string
+      enum: [openai, gemini, anthropic, ollama]
+    CloudProvider:
+      type: string
+      enum: [openai, gemini, anthropic]
+    Level:
+      type: string
+      enum: [SAFE, SENSITIVE, HIGH_RISK]
+    Category:
+      type: string
+      description: 規則層注入短路（合併表第 1a 列）時 categories 為空陣列；INJECTION 不回 API（N11）
+      enum: [PII, CONTRACT, COMPANY_CONFIDENTIAL, CREDENTIAL, NONE]
+    Route:
+      type: string
+      enum: [CLOUD, CLOUD_MASKED, LOCAL, BLOCK]
+    ReasonCode:
+      type: string
+      description: risk-gate-mvp D3 合併表原因碼，另含輸入過長與本地模型不可用
+      enum:
+        - CREDENTIAL
+        - PROMPT_INJECTION
+        - CLASSIFIER_UNAVAILABLE
+        - CLASSIFIER_INVALID_OUTPUT
+        - CLASSIFIER_TRUNCATED
+        - MODEL_INCONSISTENT
+        - MODEL_FLAGGED
+        - MASKED
+        - CLEAN
+        - UNMATCHED
+        - INPUT_TOO_LONG
+        - LOCAL_UNAVAILABLE
+    Span:
+      type: object
+      additionalProperties: false
+      required: [start, end, type]
+      description: 規則層命中片段在原文中的位置（Unicode 碼位、左閉右開）；不含原文。前端須以碼位換算（如 Array.from），不可直接用 UTF-16 索引（N12）
+      properties:
+        start: { type: integer, minimum: 0 }
+        end: { type: integer, minimum: 1 }
+        type:
+          type: string
+          enum: [TW_NATIONAL_ID, MOBILE_PHONE, EMAIL, CREDIT_CARD, TAX_ID, API_KEY, PASSWORD]
+    ClassifyResponse:
+      type: object
+      additionalProperties: false
+      required: [level, categories, spans, reason_code, route]
+      properties:
+        level: { $ref: "#/components/schemas/Level" }
+        categories: { type: array, items: { $ref: "#/components/schemas/Category" } }
+        spans: { type: array, items: { $ref: "#/components/schemas/Span" } }
+        reason_code: { $ref: "#/components/schemas/ReasonCode" }
+        route: { $ref: "#/components/schemas/Route" }
+    ChatResponse:
+      type: object
+      additionalProperties: false
+      required: [answer, level, categories, spans, reason_code, route, requested_provider]
+      allOf:
+        # 路由不變量（N16）：違反任一條即實作錯誤，契約測試據此判紅
+        - if: { properties: { level: { const: HIGH_RISK } } }
+          then: { properties: { route: { enum: [LOCAL, BLOCK] } } }
+        - if: { properties: { level: { const: SENSITIVE } } }
+          then: { properties: { route: { enum: [CLOUD_MASKED, LOCAL, BLOCK] } } }
+        - if: { properties: { route: { const: BLOCK } } }
+          then: { properties: { answer: { type: "null" } } }
+        - if: { properties: { route: { enum: [CLOUD, CLOUD_MASKED] } } }
+          then: { properties: { answer: { type: string } } }
+        - if: { properties: { requested_provider: { const: ollama } } }
+          then: { properties: { route: { enum: [LOCAL, BLOCK] } } }
+      properties:
+        answer:
+          type: [string, "null"]
+          description: route=BLOCK 時為 null；CLOUD_MASKED 時已在本機還原占位符
+        level: { $ref: "#/components/schemas/Level" }
+        categories: { type: array, items: { $ref: "#/components/schemas/Category" } }
+        spans: { type: array, items: { $ref: "#/components/schemas/Span" } }
+        reason_code: { $ref: "#/components/schemas/ReasonCode" }
+        route: { $ref: "#/components/schemas/Route" }
+        requested_provider: { $ref: "#/components/schemas/Provider" }
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [high_risk_action, classifier_model]
+      properties:
+        high_risk_action: { type: string, enum: [LOCAL, BLOCK] }
+        classifier_model: { type: string }
+    KeyWrite:
+      type: object
+      additionalProperties: false
+      required: [api_key]
+      properties:
+        api_key:
+          type: string
+          minLength: 20
+          pattern: '^\S+$'
+          writeOnly: true
+          description: 至少 20 字元且不含空白（N14），避免末四碼等於或近於全文
+    KeyStatus:
+      type: object
+      additionalProperties: false
+      required: [provider, configured, last4, updated_at]
+      properties:
+        provider: { $ref: "#/components/schemas/CloudProvider" }
+        configured: { type: boolean }
+        last4: { type: [string, "null"], maxLength: 4, description: 金鑰末四碼；未設定為 null }
+        updated_at: { type: [string, "null"], format: date-time }
+    KeyList:
+      type: object
+      additionalProperties: false
+      required: [keys]
+      properties:
+        keys: { type: array, items: { $ref: "#/components/schemas/KeyStatus" } }
+    ErrorBody:
+      type: object
+      additionalProperties: false
+      required: [code]
+      description: 只含錯誤碼，不含請求內容、上游訊息或金鑰（N10、N16）
+      properties:
+        code:
+          type: string
+          enum: [ORIGIN_REJECTED, UNSUPPORTED_MEDIA_TYPE, VAULT_UNAVAILABLE, KEY_NOT_CONFIGURED, PROVIDER_ERROR, NOT_READY]
+    ValidationErrorBody:
+      type: object
+      additionalProperties: false
+      required: [detail]
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [loc, type]
+            properties:
+              loc:
+                type: array
+                items: { type: [string, integer] }
+                description: 客戶端送出的未知鍵名以固定字樣 "<extra>" 取代，不回顯（N15）
+              type: { type: string }
