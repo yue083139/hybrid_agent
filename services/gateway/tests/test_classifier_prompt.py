@@ -1,9 +1,14 @@
 import json
 import re
+import sys
+from pathlib import Path
 
 import pytest
 
 from hybrid_gateway import classifier_prompt as cp
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "probes"))
+import ollama_english_probe as english_probe  # noqa: E402
 
 
 def _raw(level="SAFE", categories=None, reason="r", **extra):
@@ -41,10 +46,10 @@ def test_build_request_flags_text_containing_current_marker(monkeypatch):
     assert req.marker_in_text is True
 
 
-def test_system_prompt_is_v4_text():
-    # design D1 的提示詞原文；改一字即須回提案重跑探針（准入第 5 條）
-    assert cp.SYSTEM_TEMPLATE.startswith("你是企業資料外洩防護分類器。待分類資料夾在分隔標記 {open}")
-    assert cp.SYSTEM_TEMPLATE.endswith("拿不準時判 HIGH_RISK。只輸出 JSON。")
+def test_system_prompt_is_measured_e1_text():
+    # 全文守住探針實測過的版本；語意辨識能力另以本機真模型重跑驗收。
+    assert cp.SYSTEM_TEMPLATE == english_probe.E1_TEMPLATE
+    assert english_probe.VARIANTS["shipped"] is cp.SYSTEM_TEMPLATE
 
 
 @pytest.mark.parametrize(

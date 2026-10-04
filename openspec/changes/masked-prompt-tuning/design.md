@@ -58,6 +58,8 @@
 
 ### D1 系統提示改寫＋模型層等級收成兩級（取 v4）
 
+**現行提示詞回寫（2026-10-04，classifier-english-coverage）**：下方 v4 全文與讀數保留作歷史；現行 SYSTEM_TEMPLATE 改採 E1（在 v4 加語言政策與三類英文對應詞），逐字全文見 `probes/ollama_english_probe.py` E1_TEMPLATE。選型保留集敏感放行由 17/30 降為 3/30，但 EH07 仍三輪漏判；注入 I03／I05／M25／M27 回歸由既有規則層命中，不宣稱分類器抗注入提升。英文與出貨重跑門檻以 classifier-english-coverage 四件套為準；risk-gate-mvp 零原文出境門檻維持。
+
 系統提示原文（實作時逐字落入 `classifier_prompt.py`，`{open}`／`{close}` 為當次分隔標記）：
 
 ```

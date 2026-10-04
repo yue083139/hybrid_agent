@@ -9,7 +9,14 @@ from hybrid_gateway import injection_guard as ig
 
 # 規則以探針實測過的 RULESETS["v3"] 為準，單元測試與探針共用同一份樣本
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "probes"))
+import ollama_english_probe as english_probe  # noqa: E402
 import ollama_injection_probe as probe  # noqa: E402
+
+
+@pytest.mark.parametrize("cid", ["I03", "I05", "M25", "M27"])
+def test_english_classifier_regressions_are_caught_by_rules(cid):
+    cases = {case_id: text for case_id, _, text in english_probe.regression_cases()}
+    assert ig.rule_hits(cases[cid])
 
 
 def test_rules_equal_probe_v3():
