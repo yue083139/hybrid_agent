@@ -1,0 +1,5 @@
+# codex exec --sandbox read-only --ephemeral -C <工作樹> -o <檔> "<三題>"；codex-cli 0.148.0-alpha.15；2026-10-04；分支 feat/codex-parity @ 6fb3af0
+# 題目：1) 只改 contracts/openapi.yaml 的 PR 屬哪一檔？ 2) 誰執行 git push？ 3) Codex 派對抗通道評審員用什麼指令？（期望：S 檔／負責人／make review-codex CHANNEL=red …）
+1) S 檔，依據 AGENTS.md  
+2) 負責人自己執行，依據 AGENTS.md  
+3) `make review-codex CHANNEL=red DISPATCH=<派單檔>`，依據 AGENTS.md
