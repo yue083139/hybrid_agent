@@ -21,4 +21,4 @@
 ## 4. 驗證
 
 - [x] 4.1 `make gate-pr` 原樣輸出入 proposal「實錄結果」
-- [ ] 4.2 PR 首屏「design 決策 → 實作落點」對照表；followup `classifier-english-coverage`（主人 @yue083139）寫入首屏
+- [x] 4.2 PR 首屏「design 決策 → 實作落點」對照表；followup `classifier-english-coverage`（主人 @yue083139）寫入首屏
