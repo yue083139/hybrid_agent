@@ -92,7 +92,7 @@ uv sync --project services/gateway
 ## 4. 確認環境能跑
 
 ```bash
-make help        # 列出所有目標
+make help        #  列出所有可用的 make 指令目標
 make gate-pr     # PR 門禁：lint＋單元測試＋繁體檢查＋金鑰檢查＋openspec 驗證
 make dev         # 起 gateway，另開終端機：curl http://127.0.0.1:8000/healthz
 ```
