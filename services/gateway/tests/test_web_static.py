@@ -44,4 +44,6 @@ def test_serves_built_assets(tmp_path):
     (tmp_path / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
     client = TestClient(create_app(web_dist=tmp_path))
     assert client.get("/assets/app.js").text == "console.log(1)"
+    # httpx 會先把 /assets/../index.html 正規化成 /index.html：此行驗的是「dist 根目錄除 / 以外不對外供應」，
+    # 不是路徑穿越（穿越由 StaticFiles 自身防護，對抗評審以未正規化的原始路徑實測皆 404）
     assert client.get("/assets/../index.html").status_code == 404
