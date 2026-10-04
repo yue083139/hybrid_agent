@@ -12,7 +12,11 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          # 與本機開發及 apps/web 的 @types/node 24 一致
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
       - run: npm install -g @fission-ai/openspec@1.6.0
       - run: uv sync --project services/gateway
+      - run: make web-install
       - run: make gate-pr

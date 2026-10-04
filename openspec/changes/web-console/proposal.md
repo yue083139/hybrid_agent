@@ -1,6 +1,6 @@
 # web-console — 對話與設定介面（v0.2）
 
-檔位：**B**（使用者可感知的介面行為）｜主人：@yue083139｜狀態：提案輪已評（NOT CLEARED 1 阻斷／2 重要／1 次要），v0.2 改稿｜依賴：`risk-gate-mvp`、`api-key-vault` 的契約（介面依契約開發，可與兩卡實作並行）
+檔位：**B**（使用者可感知的介面行為）｜主人：@yue083139｜狀態：提案輪已評（NOT CLEARED 1 阻斷／2 重要／1 次要），v0.2 改稿；**實作中（部分）**：契約 `contracts/openapi.yaml` 未落地，負責人 2026-10-04 裁「先做不依賴欄位的部分＋另起契約草案」，tasks 1.2、2.2、2.3、2.6、3.1 待契約｜依賴：`risk-gate-mvp`、`api-key-vault` 的契約（介面依契約開發，可與兩卡實作並行）
 
 ## 首屏決策摘要（決策段兼證偽欄）
 
@@ -35,4 +35,41 @@
 
 ## 實錄結果
 
-（完成時追加）
+2026-10-04，分支 `feat/web-console`（第一批：不依賴契約欄位的部分）。
+
+**tasks 0.1** `npm view <套件> version`（逐一）：
+```
+vite 8.3.2
+react 19.3.0
+react-dom 19.3.0
+typescript 7.0.2
+@vitejs/plugin-react 6.1.1
+vitest 5.0.3
+@testing-library/react 16.3.3
+@testing-library/jest-dom 7.0.1
+@testing-library/user-event 14.6.7
+jsdom 30.1.1
+eslint 10.12.0
+typescript-eslint 8.71.0
+@eslint/js 10.0.1
+eslint-plugin-react-hooks 7.1.1
+@types/react 19.3.0
+@types/react-dom 19.3.0
+```
+`npm view typescript-eslint peerDependencies` ⇒ `"typescript": ">=4.8.4 <6.1.0"`，故 TypeScript 鎖 `6.0.3`（`npm view "typescript@>=6.0.0 <6.1.0" version` 最新）；另依 peer 加 `@testing-library/dom 10.4.2`、`@types/node 24.19.1`、`globals 17.13.0`。全部寫死不帶 `^`。
+
+**驗收 #3** `test -d apps/web/src && ! git grep -n -e AKIA -e Luhn -e 身分證 -e "[A-Z][12]" -- apps/web/src` ⇒ 退出碼 0。
+
+**驗收 #1／#2** `make gate-pr`（退出碼 0）：
+```
+All checks passed!
+All checks passed!
+69 passed, 1 warning in 0.55s
+28 passed in 2.87s
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+gate-zh-hant: 0 處簡體字
+gate-secrets: 0 findings
+Totals: 6 passed, 0 failed (6 items)
+```
+負例：App 的 `aria-pressed` 改成恆為 false ⇒ `Tests  1 failed (1)`；gateway 靜態檔掛載移到路由前 ⇒ `FAILED tests/test_web_static.py::test_api_routes_not_shadowed_by_static_mount`；皆已還原。

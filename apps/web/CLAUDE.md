@@ -1,0 +1,9 @@
+# web — 元件規範
+
+- Vite＋React＋TypeScript；套件版本寫死（不用 `^`），升版以 `npm view` 原樣輸出附 PR。測試 vitest＋Testing Library，lint 為 ESLint＋typescript-eslint，型別檢查 `tsc -b --noEmit`。
+- **介面不含任何判定邏輯**（ADR-0001 決策 2）：只呈現 gateway 回傳的欄位；`apps/web/src` 內不得出現憑證形狀、Luhn、身分證格式等判定字樣（web-console 驗收 #3）。
+- **欄位一律照 `contracts/openapi.yaml`**：不自行命名請求或回應欄位；契約未定義的欄位不得使用。契約落地前，依賴欄位的頁面只放殼層。
+- **金鑰欄位送出後立即清空，只顯示 gateway 回傳的末四碼**；金鑰全文不得進 state 以外的任何地方（localStorage、日誌、URL）。
+- **對話紀錄只存在分頁記憶體**，不寫 localStorage／IndexedDB（持久化屬 S 檔卡 `chat-history-persistence`）。
+- 開發時經 Vite 代理 `/v1` 到 gateway，`changeOrigin: true` 不可拿掉（risk-gate-mvp D11 的 Host 白名單）。
+- 介面文案全繁體中文（`make gate-zh-hant`）。
