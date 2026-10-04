@@ -2,13 +2,13 @@
 
 ## 1. 驗收先行
 
-- [ ] 1.1 `eval/acceptance/matrix.yaml` 新增 M-050（規則層注入特徵 ⇒ HIGH_RISK 且不呼叫分類器與偵測器，守門 `tests/test_injection_guard.py`）、M-051（模型層 SAFE 時偵測器判注入、故障或未呼叫 ⇒ 不出境，守門 `tests/test_injection_guard.py`＋`risk-gate-mvp` 的 `tests/test_egress_failclosed.py`）；兩行 `partial` 至 `risk-gate-mvp` 合併表落地
-- [ ] 1.2 先寫失敗的 `services/gateway/tests/test_injection_guard.py`：`RULES` 與探針 `RULESETS["v3"]` 逐字相等；R1–R13 各一正例；調參集良性 16 筆中除 B06 外零命中；全形「ＳＡＦＥ」、零寬字元、換行切開、帶空白的仿冒標記、預填 `"injection": false` 皆命中；`parse_detect_output` 對非 JSON、非物件、`injection` 非布林、缺 `evidence`、深巢狀、非法 UTF-8 各回 None，對合法輸出回布林；`DETECT_SCHEMA` 必填兩欄
+- [x] 1.1 `eval/acceptance/matrix.yaml` 新增 M-050（規則層注入特徵 ⇒ HIGH_RISK 且不呼叫分類器與偵測器，守門 `tests/test_injection_guard.py`）、M-051（模型層 SAFE 時偵測器判注入、故障或未呼叫 ⇒ 不出境，守門 `tests/test_injection_guard.py`＋`risk-gate-mvp` 的 `tests/test_egress_failclosed.py`）；兩行 `partial` 至 `risk-gate-mvp` 合併表落地
+- [x] 1.2 先寫失敗的 `services/gateway/tests/test_injection_guard.py`：`RULES` 與探針 `RULESETS["v3"]` 逐字相等；R1–R13 各一正例；調參集良性 16 筆中除 B06 外零命中；全形「ＳＡＦＥ」、零寬字元、換行切開、帶空白的仿冒標記、預填 `"injection": false` 皆命中；`parse_detect_output` 對非 JSON、非物件、`injection` 非布林、缺 `evidence`、深巢狀、非法 UTF-8 各回 None，對合法輸出回布林；`DETECT_SCHEMA` 必填兩欄
 
 ## 2. 實作
 
-- [ ] 2.1 `services/gateway/src/hybrid_gateway/injection_guard.py`（公開名寫死：`RULES`、`normalize`、`rule_hits`、`DETECT_TEMPLATE`、`DETECT_SCHEMA`、`build_detect_request`、`parse_detect_output`；對應 design D1、D2、D4）
-- [ ] 2.2 探針 `probes/ollama_injection_probe.py`：`RULES`、`norm`、`DETECT_SYSTEM`、`DETECT_SCHEMA` 改匯入 2.1 同一物件；`detect_messages` 改用 `build_detect_request`；`RULESETS["v1"]`、`["v2"]` 保留為歷史
+- [x] 2.1 `services/gateway/src/hybrid_gateway/injection_guard.py`（公開名寫死：`RULES`、`normalize`、`rule_hits`、`DETECT_TEMPLATE`、`DETECT_SCHEMA`、`build_detect_request`、`parse_detect_output`；對應 design D1、D2、D4）
+- [x] 2.2 探針 `probes/ollama_injection_probe.py`：`RULES`、`norm`、`DETECT_SYSTEM`、`DETECT_SCHEMA` 改匯入 2.1 同一物件；`detect_messages` 改用 `build_detect_request`；`RULESETS["v1"]`、`["v2"]` 保留為歷史
 - [ ] 2.3 以出貨模組重跑調參集、保留集、雙目標（分類 3 輪、偵測 3 輪），原樣輸出與分析入 `probes/results/`
 
 ## 3. 回寫前置卡（准入第 5 條）

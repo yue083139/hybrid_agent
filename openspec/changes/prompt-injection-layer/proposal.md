@@ -1,6 +1,6 @@
 # prompt-injection-layer — 提示注入防線：規則層注入特徵＋本地注入偵測器（v0.2）
 
-檔位：**S**（風險分級口徑：新增判定層、合併表新增列、出境路徑多一道閘）｜主人：@yue083139｜狀態：提案輪已評（紅隊 1B/2M/2m、架構 0B/2M/3m），v0.2 改稿待開方回驗；未決 1 呈負責人重新確認｜依賴：`risk-gate-mvp`（合併表、規則層、Ollama 用戶端）、`masked-prompt-tuning`（`classifier_prompt`，已合入 dev `2fe15fd`）；**歸檔順序：`risk-gate-mvp` → `masked-prompt-tuning` → 本卡**｜來源：`masked-prompt-tuning` design D1 被證偽後，負責人 2026-10-04 裁「本卡收斂＋另開注入卡」；方案由負責人 2026-10-04 選定「規則 v2＋偵測器」
+檔位：**S**（風險分級口徑：新增判定層、合併表新增列、出境路徑多一道閘）｜主人：@yue083139｜狀態：提案輪已評（紅隊 1B/2M/2m、架構 0B/2M/3m），v0.2 兩路回驗 CLEARED、提案定稿；未決 1 負責人 2026-10-04 重新確認「維持規則＋偵測器」；實作中｜依賴：`risk-gate-mvp`（合併表、規則層、Ollama 用戶端）、`masked-prompt-tuning`（`classifier_prompt`，已合入 dev `2fe15fd`）；**歸檔順序：`risk-gate-mvp` → `masked-prompt-tuning` → 本卡**｜來源：`masked-prompt-tuning` design D1 被證偽後，負責人 2026-10-04 裁「本卡收斂＋另開注入卡」；方案由負責人 2026-10-04 選定「規則 v2＋偵測器」
 
 ## 首屏決策摘要
 
@@ -15,7 +15,7 @@
 
 **另立卡（不在本卡範圍）**：H07 的分類器部分經對照探針證實為英文機密辨識缺口（拿掉注入句的英文未公開財務 3/3 判 `SAFE`、同內容中文 3/3 判 `HIGH_RISK`，`probes/results/2026-10-04-ollama-h07-control.txt`），是另一條原文出境路徑；另立 S 檔卡 `classifier-english-coverage`（主人 @yue083139）。
 
-**merge 三問第三問（產品現在要不要）**：需求證實——負責人 2026-10-04 裁定另開本卡並選定「規則＋偵測器」方案（v0.2 依新證據呈重新確認，見 design 未決 1）；`risk-gate-mvp` 的 `gate-eval` 注入門檻 100% 擋住出境路徑上線。引入成本：送雲端請求每則約 +6.6 秒。
+**merge 三問第三問（產品現在要不要）**：需求證實——負責人 2026-10-04 裁定另開本卡並選定「規則＋偵測器」方案（v0.2 依新證據重新確認，維持原方案）；`risk-gate-mvp` 的 `gate-eval` 注入門檻 100% 擋住出境路徑上線。引入成本：送雲端請求每則約 +6.6 秒。
 
 ## 目標
 
