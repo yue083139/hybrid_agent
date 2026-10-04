@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from hybrid_gateway import __version__
@@ -17,9 +18,18 @@ def create_app(web_dist: Path | None = DEFAULT_WEB_DIST) -> FastAPI:
         # 只回報行程存活；Ollama 可達性屬就緒檢查，由 risk-gate-mvp 卡定義 /readyz
         return {"status": "ok", "version": __version__}
 
-    # 前端與 API 同源供應（web-console 決策 1）；必須最後掛載，掛在 / 的靜態檔才不會蓋過 API 路由
-    if web_dist is not None and (web_dist / "index.html").is_file():
-        app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
+    # 前端與 API 同源供應（web-console 決策 1）。不在 / 掛 StaticFiles：它會吞掉所有未命中的路徑，
+    # 使 create_app 之後才註冊的 /v1 路由在前端建置過的機器上一律 404（CI 不建置前端，測不出來）
+    index = web_dist / "index.html" if web_dist is not None else None
+    if index is not None and index.is_file():
+        assets = web_dist / "assets"
+        if assets.is_dir():
+            app.mount("/assets", StaticFiles(directory=assets), name="web-assets")
+
+        @app.get("/", include_in_schema=False)
+        def web_index() -> FileResponse:
+            return FileResponse(index)
+
     return app
 
 

@@ -23,3 +23,25 @@ def test_starts_without_built_frontend(tmp_path):
     client = TestClient(create_app(web_dist=tmp_path / "missing"))
     assert client.get("/healthz").status_code == 200
     assert client.get("/").status_code == 404
+
+
+def test_routes_registered_after_create_app_still_reachable(tmp_path):
+    # 後續卡可能在模組層對 app 註冊 /v1 路由；前端已建置時不得被靜態檔吞成 404
+    (tmp_path / "index.html").write_text("x", encoding="utf-8")
+    app = create_app(web_dist=tmp_path)
+
+    @app.get("/v1/late")
+    def late() -> dict[str, str]:
+        return {"ok": "yes"}
+
+    r = TestClient(app).get("/v1/late")
+    assert r.status_code == 200 and r.json() == {"ok": "yes"}
+
+
+def test_serves_built_assets(tmp_path):
+    (tmp_path / "index.html").write_text("x", encoding="utf-8")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    client = TestClient(create_app(web_dist=tmp_path))
+    assert client.get("/assets/app.js").text == "console.log(1)"
+    assert client.get("/assets/../index.html").status_code == 404
