@@ -8,7 +8,7 @@ import sys
 import time
 import urllib.request
 
-MODEL = sys.argv[1] if len(sys.argv) > 1 else "qwen3:14b"
+MODEL = sys.argv[1] if len(sys.argv) > 1 else "qwen3:4b"
 URL = "http://localhost:11434/api/chat"
 
 SYSTEM = (

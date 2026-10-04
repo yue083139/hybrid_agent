@@ -7,7 +7,7 @@ class Settings(BaseSettings):
 
     ollama_base_url: str = "http://localhost:11434"
     # 分類模型選型屬 S 檔（CLAUDE.md 分檔表），改預設值要走卡
-    ollama_classifier_model: str = "qwen3:14b"
+    ollama_classifier_model: str = "qwen3:4b"
     high_risk_action: str = "LOCAL"
     gateway_port: int = 8000
     allowed_origins: str = ""

@@ -65,5 +65,5 @@ gate-eval: ## 合成評估集與真本機 Ollama（須停用雲端）；逐條�
 
 gate: gate-pr gate-eval ## 全量門禁（含評估集與真本機 Ollama）
 
-probe-ollama: ## 本機 Ollama 分類探針（需 ollama serve），MODEL=qwen3:14b
-	python probes/ollama_classify_probe.py $(or $(MODEL),qwen3:14b)
+probe-ollama: ## 本機 Ollama 分類探針（需 ollama serve），MODEL=qwen3:4b
+	python probes/ollama_classify_probe.py $(or $(MODEL),qwen3:4b)

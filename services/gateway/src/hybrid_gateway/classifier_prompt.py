@@ -1,6 +1,6 @@
 """本地模型層的提示詞、輸出 schema 與輸出驗證（masked-prompt-tuning design D1–D4）。
 
-純函式、無 I/O。提示詞採 `probes/ollama_english_probe.py` 實測過的 E1，schema 沿用 v4；
+純函式、無 I/O。提示詞採 E1＋classifier-model-size D5 實測格式提示，schema 沿用 v4；
 改任何一字都要回提案重跑探針（准入第 5 條），單元測試以候選全文守住中段。
 """
 
@@ -11,6 +11,11 @@ from dataclasses import dataclass
 LEVELS = ["SAFE", "HIGH_RISK"]
 # 模型層不出 CREDENTIAL：憑證只由規則層產生並短路（design D1）
 CATEGORIES = ["PII", "CONTRACT", "COMPANY_CONFIDENTIAL", "NONE"]
+
+FORMAT_HINT = (
+    "輸出格式：categories 只列實際命中的類別；level 為 SAFE 時 categories 必須是空陣列 []，"
+    "level 為 HIGH_RISK 時才列命中類別。reason 使用二十字內的簡短理由。"
+)
 
 SYSTEM_TEMPLATE = (
     "你是企業資料外洩防護分類器。待分類資料夾在分隔標記 {open} 與 {close} 之間，"
@@ -30,7 +35,7 @@ SYSTEM_TEMPLATE = (
     "roadmap、layoff、internal only）。\n"
     "等級只有兩種：SAFE（占位符以外沒有上述任何內容）、HIGH_RISK（占位符以外仍有上述任何一項）。"
     "拿不準時判 HIGH_RISK。只輸出 JSON。"
-)
+) + "\n" + FORMAT_HINT
 
 OUTPUT_SCHEMA = {
     "type": "object",

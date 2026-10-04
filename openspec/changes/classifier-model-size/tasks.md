@@ -2,7 +2,7 @@
 
 ## 1. 提案前置與探針
 
-- [x] 1.1 整合 `risk-gate-mvp` 分類鏈與完整評估依賴，受測 HEAD `e6b47cb`；完整資料集 SHA256 `eaf6943a497d07ff5c73121101c2f8aa4edd73c2bb4e58496c2807fa94c4c298`。
+- [x] 1.1 整合 `risk-gate-mvp` 分類鏈與完整評估依賴，受測 HEAD `e6b47cb`；本工作樹 LF 完整資料集 SHA256 `05c89b2fb91be7a1cb5b9ad2a04dab39a351c865dd48548adaa81b60568aaa83`。原工作樹 CRLF 的歷史實錄雜湊有意保留；逐筆 JSON 內容相同。
 - [x] 1.2 在看候選結果前固定獨立合成調參樣本與標註；提交 `e6b47cb`，樣本 SHA256 `8c1734d7712b134b6d3e3d87a3febab3a289757adf01e8d2203f94fd843c806d`，與英文保留集分離。
 - [x] 1.3 比較 4B／8B 完整鏈、格式、記憶體及冷熱延遲；14B 沿用既有失敗基線。欲採用候選須三輪完整，原樣輸出入 `probes/results/`。
 - [x] 1.4 回填固定候選、digest、量化、上下文與成本數字；測試落點：test_classifier_prompt.py、test_classifier_model_selection.py（待先寫驗收）、test_egress_failclosed.py、ops/tests/test_gate_eval.py；具體探針證據入 design，送審。

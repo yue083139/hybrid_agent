@@ -193,7 +193,7 @@ def main(argv=None):
     parser.add_argument(
         "--base-url", default=os.environ.get("HYBRID_OLLAMA_BASE_URL", "http://127.0.0.1:11434")
     )
-    parser.add_argument("--model", default="qwen3:14b")
+    parser.add_argument("--model", default="qwen3:4b")
     args = parser.parse_args(argv)
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     result_path = args.results or ROOT / "probes/results" / f"eval-{timestamp}.jsonl"
