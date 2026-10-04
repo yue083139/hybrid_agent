@@ -1,6 +1,6 @@
-# risk-gate-mvp — 請求風險判定與出境路由（v0.3）
+# risk-gate-mvp — 請求風險判定與出境路由（v0.4）
 
-檔位：**S**（風險分級口徑＋出境路徑＋引入 `contracts/openapi.yaml`）｜主人：@yue083139｜狀態：提案輪已評（四路 NOT CLEARED），v0.2 改稿；未決 1 已裁（接受誤擋）、契約草案已批准（2026-10-03），未決 2 不阻塞；提案定稿，待實作；v0.3（2026-10-04）由 followup `masked-prompt-tuning` 回寫 D3／D5／D6／D7
+檔位：**S**（風險分級口徑＋出境路徑＋引入 `contracts/openapi.yaml`）｜主人：@yue083139｜狀態：提案輪已評（四路 NOT CLEARED），v0.2 改稿；未決 1 已裁（接受誤擋）、契約草案已批准（2026-10-03），未決 2 不阻塞；提案定稿，待實作；v0.3（2026-10-04）由 followup `masked-prompt-tuning` 回寫 D3／D5／D6／D7；v0.4 由 `prompt-injection-layer` 回寫 D2／D3／D4／D6／D7／D8／D10
 
 ## 首屏決策摘要
 
@@ -31,7 +31,7 @@
 | # | 指令 | 期望輸出 |
 |---|---|---|
 | 1 | `make test` | 末行 `N passed`、0 failed；含 tasks 1.4 列出的負例 |
-| 2 | `cd services/gateway && uv run pytest -q tests/test_egress_failclosed.py` | 判定器拋例外／逾時／回非法 JSON／回列舉外等級／疑似截斷五種情境，假雲端轉接器 `calls == 0`，全 passed |
+| 2 | `cd services/gateway && uv run pytest -q tests/test_egress_failclosed.py` | 判定器拋例外／逾時／回非法 JSON／回列舉外等級／疑似截斷五種情境，**以及分類器回 SAFE 時注入偵測器的同五種故障與「偵測器未呼叫」（v0.4）**，假雲端轉接器 `calls == 0`，全 passed |
 | 3 | `cd services/gateway && uv run pytest -q tests/test_architecture.py` | `providers`、`vault_secret` 只被 `egress` 匯入，passed；變異實錄兩次（`app.py` 匯入 `providers`、`api/keys.py` 匯入 `vault_secret`）各轉紅 |
 | 4 | `make gate-eval`（需本機 Ollama＋`qwen3:14b`） | 末行 `gate-eval: PASS`，印出 design D6 表內全部讀數，有門檻者皆過 |
 | 5 | `cd services/gateway && uv run pytest -q tests/test_origin_guard.py` | `/v1/chat` 帶 `Host: evil.example:8000` ⇒ 403；帶 gateway 自身 `Origin` 的 PUT ⇒ 非 403；passed |

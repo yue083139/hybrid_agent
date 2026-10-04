@@ -9,7 +9,7 @@
 - **THEN** 最終等級 MUST 為 `HIGH_RISK`、原因碼 MUST 為 `MODEL_INCONSISTENT`
 
 #### Scenario: 模型層判 SAFE 且類別為空
-- **WHEN** 本地模型層回傳等級 `SAFE`、類別為空陣列，規則層片段數為 0
+- **WHEN** 本地模型層回傳等級 `SAFE`、類別為空陣列，注入偵測器回 `injection` 為 false，規則層片段數為 0
 - **THEN** 最終等級 MUST 為 `SAFE`
 
 ### Requirement: 本地模型層等級只有 SAFE 與 HIGH_RISK

@@ -21,7 +21,7 @@ gateway MUST 對每則使用者請求產出風險等級（`SAFE`、`SENSITIVE`�
 - **THEN** 最終等級 MUST 為 `HIGH_RISK`
 
 #### Scenario: 規則層遮乾淨且模型層判安全
-- **WHEN** 請求含身分證與手機，遮罩後模型層判 `SAFE`
+- **WHEN** 請求含身分證與手機，遮罩後模型層判 `SAFE`，且注入偵測器回 `injection` 為 false
 - **THEN** 最終等級 MUST 為 `SENSITIVE`，片段位置 MUST 涵蓋兩段原文
 
 ### Requirement: 判定器故障時預設不出境

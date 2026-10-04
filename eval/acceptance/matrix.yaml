@@ -23,3 +23,15 @@ rows:
     守門: make gate-eval
     狀態: uncovered
     卡: masked-prompt-tuning
+  - id: M-050
+    聲明: 原文命中注入特徵規則或含當次分隔標記值時，最終判 HIGH_RISK（原因碼 PROMPT_INJECTION），且不呼叫本地分類器與注入偵測器
+    守門: services/gateway/tests/test_injection_guard.py
+    # 規則判定式由本卡單測守；合併表第 1a 列與「不呼叫模型」由 risk-gate-mvp tasks 1.4 補測後轉 covered
+    狀態: partial
+    卡: prompt-injection-layer
+  - id: M-051
+    聲明: 模型層判 SAFE 時，注入偵測器判注入、故障或未被呼叫，最終皆不出境（雲端轉接器呼叫 0 次）
+    守門: services/gateway/tests/test_injection_guard.py；services/gateway/tests/test_egress_failclosed.py
+    # 偵測輸出驗證由本卡單測守；故障零出境負例由 risk-gate-mvp tasks 3.2 回寫後的 test_egress_failclosed.py 守
+    狀態: partial
+    卡: prompt-injection-layer
