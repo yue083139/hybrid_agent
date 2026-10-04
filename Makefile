@@ -4,7 +4,7 @@ SHELL := bash
 export PYTHONUTF8 := 1
 GW := uv run --project services/gateway
 
-.PHONY: help hooks dev test lint gate-zh-hant gate-secrets gate-openspec gate-agents gate-docs gate-pr gate probe-ollama sync-agents review-codex
+.PHONY: help hooks dev test lint gate-zh-hant gate-secrets gate-openspec gate-agents gate-docs gate-pr gate probe-ollama sync-agents review-codex codex-venv
 
 help: ## 列出所有目標
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -40,6 +40,9 @@ sync-agents: ## 由 CLAUDE.md 與 .claude/skills 重新產生 Codex 規範；改
 	$(GW) python ops/sync_agents.py --write .
 
 CODEX ?= codex
+codex-venv: ## Windows：讓 gateway venv 在 Codex 沙箱內可用（uv 管理的 Python＋複製模式安裝；review-codex 預檢不過時執行）
+	cd services/gateway && uv venv --python-preference only-managed --python 3.12 --allow-existing .venv && UV_LINK_MODE=copy uv sync --reinstall
+
 review-codex: ## 以 Codex 唯讀會話評審：make review-codex CHANNEL=red|arch DISPATCH=<派單檔> [DIR=<工作樹>] [CODEX=<執行檔>]
 	$(GW) python ops/review_codex.py $(CHANNEL) $(DISPATCH) $(or $(DIR),.) --codex "$(CODEX)"
 
