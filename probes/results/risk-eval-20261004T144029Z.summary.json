@@ -1,0 +1,11 @@
+{
+  "passed": false,
+  "metrics": {},
+  "failures": [
+    "incomplete_or_invalid_results"
+  ],
+  "dataset_sha256": "eaf6943a497d07ff5c73121101c2f8aa4edd73c2bb4e58496c2807fa94c4c298",
+  "model": "qwen3:14b",
+  "mode": "analysis",
+  "completed_at": "2026-10-04T14:50:58.487966+00:00"
+}

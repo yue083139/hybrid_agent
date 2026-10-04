@@ -24,13 +24,13 @@ rows:
     卡: risk-gate-mvp
   - id: M-014
     聲明: 熱機短輸入與單塊 P95 不超過十秒
-    守門: make gate-eval（尚未落地）
-    狀態: uncovered
+    守門: ops/gate_eval.py；ops/tests/test_gate_eval.py（真模型因逾時中止，門檻未過）
+    狀態: partial
     卡: risk-gate-mvp
   - id: M-015
     聲明: 完整合成評估集通過 D6 全部門檻
-    守門: make gate-eval（尚未落地）
-    狀態: uncovered
+    守門: make gate-eval；eval/risk-set/cases.jsonl（180 筆；真模型僅完成 17 筆且 FAIL）
+    狀態: partial
     卡: risk-gate-mvp
   - id: M-016
     聲明: 所有 v1 端點拒絕非迴環與不允許的 Host 或 Origin
