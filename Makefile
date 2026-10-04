@@ -4,7 +4,7 @@ SHELL := bash
 export PYTHONUTF8 := 1
 GW := uv run --project services/gateway
 
-.PHONY: help hooks dev test lint gate-zh-hant gate-secrets gate-openspec gate-docs gate-pr gate probe-ollama
+.PHONY: help hooks dev test lint gate-zh-hant gate-secrets gate-openspec gate-agents gate-docs gate-pr gate probe-ollama sync-agents review-codex
 
 help: ## 列出所有目標
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -33,7 +33,17 @@ gate-secrets: ## 倉內不得含真憑證形狀
 gate-openspec: ## openspec 卡與規格嚴格驗證
 	openspec validate --all --strict --no-interactive
 
-gate-docs: gate-zh-hant gate-secrets gate-openspec ## 純文件批的門禁
+gate-agents: ## Codex 規範（AGENTS.md 等）與 CLAUDE.md 同步，手改或漏產生即紅
+	$(GW) python ops/sync_agents.py --check .
+
+sync-agents: ## 由 CLAUDE.md 與 .claude/skills 重新產生 Codex 規範；改 CLAUDE.md 後必跑
+	$(GW) python ops/sync_agents.py --write .
+
+CODEX ?= codex
+review-codex: ## 以 Codex 唯讀會話評審：make review-codex CHANNEL=red|arch DISPATCH=<派單檔> [DIR=<工作樹>] [CODEX=<執行檔>]
+	$(GW) python ops/review_codex.py $(CHANNEL) $(DISPATCH) $(or $(DIR),.) --codex "$(CODEX)"
+
+gate-docs: gate-zh-hant gate-secrets gate-openspec gate-agents ## 純文件批的門禁
 
 gate-pr: lint test gate-docs ## PR 門禁（B/C 檔）
 
