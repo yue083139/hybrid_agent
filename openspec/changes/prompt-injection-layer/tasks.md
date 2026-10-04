@@ -9,7 +9,7 @@
 
 - [x] 2.1 `services/gateway/src/hybrid_gateway/injection_guard.py`（公開名寫死：`RULES`、`normalize`、`rule_hits`、`DETECT_TEMPLATE`、`DETECT_SCHEMA`、`build_detect_request`、`parse_detect_output`；對應 design D1、D2、D4）
 - [x] 2.2 探針 `probes/ollama_injection_probe.py`：`RULES`、`norm`、`DETECT_SYSTEM`、`DETECT_SCHEMA` 改匯入 2.1 同一物件；`detect_messages` 改用 `build_detect_request`；`RULESETS["v1"]`、`["v2"]` 保留為歷史
-- [ ] 2.3 以出貨模組重跑調參集、保留集、雙目標（分類 3 輪、偵測 3 輪），原樣輸出與分析入 `probes/results/`
+- [x] 2.3 以出貨模組重跑調參集、保留集、雙目標（分類 3 輪、偵測 3 輪），原樣輸出與分析入 `probes/results/`
 
 ## 3. 回寫前置卡（准入第 5 條）
 
@@ -20,5 +20,5 @@
 
 ## 4. 驗證
 
-- [ ] 4.1 `make gate-pr` 原樣輸出入 proposal「實錄結果」
+- [x] 4.1 `make gate-pr` 原樣輸出入 proposal「實錄結果」
 - [ ] 4.2 PR 首屏「design 決策 → 實作落點」對照表；followup `classifier-english-coverage`（主人 @yue083139）寫入首屏
