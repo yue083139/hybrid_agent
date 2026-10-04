@@ -196,7 +196,7 @@ def main(argv=None):
     parser.add_argument("--model", default="qwen3:14b")
     args = parser.parse_args(argv)
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    result_path = args.results or ROOT / "probes/results" / f"risk-eval-{timestamp}.jsonl"
+    result_path = args.results or ROOT / "probes/results" / f"eval-{timestamp}.jsonl"
     try:
         cases = load_cases(args.cases)
         errors = []
