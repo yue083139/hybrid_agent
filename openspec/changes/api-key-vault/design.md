@@ -20,6 +20,10 @@
 
 - 證偽欄｜可證偽：同一探針 `decrypt_ok: True`、`tamper_rejected: True`、`wrong_key_rejected: True`。屬取捨部分：Fernet（AES-128-CBC＋HMAC-SHA256）非最新 AEAD，但 API 單純、防誤用，單機威脅模型足夠。
 
+實作評審補正：加密 payload 為嚴格 `{version: 1, provider, api_key}`，解密後核對版本、供應商與金鑰格式，防有效密文跨供應商移植。資料表與 API 契約不變，尚未發佈，不支援本次開發中未綁供應商的密文。永久負例 `test_ciphertext_cannot_be_transplanted_between_providers` 修復前 `1 failed, 3 deselected`，移植後必須拒絕。
+
+對標來源（2026-10-04 查閱）：[Fernet 官方文件](https://cryptography.io/en/latest/fernet/) 的驗證式解密與 [keyring 官方文件](https://keyring.readthedocs.io/en/latest/) 的 OS 後端；裁剪為單機 SQLite＋精確白名單，不採第三方明文後端或輪替功能。倉外行為已先由 D1／D2 探針確認。
+
 ### D3 明文不出 gateway
 
 API 回應、錯誤訊息、日誌、例外堆疊 MUST NOT 含金鑰全文；pydantic 以 `SecretStr` 承載；**422 不回顯請求本體沿用 `risk-gate-mvp` D12 的全域處理器**（FastAPI 預設會把整個本體放進 `input`，`SecretStr` 擋不住，因為欄位名錯時值根本沒進模型）。

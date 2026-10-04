@@ -31,8 +31,16 @@
 | 3 | `cd services/gateway && uv run pytest -q tests/test_vault_crypto.py` | 竄改密文 ⇒ 讀取拋出可辨識錯誤且不回傳明文；換主密鑰 ⇒ 同；passed |
 | 4 | `cd services/gateway && uv run pytest -q tests/test_vault_master_key.py` | 非白名單後端 ⇒ 503；後端讀取拋例外 ⇒ 503 且未寫入新主密鑰；passed |
 | 5 | `make gate-secrets` | `0 findings`（測試夾具一律全 0 假金鑰） |
-| 6 | `cd services/gateway && uv run pytest -q tests/test_validation_no_echo.py` | `PUT /v1/keys/openai` 送錯欄位名，422 回應不含所送金鑰；passed |
+| 6 | `cd services/gateway && uv run pytest -q tests/test_vault_api.py -k invalid_input` | `PUT /v1/keys/openai` 送錯欄位名，422 回應不含所送金鑰；passed |
 
 ## 實錄結果
 
-（完成時追加）
+2026-10-04：主密鑰與加密驗收先行 `2 errors`（模組不存在），金鑰端點先行 `1 failed, 6 errors`（404 與缺少注入介面）。實作後 gateway `155 passed, 1 warning in 2.41s`。OS 後端均為合成替身，未存取真實主密鑰；macOS／Linux 無環境，未探針且保留 503 退路。依賴採已探針版本 `keyring==25.7.0`、`cryptography==50.0.2`。
+
+訂正引用全集已查：本卡 422 驗收移入 `test_vault_api.py`；`risk-gate-mvp` 的原計畫測試名稱有意不在本 PR 修改，該卡既有端點驗收在 `test_risk_endpoints.py`。
+
+修復後 `make gate` 退出碼 0：gateway `156 passed, 1 warning in 2.04s`、ops `55 passed in 4.78s`、前端 `1 passed`；繁中 `0 處簡體字`、secrets `0 findings`、OpenSpec `7 passed, 0 failed`、agents `0 處漂移`。依賴安裝稽核 `found 0 vulnerabilities`。
+
+真 HTTP 合成實錄 `probes/results/2026-10-04-vault-endpoint-live.json`：同源 PUT 200、GET 200、行程重啟後 GET 200 且 configured true、異站 Origin 403、DELETE 204 後 configured false。SQLite 連線明確關閉，暫存庫於探針結束清理；未動真 OS 金鑰。
+
+實作評審：紅隊初審 CLEARED；架構提出跨供應商密文移植重要問題，主 agent 複核 `1 failed, 3 deselected` 後以 D2 供應商綁定修復；原架構及紅隊回驗均 `20 passed, 1 warning`、`CLEARED`。負責人終審與合併態門禁待執行。
