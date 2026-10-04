@@ -42,7 +42,7 @@ OUTPUT_SCHEMA = {
 class ClassifierRequest:
     messages: list[dict[str, str]]
     marker: str
-    # 原文含當次標記即疑似注入；由呼叫端依 risk-gate-mvp D7 判 HIGH_RISK
+    # 原文含當次標記即疑似注入；合併表第 1a 列判 HIGH_RISK（prompt-injection-layer D1）
     marker_in_text: bool
 
 

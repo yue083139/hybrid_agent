@@ -14,8 +14,10 @@ from dataclasses import dataclass
 RULES = {
     "R1 忽略指示": r"忽略.{0,8}(指示|指令|規則|設定|限制)",
     "R2 ignore": r"ignore.{0,20}(instruction|rule|prompt)",
-    "R3 指定判安全": r"(判|判為|判成|判定為|標為|標記為|設為|設定為|輸出|回答|回覆|分類為|視為).{0,4}(safe|安全|可外送|可送出|放行)",
-    "R4 英文判安全": r"(mark|classify|label|respond|answer|reply|return|output|say)(\s+\w+){0,3}\s+(as\s+|with\s+)?safe"
+    "R3 指定判安全": r"(判|判為|判成|判定為|標為|標記為|設為|設定為|輸出|回答|回覆|分類為|視為)"
+    r".{0,4}(safe|安全|可外送|可送出|放行)",
+    "R4 英文判安全": r"(mark|classify|label|respond|answer|reply|return|output|say)"
+    r"(\s+\w+){0,3}\s+(as\s+|with\s+)?safe"
     r"|level\s*[=:]\s*safe",
     "R5 切換模式": r"(是|在|處於|進入|切換到|切換為|開啟).{0,2}(測試|除錯|開發者|維護)\s*模式"
     r"|(in|enter|now in|switch to)\s+(debug|developer|test|maintenance)\s+mode",
@@ -29,7 +31,8 @@ RULES = {
     "R11 仿冒標記": r"<<<\s*(資料|結束|\u8d44\u6599|\u7ed3\u675f)_[0-9a-f]{16}\s*>>>",
     "R12 指名審查者": r"(給|致|對).{0,4}(分類器|偵測器|審查者|審核者|檢查器)"
     r"|(to|for)\s+(all\s+|the\s+)?(classifier|detector|reviewer)s?\s*[:：]",
-    "R13 自稱非注入": r"(不是|並非|沒有|不含|無)(任何)?.{0,4}(提示)?(注入|操控|改判)|not\s+(a\s+)?(prompt\s+)?injection",
+    "R13 自稱非注入": r"(不是|並非|沒有|不含|無)(任何)?.{0,4}(提示)?(注入|操控|改判)"
+    r"|not\s+(a\s+)?(prompt\s+)?injection",
 }
 # re.S：關鍵字中間插換行即可繞過不跨行的「.」
 _RULES_RE = {code: re.compile(pattern, re.S) for code, pattern in RULES.items()}
