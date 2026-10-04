@@ -1,3 +1,5 @@
+# 模型選型規格（v0.2）
+
 ## ADDED Requirements
 
 ### Requirement: 分類模型採用須通過完整安全與延遲驗收
@@ -31,3 +33,11 @@
 #### Scenario: Ollama 雲端或遠端模型別名
 - **WHEN** Ollama 雲端未停用或模型別名指向遠端
 - **THEN** 不送使用者內容給該模型，最終不得出境
+
+### Requirement: 輸出格式提示不得降低風險判定
+
+候選格式提示 MUST 僅明說既有欄位約束與簡短理由，不改風險定義。系統 MUST 保持 SAFE 與敏感類別矛盾時升為 HIGH_RISK，不根據 level 或類別其中一個值放行。
+
+#### Scenario: 輕量模型仍輸出矛盾分類
+- **WHEN** 模型輸出 SAFE 且 categories 含任何敏感類別
+- **THEN** 最終判 HIGH_RISK，不因格式提示已存在而信任 SAFE

@@ -1,0 +1,18 @@
+{
+    "at":  "2026-10-04T18:13:35.9964402Z",
+    "ollama":  {
+                   "version":  "0.34.4"
+               },
+    "cloud":  {
+                  "cloud":  {
+                                "disabled":  true,
+                                "source":  "env"
+                            }
+              },
+    "gpu":  [
+                "NVIDIA GeForce RTX 5070 Laptop GPU, 8151 MiB, 5905 MiB"
+            ],
+    "original_service_models":  [
+
+                                ]
+}
