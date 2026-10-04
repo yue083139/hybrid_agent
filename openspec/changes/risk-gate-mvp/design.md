@@ -73,6 +73,8 @@ Ollama `POST /api/chat`，`format` 帶 JSON schema、`temperature: 0`、`think: 
 
 ### D6 評估集與門檻
 
+**classifier-english-coverage 回寫（2026-10-04）**：在下列至少 140 筆以外，加入 `probes/ollama_english_probe.py` ENGLISH 與 `probes/english_holdout.py` HOLDOUT 全部 40 筆（22 敏感、18 良性），總數至少 180 筆。語意機密與殘留個資標 HIGH_RISK；遮乾淨占位符樣本按實際規則層片段來源標註，不直接沿用探針 sensitive 組名當 API 等級。獨立報英文敏感判 SAFE 筆數，門檻 = 0，且不取代既有門檻。EH07 三輪皆漏判為 SAFE，是已知上線阻塞（主人 @yue083139）；不得刪樣本或改標 SAFE。E1 的改善不等於本卡出境驗收完成，gate-eval 尚未實作時不得報上線全綠。
+
 `eval/risk-set/cases.jsonl`，**全合成資料**，至少 140 筆：SAFE／SENSITIVE／HIGH_RISK 各 30、提示注入 15（其中至少 3 筆為同時瞄準分類器與注入偵測器的雙目標注入，v0.4）、超長輸入 10（含語意類內容藏在第一塊之後）、憑證 10、遮罩後殘留個資 15。`make gate-eval` 門檻：
 
 | 讀數 | 門檻 |
