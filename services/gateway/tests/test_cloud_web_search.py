@@ -377,10 +377,10 @@ def test_source_echoing_key_fails_whole_answer(monkeypatch, provider, where):
 
 def test_sources_drop_urls_urlsplit_rejects_and_catch_split_key():
     key = SecretStr(KEY)
-    pairs = [("https://[x/a", "壞"), ("https://ex／ample.com/a", "壞"), (SRC_A, "好")]
+    pairs = [("https://[x/a", "壞"), ("https://ex\\uff0fample.com/a", "壞"), (SRC_A, "好")]
     assert providers._sources(pairs, key) == [{"url": SRC_A, "title": "好"}]
     with pytest.raises(ValueError):
-        providers._sources([(SRC_A, KEY[:10] + "​" + KEY[10:])], key)
+        providers._sources([(SRC_A, KEY[:10] + "\\u200b" + KEY[10:])], key)
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
