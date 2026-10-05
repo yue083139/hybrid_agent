@@ -1,4 +1,5 @@
-# hybrid_agent gateway 對外介面契約 v0.3（模型清單與連線測試增加 Gemini／Anthropic）
+# hybrid_agent gateway 對外介面契約 v0.4（ChatResponse 增加雲端搜尋引用來源 sources）
+# 負責人2026-10-05原話「批准」：批准 cloud-web-search/contract-delta.md 的五項差異。
 # 負責人2026-10-05原話「批准」：批准 gemini-anthropic-cloud/contract-delta.md 的四項擴充。
 # 負責人2026-10-05批准：「API契約審批通過，雲端先實作OPENAI」；本次只增加 /v1/providers/* 與回應型別。
 # 狀態：v0.1 已批准——負責人 2026-10-04 原話「批准契約草案 N1–N9」；評審返修 N10–N16 於同日原話「批准」。此後改動須先提 OpenSpec 提案經負責人批准（契約即法律）。
@@ -25,7 +26,7 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.3.0
+  version: 0.4.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
@@ -116,7 +117,7 @@ paths:
             schema: { $ref: "#/components/schemas/ChatRequest" }
       responses:
         "200":
-          description: 回答與判定結果；route=BLOCK 時 answer 為 null
+          description: 回答與判定結果；route=BLOCK 時 answer 為 null；雲端路由可能附 sources
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ChatResponse" }
@@ -323,7 +324,7 @@ components:
     ChatResponse:
       type: object
       additionalProperties: false
-      required: [answer, level, categories, spans, reason_code, route, requested_provider]
+      required: [answer, level, categories, spans, reason_code, route, requested_provider, sources]
       allOf:
         # 路由不變量（N16）：違反任一條即實作錯誤，契約測試據此判紅
         - if: { properties: { level: { const: HIGH_RISK } } }
@@ -336,6 +337,8 @@ components:
           then: { properties: { answer: { type: string } } }
         - if: { properties: { requested_provider: { const: ollama } } }
           then: { properties: { route: { enum: [LOCAL, BLOCK] } } }
+        - if: { properties: { route: { enum: [LOCAL, BLOCK] } } }
+          then: { properties: { sources: { maxItems: 0 } } }
       properties:
         answer:
           type: [string, "null"]
@@ -346,6 +349,18 @@ components:
         reason_code: { $ref: "#/components/schemas/ReasonCode" }
         route: { $ref: "#/components/schemas/Route" }
         requested_provider: { $ref: "#/components/schemas/Provider" }
+        sources:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/Source" }
+          description: 雲端搜尋引用來源；非雲端路由為空陣列，不做占位符還原
+    Source:
+      type: object
+      additionalProperties: false
+      required: [url, title]
+      properties:
+        url: { type: string, maxLength: 2048, pattern: '^https://[^\s/?#:@]+(:[0-9]+)?([/?#][^\s]*)?$' }
+        title: { type: string, minLength: 1, maxLength: 300 }
     Settings:
       type: object
       additionalProperties: false

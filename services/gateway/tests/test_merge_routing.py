@@ -4,6 +4,7 @@ import json
 import pytest
 
 from hybrid_gateway.models import Target
+from hybrid_gateway.providers import ProviderAnswer
 from hybrid_gateway.risk import chunks, classify
 
 
@@ -80,9 +81,9 @@ def test_masked_cloud_restore_and_block_policy(monkeypatch):
 
     calls = []
 
-    async def cloud(provider, model, message, secret):
+    async def cloud(provider, model, message, secret, *, web_search=False):
         calls.append(message)
-        return message
+        return ProviderAnswer(message)
 
     monkeypatch.setattr(egress, "call_provider", cloud)
     monkeypatch.setattr(egress, "get_secret", lambda *a, **kw: "0" * 30)
