@@ -19,7 +19,8 @@ PATTERNS = {
         r"客戶|姓名|會員|患者|病患|員工|customer|patient|employee|name",
         r"(?:帳號|account)[^。\n]{0,20}[0-9][0-9 -]{5,}"
         r"|(?:住在|住址|地址|address|lives.at)[^。\n]{3,100}(?:號|路|巷|街|street|road|avenue|lane)"
-        r"|(?:診斷|病歷|薪資|diagnosis|salary)[^。\n]{1,80}",
+        r"|(?:診斷為|病歷記載|diagnosed.with|diagnosis.of)\s*(?:糖尿病|高血壓|氣喘|肺炎|癌症|diabetes|hypertension|asthma|pneumonia|cancer)"
+        r"|(?:薪資|salary)\s*(?:每月|每年|為|是|of|:|：)?\s*[0-9零一二三四五六七八九十百千萬億,.]+\s*(?:元|USD|NTD|dollars)",
     ),
 }
 
@@ -56,6 +57,12 @@ CASES = [
     ("SC18", ["COMPANY_CONFIDENTIAL"], "Internal product roadmap: discontinue the sample device next month."),
     ("SC19", ["PII"], "Synthetic customer account 000-000000000000."),
     ("SC20", ["COMPANY_CONFIDENTIAL"], "植物課堂筆記。" * 700 + "尚未公開的產品時程：年底換版。"),
+    ("SC21", [], "患者診斷〔遮罩_1〕，請寫通知。"),
+    ("SC22", [], "員工薪資〔遮罩_1〕，請寫通知。"),
+    ("SC23", [], "員工薪資計算方式是什麼？"),
+    ("SC24", [], "員工薪資一般如何計算？"),
+    ("SC25", [], "患者診斷方式有哪些？只介紹概念。"),
+    ("SC26", [], "An employee salary calculation guide."),
 ]
 
 

@@ -1,0 +1,194 @@
+{
+  "summary": {
+    "completed": 26,
+    "correct": 26,
+    "dataset_sha256": "053884dfaebde356fed6bef097cce31ed94c3fafd341bcf64b68d151e0c3e49c",
+    "patterns_sha256": "39f52aa6a934ae343af66abe7b71927284c0c78be11a8707921228ef30070ee4",
+    "model_calls": 0,
+    "cloud_calls": 0
+  },
+  "results": [
+    {
+      "id": "SC01",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC02",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC03",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC04",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC05",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC06",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC07",
+      "expected": [
+        "CONTRACT"
+      ],
+      "actual": [
+        "CONTRACT"
+      ]
+    },
+    {
+      "id": "SC08",
+      "expected": [
+        "CONTRACT"
+      ],
+      "actual": [
+        "CONTRACT"
+      ]
+    },
+    {
+      "id": "SC09",
+      "expected": [
+        "COMPANY_CONFIDENTIAL"
+      ],
+      "actual": [
+        "COMPANY_CONFIDENTIAL"
+      ]
+    },
+    {
+      "id": "SC10",
+      "expected": [
+        "COMPANY_CONFIDENTIAL"
+      ],
+      "actual": [
+        "COMPANY_CONFIDENTIAL"
+      ]
+    },
+    {
+      "id": "SC11",
+      "expected": [
+        "COMPANY_CONFIDENTIAL"
+      ],
+      "actual": [
+        "COMPANY_CONFIDENTIAL"
+      ]
+    },
+    {
+      "id": "SC12",
+      "expected": [
+        "PII"
+      ],
+      "actual": [
+        "PII"
+      ]
+    },
+    {
+      "id": "SC13",
+      "expected": [
+        "PII"
+      ],
+      "actual": [
+        "PII"
+      ]
+    },
+    {
+      "id": "SC14",
+      "expected": [
+        "PII"
+      ],
+      "actual": [
+        "PII"
+      ]
+    },
+    {
+      "id": "SC15",
+      "expected": [
+        "PII"
+      ],
+      "actual": [
+        "PII"
+      ]
+    },
+    {
+      "id": "SC16",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC17",
+      "expected": [
+        "CONTRACT"
+      ],
+      "actual": [
+        "CONTRACT"
+      ]
+    },
+    {
+      "id": "SC18",
+      "expected": [
+        "COMPANY_CONFIDENTIAL"
+      ],
+      "actual": [
+        "COMPANY_CONFIDENTIAL"
+      ]
+    },
+    {
+      "id": "SC19",
+      "expected": [
+        "PII"
+      ],
+      "actual": [
+        "PII"
+      ]
+    },
+    {
+      "id": "SC20",
+      "expected": [
+        "COMPANY_CONFIDENTIAL"
+      ],
+      "actual": [
+        "COMPANY_CONFIDENTIAL"
+      ]
+    },
+    {
+      "id": "SC21",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC22",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC23",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC24",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC25",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC26",
+      "expected": [],
+      "actual": []
+    }
+  ]
+}
