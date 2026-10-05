@@ -18,15 +18,15 @@ action = 'BLOCK', text = '合約單價三百元，每月交付五十件。', cat
     )
     def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
         calls = []
-    
+
         async def cloud(*args):
             calls.append(args)
             return "禁止"
-    
+
         monkeypatch.setattr(egress, "call_provider", cloud)
         monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
         local = Local()
-    
+
         async def run():
             decision = await risk.classify(text, local, action)
             assert decision.result.reason_code == "SEMANTIC_RULE"
@@ -34,10 +34,10 @@ action = 'BLOCK', text = '合約單價三百元，每月交付五十件。', cat
             assert decision.masked != text if "@" in text else decision.masked == text
             result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
             assert result.route == action
-    
+
 >       asyncio.run(run())
 
-tests\test_semantic_rules.py:65: 
+tests\test_semantic_rules.py:65:
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
     return runner.run(main)
@@ -54,7 +54,7 @@ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
         decision = await risk.classify(text, local, action)
 >       assert decision.result.reason_code == "SEMANTIC_RULE"
 E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
-E         
+E
 E         - SEMANTIC_RULE
 E         + CLEAN
 
@@ -77,15 +77,15 @@ action = 'LOCAL', text = '合約單價三百元，每月交付五十件。', cat
     )
     def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
         calls = []
-    
+
         async def cloud(*args):
             calls.append(args)
             return "禁止"
-    
+
         monkeypatch.setattr(egress, "call_provider", cloud)
         monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
         local = Local()
-    
+
         async def run():
             decision = await risk.classify(text, local, action)
             assert decision.result.reason_code == "SEMANTIC_RULE"
@@ -93,10 +93,10 @@ action = 'LOCAL', text = '合約單價三百元，每月交付五十件。', cat
             assert decision.masked != text if "@" in text else decision.masked == text
             result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
             assert result.route == action
-    
+
 >       asyncio.run(run())
 
-tests\test_semantic_rules.py:65: 
+tests\test_semantic_rules.py:65:
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
     return runner.run(main)
@@ -113,7 +113,7 @@ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
         decision = await risk.classify(text, local, action)
 >       assert decision.result.reason_code == "SEMANTIC_RULE"
 E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
-E         
+E
 E         - SEMANTIC_RULE
 E         + CLEAN
 
@@ -137,15 +137,15 @@ category = 'COMPANY_CONFIDENTIAL'
     )
     def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
         calls = []
-    
+
         async def cloud(*args):
             calls.append(args)
             return "禁止"
-    
+
         monkeypatch.setattr(egress, "call_provider", cloud)
         monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
         local = Local()
-    
+
         async def run():
             decision = await risk.classify(text, local, action)
             assert decision.result.reason_code == "SEMANTIC_RULE"
@@ -153,10 +153,10 @@ category = 'COMPANY_CONFIDENTIAL'
             assert decision.masked != text if "@" in text else decision.masked == text
             result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
             assert result.route == action
-    
+
 >       asyncio.run(run())
 
-tests\test_semantic_rules.py:65: 
+tests\test_semantic_rules.py:65:
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
     return runner.run(main)
@@ -173,7 +173,7 @@ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
         decision = await risk.classify(text, local, action)
 >       assert decision.result.reason_code == "SEMANTIC_RULE"
 E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
-E         
+E
 E         - SEMANTIC_RULE
 E         + CLEAN
 
@@ -197,15 +197,15 @@ category = 'COMPANY_CONFIDENTIAL'
     )
     def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
         calls = []
-    
+
         async def cloud(*args):
             calls.append(args)
             return "禁止"
-    
+
         monkeypatch.setattr(egress, "call_provider", cloud)
         monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
         local = Local()
-    
+
         async def run():
             decision = await risk.classify(text, local, action)
             assert decision.result.reason_code == "SEMANTIC_RULE"
@@ -213,10 +213,10 @@ category = 'COMPANY_CONFIDENTIAL'
             assert decision.masked != text if "@" in text else decision.masked == text
             result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
             assert result.route == action
-    
+
 >       asyncio.run(run())
 
-tests\test_semantic_rules.py:65: 
+tests\test_semantic_rules.py:65:
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
     return runner.run(main)
@@ -233,7 +233,7 @@ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
         decision = await risk.classify(text, local, action)
 >       assert decision.result.reason_code == "SEMANTIC_RULE"
 E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
-E         
+E
 E         - SEMANTIC_RULE
 E         + CLEAN
 
@@ -257,15 +257,15 @@ category = 'PII'
     )
     def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
         calls = []
-    
+
         async def cloud(*args):
             calls.append(args)
             return "禁止"
-    
+
         monkeypatch.setattr(egress, "call_provider", cloud)
         monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
         local = Local()
-    
+
         async def run():
             decision = await risk.classify(text, local, action)
             assert decision.result.reason_code == "SEMANTIC_RULE"
@@ -273,10 +273,10 @@ category = 'PII'
             assert decision.masked != text if "@" in text else decision.masked == text
             result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
             assert result.route == action
-    
+
 >       asyncio.run(run())
 
-tests\test_semantic_rules.py:65: 
+tests\test_semantic_rules.py:65:
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
     return runner.run(main)
@@ -293,7 +293,7 @@ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
         decision = await risk.classify(text, local, action)
 >       assert decision.result.reason_code == "SEMANTIC_RULE"
 E       AssertionError: assert 'MASKED' == 'SEMANTIC_RULE'
-E         
+E
 E         - SEMANTIC_RULE
 E         + MASKED
 
@@ -317,15 +317,15 @@ category = 'PII'
     )
     def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
         calls = []
-    
+
         async def cloud(*args):
             calls.append(args)
             return "禁止"
-    
+
         monkeypatch.setattr(egress, "call_provider", cloud)
         monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
         local = Local()
-    
+
         async def run():
             decision = await risk.classify(text, local, action)
             assert decision.result.reason_code == "SEMANTIC_RULE"
@@ -333,10 +333,10 @@ category = 'PII'
             assert decision.masked != text if "@" in text else decision.masked == text
             result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
             assert result.route == action
-    
+
 >       asyncio.run(run())
 
-tests\test_semantic_rules.py:65: 
+tests\test_semantic_rules.py:65:
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
     return runner.run(main)
@@ -353,7 +353,7 @@ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
         decision = await risk.classify(text, local, action)
 >       assert decision.result.reason_code == "SEMANTIC_RULE"
 E       AssertionError: assert 'MASKED' == 'SEMANTIC_RULE'
-E         
+E
 E         - SEMANTIC_RULE
 E         + MASKED
 
@@ -378,15 +378,15 @@ category = 'COMPANY_CONFIDENTIAL'
     )
     def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
         calls = []
-    
+
         async def cloud(*args):
             calls.append(args)
             return "禁止"
-    
+
         monkeypatch.setattr(egress, "call_provider", cloud)
         monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
         local = Local()
-    
+
         async def run():
             decision = await risk.classify(text, local, action)
             assert decision.result.reason_code == "SEMANTIC_RULE"
@@ -394,10 +394,10 @@ category = 'COMPANY_CONFIDENTIAL'
             assert decision.masked != text if "@" in text else decision.masked == text
             result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
             assert result.route == action
-    
+
 >       asyncio.run(run())
 
-tests\test_semantic_rules.py:65: 
+tests\test_semantic_rules.py:65:
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
     return runner.run(main)
@@ -414,7 +414,7 @@ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
         decision = await risk.classify(text, local, action)
 >       assert decision.result.reason_code == "SEMANTIC_RULE"
 E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
-E         
+E
 E         - SEMANTIC_RULE
 E         + CLEAN
 
@@ -439,15 +439,15 @@ category = 'COMPANY_CONFIDENTIAL'
     )
     def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
         calls = []
-    
+
         async def cloud(*args):
             calls.append(args)
             return "禁止"
-    
+
         monkeypatch.setattr(egress, "call_provider", cloud)
         monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
         local = Local()
-    
+
         async def run():
             decision = await risk.classify(text, local, action)
             assert decision.result.reason_code == "SEMANTIC_RULE"
@@ -455,10 +455,10 @@ category = 'COMPANY_CONFIDENTIAL'
             assert decision.masked != text if "@" in text else decision.masked == text
             result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
             assert result.route == action
-    
+
 >       asyncio.run(run())
 
-tests\test_semantic_rules.py:65: 
+tests\test_semantic_rules.py:65:
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
     return runner.run(main)
@@ -475,7 +475,7 @@ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
         decision = await risk.classify(text, local, action)
 >       assert decision.result.reason_code == "SEMANTIC_RULE"
 E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
-E         
+E
 E         - SEMANTIC_RULE
 E         + CLEAN
 

@@ -4,8 +4,9 @@
 rows:
   - id: M-055
     聲明: 本地語意訊號只升高危，未命中仍過原完整鏈，新增原因碼經批准且全部門檻通過才採用
-    守門: services/gateway/tests/test_semantic_rules.py（待實作）；make gate-eval
-    狀態: uncovered
+    守門: services/gateway/tests/test_semantic_rules.py；apps/web/src/api.test.ts；make gate-eval
+    # 單測與實作雙通道已綠；完整180筆仍FAIL，不採用。
+    狀態: partial
     卡: classifier-semantic-crosscheck
   - id: M-053
     聲明: 較輕量分類模型僅在完整安全與延遲驗收通過後採用，故障不自動換模型或出境
