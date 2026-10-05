@@ -1,0 +1,37 @@
+[
+  {
+    "model": "claude-sonnet-5-5",
+    "gateway_status": 502,
+    "code": "PROVIDER_ERROR",
+    "route": null,
+    "level": null,
+    "answer_nonempty": false,
+    "diagnostics": [
+      {
+        "upstream_success": true,
+        "stop_reason": "end_turn",
+        "block_types": [
+          "thinking",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "model": "claude-sonnet-4-6",
+    "gateway_status": 200,
+    "code": null,
+    "route": "CLOUD",
+    "level": "SAFE",
+    "answer_nonempty": true,
+    "diagnostics": [
+      {
+        "upstream_success": true,
+        "stop_reason": "end_turn",
+        "block_types": [
+          "text"
+        ]
+      }
+    ]
+  }
+]
