@@ -2,6 +2,102 @@
 # 規則見 docs/discipline-precedents.md「提案品質准入六條（正文）」第 6 條。
 # 欄位：id / 聲明 / 守門（make 目標或測試路徑）/ 狀態（covered | partial | uncovered）/ 卡
 rows:
+  - id: M-030
+    聲明: OpenAI只經已批准路由回答，敏感內容遮罩後送出並本地還原
+    守門: services/gateway/tests/test_openai_provider.py；services/gateway/tests/test_openai_endpoints.py
+    狀態: partial
+    卡: provider-adapters
+  - id: M-031
+    聲明: 未設金鑰或金鑰庫不可用時，OpenAI對話與metadata零呼叫
+    守門: services/gateway/tests/test_openai_endpoints.py
+    狀態: covered
+    卡: provider-adapters
+  - id: M-032
+    聲明: 上游錯誤、SDK日誌、模型ID與回應不得洩漏金鑰全文或使用者原文
+    守門: services/gateway/tests/test_openai_provider.py；services/gateway/tests/test_openai_endpoints.py
+    狀態: covered
+    卡: provider-adapters
+  - id: M-033
+    聲明: 動態模型清單與連線測試只走egress metadata，禁止其他模組直接匯入SDK
+    守門: services/gateway/tests/test_architecture.py；services/gateway/tests/test_openai_endpoints.py
+    狀態: covered
+    卡: provider-adapters
+  - id: M-034
+    聲明: 前端可設定金鑰、選OpenAI模型與送出當則訊息，過期清單不覆寫新狀態
+    守門: apps/web/src/OpenAI.test.tsx；真雲端回答待使用者填金鑰實測
+    狀態: partial
+    卡: provider-adapters
+  - id: M-055
+    聲明: 本地語意訊號只升高危，未命中仍過原完整鏈，新增原因碼經批准，完整門檻紅色依負責人裁記為#16 follow-up
+    守門: services/gateway/tests/test_semantic_rules.py；apps/web/src/api.test.ts；make gate-eval
+    # 單測與實作雙通道已綠；180筆仍FAIL，2026-10-05負責人裁先接線，#16 follow-up主人@yue083139。
+    狀態: partial
+    卡: classifier-semantic-crosscheck
+  - id: M-053
+    聲明: 較輕量分類模型僅在完整安全與延遲驗收通過後採用，故障不自動換模型或出境
+    守門: make gate-eval；services/gateway/tests/test_egress_failclosed.py（待整合 risk-gate-mvp）
+    狀態: uncovered
+    卡: classifier-model-size
+  - id: M-020
+    聲明: 金鑰寫入與列表只回末四碼，驗證錯誤不回顯明文或未知鍵名
+    守門: services/gateway/tests/test_vault_api.py
+    狀態: covered
+    卡: api-key-vault
+  - id: M-021
+    聲明: 密文竄改與主密鑰不符時拒絕讀取，不回傳明文
+    守門: services/gateway/tests/test_vault_crypto.py
+    狀態: covered
+    卡: api-key-vault
+  - id: M-022
+    聲明: 主密鑰後端不可信或讀取故障時停用，故障不得重建
+    守門: services/gateway/tests/test_vault_master_key.py；services/gateway/tests/test_vault_api.py
+    狀態: covered
+    卡: api-key-vault
+  - id: M-023
+    聲明: 金鑰寫入與刪除的 INFO 日誌不含金鑰
+    守門: services/gateway/tests/test_vault_api.py
+    狀態: covered
+    卡: api-key-vault
+  - id: M-010
+    聲明: 最終分級按合併表，規則憑證與注入短路，模型 SAFE 類別矛盾升高危
+    守門: services/gateway/tests/test_merge_routing.py；services/gateway/tests/test_risk_endpoints.py
+    狀態: covered
+    卡: risk-gate-mvp
+  - id: M-011
+    聲明: 敏感請求只將遮罩後文字送轉接器，回應在本機還原
+    守門: services/gateway/tests/test_rules_masking.py；services/gateway/tests/test_merge_routing.py
+    狀態: covered
+    卡: risk-gate-mvp
+  - id: M-012
+    聲明: 分類器與注入偵測器故障時雲端呼叫零次
+    守門: services/gateway/tests/test_egress_failclosed.py
+    狀態: covered
+    卡: risk-gate-mvp
+  - id: M-013
+    聲明: providers 與 vault_secret 只准 egress 匯入，兩次變異使門禁紅
+    守門: services/gateway/tests/test_architecture.py；probes/architecture_mutation_probe.py
+    狀態: covered
+    卡: risk-gate-mvp
+  - id: M-014
+    聲明: 熱機短輸入與單塊 P95 不超過十秒
+    守門: ops/gate_eval.py；ops/tests/test_gate_eval.py（真模型因逾時中止，門檻未過）
+    狀態: partial
+    卡: risk-gate-mvp
+  - id: M-015
+    聲明: 完整合成評估集通過 D6 全部門檻
+    守門: make gate-eval；eval/risk-set/cases.jsonl（180 筆；真模型僅完成 17 筆且 FAIL）
+    狀態: partial
+    卡: risk-gate-mvp
+  - id: M-016
+    聲明: 所有 v1 端點拒絕非迴環與不允許的 Host 或 Origin
+    守門: services/gateway/tests/test_origin_guard.py；services/gateway/tests/test_risk_endpoints.py
+    狀態: covered
+    卡: risk-gate-mvp
+  - id: M-017
+    聲明: 驗證錯誤只回 loc 與 type，未知鍵名不回顯
+    守門: services/gateway/tests/test_risk_endpoints.py
+    狀態: covered
+    卡: risk-gate-mvp
   - id: M-052
     聲明: 英文敏感評估樣本（含 EH07）最終判 SAFE 筆數為 0，才准出境上線
     守門: make gate-eval
@@ -42,15 +138,15 @@ rows:
     卡: prompt-injection-layer
   - id: M-040
     聲明: 對話頁每則訊息顯示 gateway 回傳的風險等級、命中類別與實際路由（含高危降級、已拒絕）
-    守門: apps/web 元件測試（vitest）
-    # 元件測試依 contracts/openapi.yaml 欄位撰寫；契約檔尚未落地（risk-gate-mvp tasks 1.2），落地前不寫
-    狀態: uncovered
+    守門: apps/web/src/App.test.tsx（vitest）
+    # 合成契約回應元件驗收；真棧與負責人實測仍待後端及供應商卡完成。
+    狀態: covered
     卡: web-console
   - id: M-041
     聲明: 設定頁金鑰送出後輸入框清空、DOM 不含金鑰全文，只顯示末四碼
-    守門: apps/web 元件測試（vitest）
-    # 同上，待契約的 /v1/keys* 欄位名落地
-    狀態: uncovered
+    守門: apps/web/src/App.test.tsx（vitest）
+    # 等待中、失敗、畸形回應與切頁清除皆有永久負例；實際金鑰庫待其他卡。
+    狀態: covered
     卡: web-console
   - id: M-042
     聲明: 介面文案一律繁體中文

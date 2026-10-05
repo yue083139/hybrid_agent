@@ -20,3 +20,11 @@ make dev        # 起 gateway
 make gate-pr    # PR 門禁
 make help       # 全部目標
 ```
+
+## 後端端點
+
+已實作 `/v1/classify`、`/v1/chat`、`/v1/settings` 與 `/v1/keys`（GET／PUT／DELETE）。金鑰以 Fernet 密文放在 `data/vault.db`，主密鑰預設使用受信任 OS 金鑰圈；無可用後端時可用 `HYBRID_MASTER_KEY` 提供 Fernet 主密鑰，否則金鑰端點回 503。API 只回末四碼與設定狀態。
+
+Ollama 須依 [官方 FAQ](https://docs.ollama.com/faq) 設定 `OLLAMA_NO_CLOUD=1` 並重新啟動服務。gateway 在每次送內容前查證雲端已停用及模型為本地 GGUF，查證失敗即拒絕；舊版 Ollama 不支援查證時也會拒絕。`/healthz` 表示行程存活，`/readyz` 在模型預熱完成後才回 200。
+
+雲端供應商轉接器與完整評估集仍在各自的卡實作；本批可管理金鑰及走本地對話，尚未開放真雲端回答。30 秒分類逾時會轉高危，請勿以延長逾時取代評估延遲門檻。

@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
 import App from "./App";
 
 test("預設顯示對話頁，可切換到設定頁", async () => {
@@ -8,4 +9,160 @@ test("預設顯示對話頁，可切換到設定頁", async () => {
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
   expect(screen.getByRole("heading", { name: "設定" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "設定" })).toHaveAttribute("aria-pressed", "true");
+});
+
+const key = "sk-" + "0".repeat(24);
+const settings = { high_risk_action: "LOCAL", classifier_model: "qwen3:14b" };
+const keys = { keys: ["openai", "gemini", "anthropic"].map((provider) => ({ provider, configured: false, last4: null, updated_at: null })) };
+const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const local = { answer: "本地回答內容", level: "SAFE", categories: ["NONE"], spans: [], reason_code: "CLEAN", route: "LOCAL", requested_provider: "ollama" };
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => response(url === "/v1/settings" ? settings : keys)));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+async function openSettings() {
+  await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  return screen.findByRole("group", { name: "OpenAI" });
+}
+async function send(message = "你好") {
+  await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), message);
+  await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
+}
+
+test("唯讀顯示高危策略與分類模型", async () => {
+  render(<App />);
+  await openSettings();
+  expect(await screen.findByText("本地回答", { exact: true })).toBeInTheDocument();
+  expect(screen.getByText("qwen3:14b", { exact: true })).toBeInTheDocument();
+});
+
+test.each([
+  ["SAFE", ["NONE"], "LOCAL", "ollama", "安全", "本地模型"],
+  ["SENSITIVE", ["PII"], "CLOUD_MASKED", "openai", "敏感", "遮罩後送雲端"],
+  ["HIGH_RISK", ["CONTRACT"], "LOCAL", "openai", "高危", "高危降級・本地回答"],
+  ["HIGH_RISK", [], "BLOCK", "ollama", "高危", "已拒絕"],
+])("呈現 gateway 的 %s 與路由 %s", async (level, categories, route, requested_provider, badge, label) => {
+  vi.mocked(fetch).mockResolvedValue(response({ ...local, level, categories, route, requested_provider, answer: route === "BLOCK" ? null : "回答", reason_code: route === "BLOCK" ? "PROMPT_INJECTION" : "CLEAN" }));
+  render(<App />);
+  await send();
+  expect(await screen.findByText(label, { exact: true })).toBeInTheDocument();
+  expect(screen.getByText(badge, { exact: true })).toBeInTheDocument();
+  if (categories.includes("CONTRACT")) expect(screen.getByText("合約", { exact: true })).toBeInTheDocument();
+  if (route === "BLOCK") expect(screen.getByText("偵測到提示詞注入", { exact: true })).toBeInTheDocument();
+});
+
+test("只送當則訊息、保留切頁紀錄，重新掛載清空", async () => {
+  vi.mocked(fetch).mockImplementation(async (url) => response(url === "/v1/chat" ? local : url === "/v1/settings" ? settings : keys));
+  const view = render(<App />);
+  await send("第一則");
+  await screen.findByText(local.answer);
+  await openSettings();
+  await userEvent.click(screen.getByRole("button", { name: "對話" }));
+  expect(screen.getByText("第一則")).toBeInTheDocument();
+  await send("第二則");
+  const calls = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/v1/chat");
+  expect(calls).toHaveLength(2);
+  expect(JSON.parse(calls[1][1]!.body as string)).toEqual({ message: "第二則", target: { provider: "ollama", model: "qwen3:4b" } });
+  expect(localStorage.length).toBe(0);
+  expect(sessionStorage.length).toBe(0);
+  view.unmount();
+  render(<App />);
+  expect(screen.queryByText("第一則")).not.toBeInTheDocument();
+});
+
+test("片段使用 Unicode 碼位並合併重疊位置，回答當純文字呈現", async () => {
+  vi.mocked(fetch).mockResolvedValue(response({ ...local, answer: "<img src=x onerror=alert(1)>", spans: [{ start: 1, end: 4, type: "EMAIL" }, { start: 2, end: 3, type: "PASSWORD" }] }));
+  const { container } = render(<App />);
+  await send("😀abc尾");
+  await screen.findByText("<img src=x onerror=alert(1)>");
+  expect(container.querySelector("mark")).toHaveTextContent("abc");
+  expect(container.querySelector("img")).toBeNull();
+});
+
+test("送出中不可連點重送", async () => {
+  let resolve!: (r: Response) => void;
+  vi.mocked(fetch).mockImplementation(() => new Promise((r) => { resolve = r; }));
+  render(<App />);
+  await send();
+  expect(screen.getByRole("button", { name: "處理中…" })).toBeDisabled();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await act(async () => resolve(response(local)));
+});
+
+test.each([200, 503])("金鑰等待中立即清空且 %s 後不恢復，不回顯錯誤原文", async (status) => {
+  render(<App />);
+  const group = await openSettings();
+  let resolve!: (r: Response) => void;
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
+  const input = within(group).getByLabelText("OpenAI API 金鑰");
+  await userEvent.type(input, key);
+  await userEvent.click(within(group).getByRole("button", { name: "儲存金鑰" }));
+  expect(input).toHaveValue("");
+  expect(fetch).toHaveBeenLastCalledWith("/v1/keys/openai", expect.objectContaining({ method: "PUT", body: JSON.stringify({ api_key: key }) }));
+  await act(async () => resolve(response(status === 200 ? { provider: "openai", configured: true, last4: "0000", updated_at: null } : { code: "VAULT_UNAVAILABLE", message: key }, status)));
+  expect(input).toHaveValue("");
+  expect(document.body.innerHTML).not.toContain(key);
+  if (status === 200) expect(within(group).getByText("已設定・末四碼 0000")).toBeInTheDocument();
+  else expect(within(group).getByRole("alert")).toHaveTextContent("金鑰庫目前無法使用");
+});
+
+test("畸形末四碼不得回顯金鑰；可刪除已設定金鑰", async () => {
+  vi.mocked(fetch).mockImplementation(async (url) => response(url === "/v1/settings" ? settings : { keys: keys.keys.map((k) => k.provider === "openai" ? { ...k, configured: true, last4: key } : k) }));
+  render(<App />);
+  await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  expect(await screen.findByText("回應格式不符契約，請稍後重試")).toBeInTheDocument();
+  expect(document.body.innerHTML).not.toContain(key);
+  vi.mocked(fetch).mockImplementation(async (url) => response(url === "/v1/settings" ? settings : { keys: keys.keys.map((k) => k.provider === "openai" ? { ...k, configured: true, last4: "0000" } : k) }));
+  await userEvent.click(screen.getByRole("button", { name: "重新載入金鑰狀態" }));
+  const group = await screen.findByRole("group", { name: "OpenAI" });
+  await within(group).findByText("已設定・末四碼 0000");
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
+  await userEvent.click(within(group).getByRole("button", { name: "刪除金鑰" }));
+  expect(await within(group).findByText("未設定")).toBeInTheDocument();
+});
+
+test("非 JSON 與連線失敗顯示固定錯誤，不假裝已判定", async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(new Response("私密錯誤", { status: 404 }));
+  render(<App />);
+  await send();
+  expect(await screen.findByRole("alert")).toHaveTextContent("此功能尚未在 gateway 啟用");
+  expect(screen.queryByText("安全", { exact: true })).not.toBeInTheDocument();
+  expect(screen.queryByText("私密錯誤")).not.toBeInTheDocument();
+  vi.mocked(fetch).mockRejectedValueOnce(new Error(key));
+  await send("重試");
+  expect(await screen.findByText("無法連線至 gateway，請確認服務已啟動")).toHaveAttribute("role", "alert");
+  expect(document.body.innerHTML).not.toContain(key);
+});
+
+test("拒絕違反契約的路由，保留訊息但不顯示安全徽章", async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(response({ ...local, level: "HIGH_RISK", route: "CLOUD", requested_provider: "openai" }));
+  render(<App />);
+  await send();
+  expect(await screen.findByRole("alert")).toHaveTextContent("回應格式不符契約");
+  expect(screen.queryByText("送雲端", { exact: true })).not.toBeInTheDocument();
+});
+
+test("金鑰欄位切頁即清空，未知回應欄位不進 DOM", async () => {
+  vi.mocked(fetch).mockImplementation(async (url) => response(url === "/v1/settings" ? settings : { ...keys, api_key: key }));
+  render(<App />);
+  const group = await openSettings();
+  await userEvent.type(within(group).getByLabelText("OpenAI API 金鑰"), key);
+  await userEvent.click(screen.getByRole("button", { name: "對話" }));
+  await openSettings();
+  expect(screen.getByLabelText("OpenAI API 金鑰")).toHaveValue("");
+  expect(document.body.innerHTML).not.toContain(key);
+});
+
+test("拒絕把金鑰全文塞入更新時間的回應", async () => {
+  render(<App />);
+  const group = await openSettings();
+  const input = within(group).getByLabelText("OpenAI API 金鑰");
+  vi.mocked(fetch).mockResolvedValueOnce(response({ provider: "openai", configured: true, last4: "0000", updated_at: key }));
+  await userEvent.type(input, key);
+  await userEvent.click(within(group).getByRole("button", { name: "儲存金鑰" }));
+  expect(await within(group).findByRole("alert")).toHaveTextContent("回應格式不符契約");
+  expect(input).toHaveValue("");
+  expect(document.body.innerHTML).not.toContain(key);
 });

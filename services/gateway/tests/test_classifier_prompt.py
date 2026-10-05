@@ -46,9 +46,9 @@ def test_build_request_flags_text_containing_current_marker(monkeypatch):
     assert req.marker_in_text is True
 
 
-def test_system_prompt_is_measured_e1_text():
+def test_system_prompt_is_measured_e1_and_format_hint():
     # 全文守住探針實測過的版本；語意辨識能力另以本機真模型重跑驗收。
-    assert cp.SYSTEM_TEMPLATE == english_probe.E1_TEMPLATE
+    assert cp.SYSTEM_TEMPLATE == english_probe.E1_TEMPLATE + "\n" + cp.FORMAT_HINT
     assert english_probe.VARIANTS["shipped"] is cp.SYSTEM_TEMPLATE
 
 

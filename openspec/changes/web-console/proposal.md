@@ -1,10 +1,10 @@
-# web-console — 對話與設定介面（v0.2）
+# web-console — 對話與設定介面（v0.3）
 
-檔位：**B**（使用者可感知的介面行為）｜主人：@yue083139｜狀態：提案輪已評（NOT CLEARED 1 阻斷／2 重要／1 次要），v0.2 改稿；**實作中（部分）**：契約 `contracts/openapi.yaml` 未落地，負責人 2026-10-04 裁「先做不依賴欄位的部分＋另起契約草案」，tasks 1.2、2.2、2.3、2.6、3.1 待契約｜依賴：`risk-gate-mvp`、`api-key-vault` 的契約（介面依契約開發，可與兩卡實作並行）
+檔位：**S**（第二階段涉及金鑰輸入、顯示與錯誤處理，保守取高）｜主人：@yue083139｜狀態：第二階段實作中；契約已批准入庫，沿用第一階段決策並補 design v0.3｜依賴：risk-gate-mvp、api-key-vault 端點實作（真棧驗收仍待完成）。負責人 2026-10-04 原裁「先做不依賴欄位的部分＋另起契約草案」已完成第一階段；本次依「開始實作二階段web-console」推進。
 
 ## 首屏決策摘要（決策段兼證偽欄）
 
-1. **Vite＋React＋TypeScript 單頁應用**，正式環境由 gateway 以靜態檔供應於 `/`、開發時 Vite 代理 `/v1` 到 gateway 且**必須設 `changeOrigin: true`**（否則 `Host` 為 Vite 位址，被 `risk-gate-mvp` D11 的 Host 白名單擋成 403；正式環境同源的 `Origin` 已由 D11 預設放行）／代價：多一套 Node 工具鏈／屬取捨：同源部署免 CORS 與跨站問題（呼應 `api-key-vault` D4），生態成熟。套件版本於實作 PR 以 `npm view` 原樣輸出定，不憑記憶寫。
+1. **Vite＋React＋TypeScript 單頁應用**，正式環境由 gateway 以靜態檔供應於 `/`、開發時 Vite 代理 `/v1` 到 gateway 且**必須設 `changeOrigin: true` 並以 `HYBRID_ALLOWED_ORIGINS` 明確允許固定的 `http://127.0.0.1:5173`**（否則 `Host` 為 Vite 位址，被 `risk-gate-mvp` D11 的 Host 白名單擋成 403；正式環境同源的 `Origin` 已由 D11 預設放行）／代價：多一套 Node 工具鏈／屬取捨：同源部署免 CORS 與跨站問題（呼應 `api-key-vault` D4），生態成熟。套件版本於實作 PR 以 `npm view` 原樣輸出定，不憑記憶寫。
 2. **每則訊息都顯示風險徽章、命中類別與實際路由**（如「高危・合約｜本地回答」）／代價：介面較擠／屬取捨：使用者看得到「為什麼這則沒送雲端」，才會信任並調整用法；看不到即會改用其他工具繞過。
 3. **介面不含任何判定邏輯**，只呈現 gateway 回傳的欄位（ADR-0001 決策 2）／可證偽：`apps/web/src` 內 `git grep -nE "AKIA|Luhn|身分證"` 零命中（判定字樣只該在 gateway）。
 4. **對話紀錄只存在瀏覽器分頁記憶體**，重新整理即清空／代價：無歷史紀錄／屬取捨：落盤即多一處需保護的敏感資料；持久化另立卡 `chat-history-persistence`（S 檔，主人 @yue083139）。
@@ -73,3 +73,5 @@ gate-secrets: 0 findings
 Totals: 6 passed, 0 failed (6 items)
 ```
 負例：App 的 `aria-pressed` 改成恆為 false ⇒ `Tests  1 failed (1)`；gateway 靜態檔掛載移到路由前 ⇒ `FAILED tests/test_web_static.py::test_api_routes_not_shadowed_by_static_mount`；皆已還原。
+
+第二階段（2026-10-04）：依批准契約完成前端對話、設定與金鑰操作。design D1～D4 均無偏離；提案雙通道已閉環，架構的開發 Origin 發現已補固定埠及明確來源設定並由原通道回驗；實作紅隊與架構均 `CLEARED`。先寫測試跑紅 `12 failed | 1 passed (13)`，實作後 `16 passed (16)`；`make gate` 退出碼 0（gateway 75、ops 55、前端 16），build 退出碼 0。代理探針證明 Host 改寫、Origin 保留。原樣結果見 `probes/results/2026-10-04-web-console-phase2.txt`。真棧、負責人實測與雲端遮罩截圖仍待依賴卡；工具未提供瀏覽器（清單 `[]`），不以元件測試冒充瀏覽器實錄。Followup 主人 @yue083139：在後端與供應商完成後補 tasks 2.6、3.1。

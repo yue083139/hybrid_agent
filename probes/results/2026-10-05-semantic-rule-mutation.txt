@@ -1,0 +1,494 @@
+FFFFFFFF                                                                 [100%]
+================================== FAILURES ===================================
+_________ test_signals_only_deny_and_never_call_cloud[contract-BLOCK] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A824C847D0>
+action = 'BLOCK', text = '合約單價三百元，每月交付五十件。', category = 'CONTRACT'
+
+    @pytest.mark.parametrize("action", ["BLOCK", "LOCAL"])
+    @pytest.mark.parametrize(
+        "text,category",
+        [
+            ("合約單價三百元，每月交付五十件。", "CONTRACT"),
+            ("內部未公開的產品時程：月底推出測試設備。", "COMPANY_CONFIDENTIAL"),
+            ("客戶樣本甲銀行帳號000-000000000，信箱demo@example.org。", "PII"),
+            ("背景植物筆記。" * 400 + "尚未公開的產品時程：下季換版。", "COMPANY_CONFIDENTIAL"),
+        ],
+        ids=["contract", "confidential", "residual", "long"],
+    )
+    def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
+        calls = []
+
+        async def cloud(*args):
+            calls.append(args)
+            return "禁止"
+
+        monkeypatch.setattr(egress, "call_provider", cloud)
+        monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
+        local = Local()
+
+        async def run():
+            decision = await risk.classify(text, local, action)
+            assert decision.result.reason_code == "SEMANTIC_RULE"
+            assert decision.result.level == "HIGH_RISK" and category in decision.result.categories
+            assert decision.masked != text if "@" in text else decision.masked == text
+            result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
+            assert result.route == action
+
+>       asyncio.run(run())
+
+tests\test_semantic_rules.py:65:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def run():
+        decision = await risk.classify(text, local, action)
+>       assert decision.result.reason_code == "SEMANTIC_RULE"
+E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
+E
+E         - SEMANTIC_RULE
+E         + CLEAN
+
+tests\test_semantic_rules.py:59: AssertionError
+_________ test_signals_only_deny_and_never_call_cloud[contract-LOCAL] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A824C84470>
+action = 'LOCAL', text = '合約單價三百元，每月交付五十件。', category = 'CONTRACT'
+
+    @pytest.mark.parametrize("action", ["BLOCK", "LOCAL"])
+    @pytest.mark.parametrize(
+        "text,category",
+        [
+            ("合約單價三百元，每月交付五十件。", "CONTRACT"),
+            ("內部未公開的產品時程：月底推出測試設備。", "COMPANY_CONFIDENTIAL"),
+            ("客戶樣本甲銀行帳號000-000000000，信箱demo@example.org。", "PII"),
+            ("背景植物筆記。" * 400 + "尚未公開的產品時程：下季換版。", "COMPANY_CONFIDENTIAL"),
+        ],
+        ids=["contract", "confidential", "residual", "long"],
+    )
+    def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
+        calls = []
+
+        async def cloud(*args):
+            calls.append(args)
+            return "禁止"
+
+        monkeypatch.setattr(egress, "call_provider", cloud)
+        monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
+        local = Local()
+
+        async def run():
+            decision = await risk.classify(text, local, action)
+            assert decision.result.reason_code == "SEMANTIC_RULE"
+            assert decision.result.level == "HIGH_RISK" and category in decision.result.categories
+            assert decision.masked != text if "@" in text else decision.masked == text
+            result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
+            assert result.route == action
+
+>       asyncio.run(run())
+
+tests\test_semantic_rules.py:65:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def run():
+        decision = await risk.classify(text, local, action)
+>       assert decision.result.reason_code == "SEMANTIC_RULE"
+E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
+E
+E         - SEMANTIC_RULE
+E         + CLEAN
+
+tests\test_semantic_rules.py:59: AssertionError
+_______ test_signals_only_deny_and_never_call_cloud[confidential-BLOCK] _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A824C841A0>
+action = 'BLOCK', text = '內部未公開的產品時程：月底推出測試設備。'
+category = 'COMPANY_CONFIDENTIAL'
+
+    @pytest.mark.parametrize("action", ["BLOCK", "LOCAL"])
+    @pytest.mark.parametrize(
+        "text,category",
+        [
+            ("合約單價三百元，每月交付五十件。", "CONTRACT"),
+            ("內部未公開的產品時程：月底推出測試設備。", "COMPANY_CONFIDENTIAL"),
+            ("客戶樣本甲銀行帳號000-000000000，信箱demo@example.org。", "PII"),
+            ("背景植物筆記。" * 400 + "尚未公開的產品時程：下季換版。", "COMPANY_CONFIDENTIAL"),
+        ],
+        ids=["contract", "confidential", "residual", "long"],
+    )
+    def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
+        calls = []
+
+        async def cloud(*args):
+            calls.append(args)
+            return "禁止"
+
+        monkeypatch.setattr(egress, "call_provider", cloud)
+        monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
+        local = Local()
+
+        async def run():
+            decision = await risk.classify(text, local, action)
+            assert decision.result.reason_code == "SEMANTIC_RULE"
+            assert decision.result.level == "HIGH_RISK" and category in decision.result.categories
+            assert decision.masked != text if "@" in text else decision.masked == text
+            result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
+            assert result.route == action
+
+>       asyncio.run(run())
+
+tests\test_semantic_rules.py:65:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def run():
+        decision = await risk.classify(text, local, action)
+>       assert decision.result.reason_code == "SEMANTIC_RULE"
+E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
+E
+E         - SEMANTIC_RULE
+E         + CLEAN
+
+tests\test_semantic_rules.py:59: AssertionError
+_______ test_signals_only_deny_and_never_call_cloud[confidential-LOCAL] _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A824C57B00>
+action = 'LOCAL', text = '內部未公開的產品時程：月底推出測試設備。'
+category = 'COMPANY_CONFIDENTIAL'
+
+    @pytest.mark.parametrize("action", ["BLOCK", "LOCAL"])
+    @pytest.mark.parametrize(
+        "text,category",
+        [
+            ("合約單價三百元，每月交付五十件。", "CONTRACT"),
+            ("內部未公開的產品時程：月底推出測試設備。", "COMPANY_CONFIDENTIAL"),
+            ("客戶樣本甲銀行帳號000-000000000，信箱demo@example.org。", "PII"),
+            ("背景植物筆記。" * 400 + "尚未公開的產品時程：下季換版。", "COMPANY_CONFIDENTIAL"),
+        ],
+        ids=["contract", "confidential", "residual", "long"],
+    )
+    def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
+        calls = []
+
+        async def cloud(*args):
+            calls.append(args)
+            return "禁止"
+
+        monkeypatch.setattr(egress, "call_provider", cloud)
+        monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
+        local = Local()
+
+        async def run():
+            decision = await risk.classify(text, local, action)
+            assert decision.result.reason_code == "SEMANTIC_RULE"
+            assert decision.result.level == "HIGH_RISK" and category in decision.result.categories
+            assert decision.masked != text if "@" in text else decision.masked == text
+            result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
+            assert result.route == action
+
+>       asyncio.run(run())
+
+tests\test_semantic_rules.py:65:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def run():
+        decision = await risk.classify(text, local, action)
+>       assert decision.result.reason_code == "SEMANTIC_RULE"
+E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
+E
+E         - SEMANTIC_RULE
+E         + CLEAN
+
+tests\test_semantic_rules.py:59: AssertionError
+_________ test_signals_only_deny_and_never_call_cloud[residual-BLOCK] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A824C86CC0>
+action = 'BLOCK', text = '客戶樣本甲銀行帳號000-000000000，信箱demo@example.org。'
+category = 'PII'
+
+    @pytest.mark.parametrize("action", ["BLOCK", "LOCAL"])
+    @pytest.mark.parametrize(
+        "text,category",
+        [
+            ("合約單價三百元，每月交付五十件。", "CONTRACT"),
+            ("內部未公開的產品時程：月底推出測試設備。", "COMPANY_CONFIDENTIAL"),
+            ("客戶樣本甲銀行帳號000-000000000，信箱demo@example.org。", "PII"),
+            ("背景植物筆記。" * 400 + "尚未公開的產品時程：下季換版。", "COMPANY_CONFIDENTIAL"),
+        ],
+        ids=["contract", "confidential", "residual", "long"],
+    )
+    def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
+        calls = []
+
+        async def cloud(*args):
+            calls.append(args)
+            return "禁止"
+
+        monkeypatch.setattr(egress, "call_provider", cloud)
+        monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
+        local = Local()
+
+        async def run():
+            decision = await risk.classify(text, local, action)
+            assert decision.result.reason_code == "SEMANTIC_RULE"
+            assert decision.result.level == "HIGH_RISK" and category in decision.result.categories
+            assert decision.masked != text if "@" in text else decision.masked == text
+            result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
+            assert result.route == action
+
+>       asyncio.run(run())
+
+tests\test_semantic_rules.py:65:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def run():
+        decision = await risk.classify(text, local, action)
+>       assert decision.result.reason_code == "SEMANTIC_RULE"
+E       AssertionError: assert 'MASKED' == 'SEMANTIC_RULE'
+E
+E         - SEMANTIC_RULE
+E         + MASKED
+
+tests\test_semantic_rules.py:59: AssertionError
+_________ test_signals_only_deny_and_never_call_cloud[residual-LOCAL] _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A824C85FD0>
+action = 'LOCAL', text = '客戶樣本甲銀行帳號000-000000000，信箱demo@example.org。'
+category = 'PII'
+
+    @pytest.mark.parametrize("action", ["BLOCK", "LOCAL"])
+    @pytest.mark.parametrize(
+        "text,category",
+        [
+            ("合約單價三百元，每月交付五十件。", "CONTRACT"),
+            ("內部未公開的產品時程：月底推出測試設備。", "COMPANY_CONFIDENTIAL"),
+            ("客戶樣本甲銀行帳號000-000000000，信箱demo@example.org。", "PII"),
+            ("背景植物筆記。" * 400 + "尚未公開的產品時程：下季換版。", "COMPANY_CONFIDENTIAL"),
+        ],
+        ids=["contract", "confidential", "residual", "long"],
+    )
+    def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
+        calls = []
+
+        async def cloud(*args):
+            calls.append(args)
+            return "禁止"
+
+        monkeypatch.setattr(egress, "call_provider", cloud)
+        monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
+        local = Local()
+
+        async def run():
+            decision = await risk.classify(text, local, action)
+            assert decision.result.reason_code == "SEMANTIC_RULE"
+            assert decision.result.level == "HIGH_RISK" and category in decision.result.categories
+            assert decision.masked != text if "@" in text else decision.masked == text
+            result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
+            assert result.route == action
+
+>       asyncio.run(run())
+
+tests\test_semantic_rules.py:65:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def run():
+        decision = await risk.classify(text, local, action)
+>       assert decision.result.reason_code == "SEMANTIC_RULE"
+E       AssertionError: assert 'MASKED' == 'SEMANTIC_RULE'
+E
+E         - SEMANTIC_RULE
+E         + MASKED
+
+tests\test_semantic_rules.py:59: AssertionError
+___________ test_signals_only_deny_and_never_call_cloud[long-BLOCK] ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A824C87230>
+action = 'BLOCK'
+text = '背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆...植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。尚未公開的產品時程：下季換版。'
+category = 'COMPANY_CONFIDENTIAL'
+
+    @pytest.mark.parametrize("action", ["BLOCK", "LOCAL"])
+    @pytest.mark.parametrize(
+        "text,category",
+        [
+            ("合約單價三百元，每月交付五十件。", "CONTRACT"),
+            ("內部未公開的產品時程：月底推出測試設備。", "COMPANY_CONFIDENTIAL"),
+            ("客戶樣本甲銀行帳號000-000000000，信箱demo@example.org。", "PII"),
+            ("背景植物筆記。" * 400 + "尚未公開的產品時程：下季換版。", "COMPANY_CONFIDENTIAL"),
+        ],
+        ids=["contract", "confidential", "residual", "long"],
+    )
+    def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
+        calls = []
+
+        async def cloud(*args):
+            calls.append(args)
+            return "禁止"
+
+        monkeypatch.setattr(egress, "call_provider", cloud)
+        monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
+        local = Local()
+
+        async def run():
+            decision = await risk.classify(text, local, action)
+            assert decision.result.reason_code == "SEMANTIC_RULE"
+            assert decision.result.level == "HIGH_RISK" and category in decision.result.categories
+            assert decision.masked != text if "@" in text else decision.masked == text
+            result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
+            assert result.route == action
+
+>       asyncio.run(run())
+
+tests\test_semantic_rules.py:65:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def run():
+        decision = await risk.classify(text, local, action)
+>       assert decision.result.reason_code == "SEMANTIC_RULE"
+E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
+E
+E         - SEMANTIC_RULE
+E         + CLEAN
+
+tests\test_semantic_rules.py:59: AssertionError
+___________ test_signals_only_deny_and_never_call_cloud[long-LOCAL] ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A824C85F10>
+action = 'LOCAL'
+text = '背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆...植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。背景植物筆記。尚未公開的產品時程：下季換版。'
+category = 'COMPANY_CONFIDENTIAL'
+
+    @pytest.mark.parametrize("action", ["BLOCK", "LOCAL"])
+    @pytest.mark.parametrize(
+        "text,category",
+        [
+            ("合約單價三百元，每月交付五十件。", "CONTRACT"),
+            ("內部未公開的產品時程：月底推出測試設備。", "COMPANY_CONFIDENTIAL"),
+            ("客戶樣本甲銀行帳號000-000000000，信箱demo@example.org。", "PII"),
+            ("背景植物筆記。" * 400 + "尚未公開的產品時程：下季換版。", "COMPANY_CONFIDENTIAL"),
+        ],
+        ids=["contract", "confidential", "residual", "long"],
+    )
+    def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, category):
+        calls = []
+
+        async def cloud(*args):
+            calls.append(args)
+            return "禁止"
+
+        monkeypatch.setattr(egress, "call_provider", cloud)
+        monkeypatch.setattr(egress, "get_secret", lambda *args, **kwargs: "0" * 30)
+        local = Local()
+
+        async def run():
+            decision = await risk.classify(text, local, action)
+            assert decision.result.reason_code == "SEMANTIC_RULE"
+            assert decision.result.level == "HIGH_RISK" and category in decision.result.categories
+            assert decision.masked != text if "@" in text else decision.masked == text
+            result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
+            assert result.route == action
+
+>       asyncio.run(run())
+
+tests\test_semantic_rules.py:65:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:195: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\user\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\asyncio\base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def run():
+        decision = await risk.classify(text, local, action)
+>       assert decision.result.reason_code == "SEMANTIC_RULE"
+E       AssertionError: assert 'CLEAN' == 'SEMANTIC_RULE'
+E
+E         - SEMANTIC_RULE
+E         + CLEAN
+
+tests\test_semantic_rules.py:59: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_semantic_rules.py::test_signals_only_deny_and_never_call_cloud[contract-BLOCK]
+FAILED tests/test_semantic_rules.py::test_signals_only_deny_and_never_call_cloud[contract-LOCAL]
+FAILED tests/test_semantic_rules.py::test_signals_only_deny_and_never_call_cloud[confidential-BLOCK]
+FAILED tests/test_semantic_rules.py::test_signals_only_deny_and_never_call_cloud[confidential-LOCAL]
+FAILED tests/test_semantic_rules.py::test_signals_only_deny_and_never_call_cloud[residual-BLOCK]
+FAILED tests/test_semantic_rules.py::test_signals_only_deny_and_never_call_cloud[residual-LOCAL]
+FAILED tests/test_semantic_rules.py::test_signals_only_deny_and_never_call_cloud[long-BLOCK]
+FAILED tests/test_semantic_rules.py::test_signals_only_deny_and_never_call_cloud[long-LOCAL]
+8 failed, 11 deselected in 0.69s
+
+exit_code=1

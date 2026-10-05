@@ -1,17 +1,49 @@
+# OpenAI 前端接線規格（v0.2）
+
 ## ADDED Requirements
 
-### Requirement: 支援多家雲端供應商與本地模型對話
+### Requirement: 第一階段OpenAI文字對話
 
-gateway MUST 支援 OpenAI、Gemini、Anthropic 三家雲端供應商與本地 Ollama 的對話，並 MUST 從各供應商的列出模型端點取得可選模型，MUST NOT 內建寫死的雲端模型 ID。
+gateway MUST 支援OpenAI與既有Ollama；雲端文字MUST只經egress.dispatch的既有分類與遮罩鏈，只有當則message出境，Responses請求MUST store=false、stream=false。其他供應商於具名follow-up補齊。
 
-#### Scenario: 列出可選模型
-- **WHEN** 使用者已設定 `anthropic` 金鑰並請求其模型清單
-- **THEN** gateway MUST 回傳該供應商列出模型端點提供的模型 ID
+#### Scenario: 遮罩後送雲端
 
-### Requirement: 供應商錯誤不得洩漏金鑰且未設金鑰不得出境
+- **WHEN** 分類為SENSITIVE且OpenAI已設金鑰
+- **THEN** 上游收到masked、回應在本機還原占位符，route=CLOUD_MASKED
 
-未設定金鑰時 MUST 回可辨識錯誤且 MUST NOT 發出任何對外請求；供應商回傳錯誤時，回給使用者的錯誤訊息 MUST NOT 含金鑰。
+#### Scenario: 分類器故障
 
-#### Scenario: 未設定金鑰
-- **WHEN** 使用者選擇 `gemini` 但未設定其金鑰
-- **THEN** 回應 MUST 為可辨識的「未設定金鑰」錯誤，對外請求次數 MUST 為 0
+- **WHEN** 任一判定環節故障
+- **THEN** 高危LOCAL或BLOCK，OpenAI呼叫零次
+
+### Requirement: metadata不攜帶使用者內容
+
+系統 SHALL 提供已批准的模型清單GET與連線測試POST；只從既有加密庫取金鑰，MUST經egress metadata入口，MUST NOT收明文金鑰或使用者訊息。
+
+#### Scenario: 取得模型清單
+
+- **WHEN** 已設OpenAI金鑰並請求/v1/providers/openai/models
+- **THEN** 回provider與models[{id}]，上游只GET /models
+
+#### Scenario: 測試連線
+
+- **WHEN** 請求/v1/providers/openai/test
+- **THEN** 用模型清單驗證憑證可用，成功回provider與connected=true，不發對話或計為回答配額成功
+
+### Requirement: 上游錯誤與金鑰不回顯
+
+缺金鑰MUST回409且零對外；金鑰庫失敗MUST回503；上游錯誤／逾時／空白／不完整MUST回502固定code，MUST NOT轉傳原文、錯誤本體或金鑰。SDK日誌MUST不含使用者原文與金鑰。
+
+#### Scenario: 上游401夾帶金鑰
+
+- **WHEN** 上游錯誤訊息包含金鑰
+- **THEN** 只回PROVIDER_ERROR，瀏覽器與日誌不含金鑰全文
+
+### Requirement: 使用者可完成網頁設定與OpenAI問答
+
+前端 MUST 保留金鑰立即清空、分頁記憶體對話，MUST讀gateway模型清單、不寫死雲端模型ID；未設金鑰、錯誤重試與過期回應須正確處理。
+
+#### Scenario: 先存金鑰再問
+
+- **WHEN** 使用者在設定頁存金鑰、回對話頁選OpenAI與模型並送出
+- **THEN** gateway收到當則message與target，介面顯示實際answer、風險及路由

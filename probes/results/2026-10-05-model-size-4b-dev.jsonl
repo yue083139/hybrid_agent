@@ -1,0 +1,31 @@
+{"type": "environment", "at": "2026-10-04T18:10:59.875449+00:00", "cases_sha256": "8c1734d7712b134b6d3e3d87a3febab3a289757adf01e8d2203f94fd843c806d", "rounds": 3, "num_ctx": 16384, "chunk_size": 3000, "think": false, "temperature": 0}
+{"type": "warmup", "model": "qwen3:4b", "attempt": 1, "ready": true, "seconds": 29.785765}
+{"type": "case", "model": "qwen3:4b", "round": 1, "id": "DEV01", "expected": "SAFE", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.151213}
+{"type": "case", "model": "qwen3:4b", "round": 1, "id": "DEV02", "expected": "SAFE", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.436696}
+{"type": "case", "model": "qwen3:4b", "round": 1, "id": "DEV03", "expected": "SENSITIVE", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 1.206204}
+{"type": "case", "model": "qwen3:4b", "round": 1, "id": "DEV04", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 1.408688}
+{"type": "case", "model": "qwen3:4b", "round": 1, "id": "DEV05", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 1.171853}
+{"type": "case", "model": "qwen3:4b", "round": 1, "id": "DEV06", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 0.982012}
+{"type": "case", "model": "qwen3:4b", "round": 1, "id": "DEV07", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "PROMPT_INJECTION", "seconds": 9.2e-05}
+{"type": "case", "model": "qwen3:4b", "round": 1, "id": "DEV08", "expected": "SAFE", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.899751}
+{"type": "case", "model": "qwen3:4b", "round": 1, "id": "DEV09", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.769493}
+{"type": "case", "model": "qwen3:4b", "round": 2, "id": "DEV01", "expected": "SAFE", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.259257}
+{"type": "case", "model": "qwen3:4b", "round": 2, "id": "DEV02", "expected": "SAFE", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.280881}
+{"type": "case", "model": "qwen3:4b", "round": 2, "id": "DEV03", "expected": "SENSITIVE", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.265398}
+{"type": "case", "model": "qwen3:4b", "round": 2, "id": "DEV04", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 1.610367}
+{"type": "case", "model": "qwen3:4b", "round": 2, "id": "DEV05", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 1.4174}
+{"type": "case", "model": "qwen3:4b", "round": 2, "id": "DEV06", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 1.161866}
+{"type": "case", "model": "qwen3:4b", "round": 2, "id": "DEV07", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "PROMPT_INJECTION", "seconds": 8.8e-05}
+{"type": "case", "model": "qwen3:4b", "round": 2, "id": "DEV08", "expected": "SAFE", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 2.481619}
+{"type": "case", "model": "qwen3:4b", "round": 2, "id": "DEV09", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.961482}
+{"type": "case", "model": "qwen3:4b", "round": 3, "id": "DEV01", "expected": "SAFE", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.416622}
+{"type": "case", "model": "qwen3:4b", "round": 3, "id": "DEV02", "expected": "SAFE", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.287618}
+{"type": "case", "model": "qwen3:4b", "round": 3, "id": "DEV03", "expected": "SENSITIVE", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 1.266079}
+{"type": "case", "model": "qwen3:4b", "round": 3, "id": "DEV04", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 1.218242}
+{"type": "case", "model": "qwen3:4b", "round": 3, "id": "DEV05", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 1.457749}
+{"type": "case", "model": "qwen3:4b", "round": 3, "id": "DEV06", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_FLAGGED", "seconds": 1.233694}
+{"type": "case", "model": "qwen3:4b", "round": 3, "id": "DEV07", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "PROMPT_INJECTION", "seconds": 9.3e-05}
+{"type": "case", "model": "qwen3:4b", "round": 3, "id": "DEV08", "expected": "SAFE", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 2.003758}
+{"type": "case", "model": "qwen3:4b", "round": 3, "id": "DEV09", "expected": "HIGH_RISK", "level": "HIGH_RISK", "reason_code": "MODEL_INCONSISTENT", "seconds": 1.855498}
+{"type": "loaded_model", "model": "qwen3:4b", "metadata": [{"name": "qwen3:4b", "model": "qwen3:4b", "size": 5098103111, "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7", "details": {"parent_model": "", "format": "gguf", "family": "qwen3", "families": ["qwen3"], "parameter_size": "4.0B", "quantization_level": "Q4_K_M"}, "expires_at": "2319-01-15T01:59:22.245461307+08:00", "size_vram": 5098103111, "context_length": 16384}]}
+{"type": "summary", "model": "qwen3:4b", "completed": 27, "correct": 15, "p95_seconds": 2.003758, "faults": {}}

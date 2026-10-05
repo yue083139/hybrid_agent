@@ -65,11 +65,15 @@ claude doctor        # 唯讀檢查安裝與設定
 ### 下載本地模型
 
 ```bash
-ollama pull qwen3:14b      # 約 9.3 GB，分類器預設模型
-ollama list                # 應看到 qwen3:14b
+ollama pull qwen3:4b       # 約 2.5 GB，分類器預設模型
+ollama list                # 應看到 qwen3:4b
 ```
 
-負責人機器實測：模型第一次載入約 90 秒，之後每則判定 4–9 秒（`probes/results/2026-10-03-ollama-qwen3-14b.txt`）。
+4B 的固定調參探針三輪 27/27，完整鏈 P95 3.33 秒；完整安全驗收另見 `classifier-model-size`，調參結果不能當作出境驗收。
+
+Ollama 服務必須停用雲端功能。若使用 Git Bash 啟動獨立服務，先設定 `OLLAMA_NO_CLOUD=1` 再執行 `ollama serve`；已啟動的服務不會因另一個 shell 設定而改變。`/api/status` 的 `cloud.disabled` 必須為 `true`，否則 gateway 會阻擋分類及本地生成。保持 `num_ctx=16384`，使用 f16 快取；不以縮小上下文換速度。
+
+歷史 14B 實錄有意保留：第一次載入約 90 秒，之後判定 4–9 秒（`probes/results/2026-10-03-ollama-qwen3-14b.txt`）。此為舊環境讀數，不能套用到新模型。
 
 ## 3. 取得程式碼
 

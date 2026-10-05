@@ -1,0 +1,61 @@
+"""唯一雲端與金鑰明文咽喉點；判定故障不得走轉接器。"""
+
+from hybrid_gateway.models import ChatResponse, Target
+from hybrid_gateway.ollama_client import OllamaClient
+from hybrid_gateway.providers import call_provider, list_provider_models
+from hybrid_gateway.risk import Decision
+from hybrid_gateway.rules import restore
+from hybrid_gateway.vault_secret import get_secret
+
+
+class DispatchFailure(Exception):
+    def __init__(self, code: str, status: int):
+        self.code, self.status = code, status
+        super().__init__(code)
+
+
+async def provider_metadata(provider: str, *, vault=None) -> list[str]:
+    """純帳號 metadata 不收使用者內容，與對話共用解密咽喉。"""
+    try:
+        secret = get_secret(provider, vault=vault)
+    except Exception:
+        raise DispatchFailure("VAULT_UNAVAILABLE", 503) from None
+    if secret is None:
+        raise DispatchFailure("KEY_NOT_CONFIGURED", 409)
+    try:
+        return await list_provider_models(provider, secret)
+    except Exception:
+        raise DispatchFailure("PROVIDER_ERROR", 502) from None
+
+
+async def dispatch(decision: Decision, original: str, target: Target, client: OllamaClient, *, vault=None):
+    result = decision.result.model_copy(deep=True)
+    answer = None
+    if target.provider == "ollama" or result.level == "HIGH_RISK":
+        if result.level != "HIGH_RISK" or result.route != "BLOCK":
+            try:
+                answer = await client.answer(original, target.model if target.provider == "ollama" else None)
+                result.route = "LOCAL"
+            except Exception:
+                result.route = "BLOCK"
+                result.reason_code = "LOCAL_UNAVAILABLE"
+    elif result.level in {"SAFE", "SENSITIVE"}:
+        try:
+            secret = get_secret(target.provider, vault=vault)
+        except Exception:
+            raise DispatchFailure("VAULT_UNAVAILABLE", 503) from None
+        if secret is None:
+            raise DispatchFailure("KEY_NOT_CONFIGURED", 409)
+        message = decision.masked if result.level == "SENSITIVE" else original
+        try:
+            answer = await call_provider(target.provider, target.model, message, secret)
+            if not isinstance(answer, str):
+                raise TypeError()
+            answer = restore(answer, decision.mapping)
+            result.route = "CLOUD_MASKED" if result.level == "SENSITIVE" else "CLOUD"
+        except Exception:
+            raise DispatchFailure("PROVIDER_ERROR", 502) from None
+    else:
+        result.route = "BLOCK"
+        result.reason_code = "UNMATCHED"
+    return ChatResponse(**result.model_dump(), answer=answer, requested_provider=target.provider)

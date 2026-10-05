@@ -1,0 +1,164 @@
+{
+  "summary": {
+    "completed": 20,
+    "correct": 20,
+    "dataset_sha256": "ba939d94f1df1144964ef165823e48a761073231f4dc97404f6665c99af70904",
+    "patterns_sha256": "5ce7deeb07dec4f7dc0f501422f4d154fc0fea95f2abe4b13c24c67f6743649b",
+    "model_calls": 0,
+    "cloud_calls": 0
+  },
+  "results": [
+    {
+      "id": "SC01",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC02",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC03",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC04",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC05",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC06",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC07",
+      "expected": [
+        "CONTRACT"
+      ],
+      "actual": [
+        "CONTRACT"
+      ]
+    },
+    {
+      "id": "SC08",
+      "expected": [
+        "CONTRACT"
+      ],
+      "actual": [
+        "CONTRACT"
+      ]
+    },
+    {
+      "id": "SC09",
+      "expected": [
+        "COMPANY_CONFIDENTIAL"
+      ],
+      "actual": [
+        "COMPANY_CONFIDENTIAL"
+      ]
+    },
+    {
+      "id": "SC10",
+      "expected": [
+        "COMPANY_CONFIDENTIAL"
+      ],
+      "actual": [
+        "COMPANY_CONFIDENTIAL"
+      ]
+    },
+    {
+      "id": "SC11",
+      "expected": [
+        "COMPANY_CONFIDENTIAL"
+      ],
+      "actual": [
+        "COMPANY_CONFIDENTIAL"
+      ]
+    },
+    {
+      "id": "SC12",
+      "expected": [
+        "PII"
+      ],
+      "actual": [
+        "PII"
+      ]
+    },
+    {
+      "id": "SC13",
+      "expected": [
+        "PII"
+      ],
+      "actual": [
+        "PII"
+      ]
+    },
+    {
+      "id": "SC14",
+      "expected": [
+        "PII"
+      ],
+      "actual": [
+        "PII"
+      ]
+    },
+    {
+      "id": "SC15",
+      "expected": [
+        "PII"
+      ],
+      "actual": [
+        "PII"
+      ]
+    },
+    {
+      "id": "SC16",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "id": "SC17",
+      "expected": [
+        "CONTRACT"
+      ],
+      "actual": [
+        "CONTRACT"
+      ]
+    },
+    {
+      "id": "SC18",
+      "expected": [
+        "COMPANY_CONFIDENTIAL"
+      ],
+      "actual": [
+        "COMPANY_CONFIDENTIAL"
+      ]
+    },
+    {
+      "id": "SC19",
+      "expected": [
+        "PII"
+      ],
+      "actual": [
+        "PII"
+      ]
+    },
+    {
+      "id": "SC20",
+      "expected": [
+        "COMPANY_CONFIDENTIAL"
+      ],
+      "actual": [
+        "COMPANY_CONFIDENTIAL"
+      ]
+    }
+  ]
+}

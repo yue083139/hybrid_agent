@@ -5,7 +5,7 @@ export PYTHONUTF8 := 1
 GW := uv run --project services/gateway
 WEB := npm --prefix apps/web
 
-.PHONY: help hooks dev dev-web web-install test lint gate-zh-hant gate-secrets gate-openspec gate-agents gate-docs gate-pr gate probe-ollama sync-agents review-codex codex-venv
+.PHONY: help hooks dev dev-web web-install test lint gate-zh-hant gate-secrets gate-openspec gate-agents gate-docs gate-pr gate gate-eval probe-ollama sync-agents review-codex codex-venv
 
 help: ## 列出所有目標
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -60,7 +60,10 @@ gate-docs: gate-zh-hant gate-secrets gate-openspec gate-agents ## 純文件批�
 
 gate-pr: lint test gate-docs ## PR 門禁（B/C 檔）
 
-gate: gate-pr ## 全量門禁（目前等同 gate-pr；評估集與 Ollama 真棧由 risk-gate-mvp 卡加入）
+gate-eval: ## 合成評估集與真本機 Ollama（須停用雲端）；逐條核對 risk-gate-mvp D6 門檻
+	$(GW) python ops/gate_eval.py
 
-probe-ollama: ## 本機 Ollama 分類探針（需 ollama serve），MODEL=qwen3:14b
-	python probes/ollama_classify_probe.py $(or $(MODEL),qwen3:14b)
+gate: gate-pr gate-eval ## 全量門禁（含評估集與真本機 Ollama）
+
+probe-ollama: ## 本機 Ollama 分類探針（需 ollama serve），MODEL=qwen3:4b
+	python probes/ollama_classify_probe.py $(or $(MODEL),qwen3:4b)
