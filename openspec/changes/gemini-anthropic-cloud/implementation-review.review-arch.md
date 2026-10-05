@@ -1,15 +1,11 @@
-一句話結論：發現一個阻斷問題；並行 Gemini 請求會使警告隔離失效，讓上游夾帶的金鑰或原文進入診斷輸出。
+一句話結論：本輪未發現使原修復失效、新增安全漏洞或違背契約的問題；並行警告、巢狀列舉及畸形分頁零 POST 回驗通過。
 
-發現 1｜阻斷
-  哪兒：`services/gateway/src/hybrid_gateway/providers.py:141`
-  什麼錯：警告過濾器是程序共用狀態，卻跨非同步等待暫時修改；較早完成的請求會還原另一請求仍依賴的過濾器。
-  會怎樣：使用者同時送出兩則 Gemini 問題時，後完成請求解析畸形回答，可能將上游夾帶的敏感內容寫入標準錯誤輸出。
-  怎麼修：初始化時持續封鎖 SDK 模組警告，避免跨等待暫時還原全域狀態，並新增交錯完成的並行負例。
-  證據：指定 Python 執行 `-B -`，標準輸入以合成 transport 控制兩次 POST 交錯完成 → `first_answer=synthetic-answer`、`second_error=PROVIDER_ERROR`、`warning_count=1`、`key_exposed=True`、`private_text_exposed=True`。
-  證據：原樣警告 → `00000000000000000000000000000000synthetic-private-text is not a valid FinishReason`。
+證據：指定 Python 執行 provider、endpoint、architecture、fail-closed 與 contract schema 測試 → `163 passed in 20.65s`。
+證據：`git grep -n` 全倉核對訂正字面量 → 轉接器已無暫時警告過濾器，SDK 解析前驗證與永久負例均有落點。
+證據：以 `runpy` 執行本機 HTTP 探針 → `probes/remaining_cloud_http_probe.py:78` 的首頁斷言發生 `AssertionError`；`Test-Path apps/web/dist/index.html` → `False`。本副本缺前端建置產物，未完成 HTTP 回驗，不認綠。
 
-外包檢查：三條斷言均有實作落點，未見以問句代替決策；既有循序驗收未證明並行警告隔離。
-驗證：指定 Python 執行 provider、endpoint、architecture、failclosed 與契約 pytest → `159 passed in 20.25s`。
-探針未通過：HTTP 探針因副本缺前端建置檔，在 `probes/remaining_cloud_http_probe.py:78` → `assert client.get("/").status_code == 200`、`AssertionError`。
-我查閱的檔案：指定 diff、兩層元件 AGENTS.md、新增驗收、HTTP 探針、openapi.yaml、contract-delta.md、design.md、verification.md 差異，以及 SDK 警告來源與相關字面量全集；`openspec/specs/` 在副本不存在。
-NOT CLEARED(1B/0M/0m)
+外包檢查：派單三條斷言皆為可證偽結論且有落點；「請證偽」是評審要求，沒有把未決設計外包。既存分類評估紅項與真帳號未跑仍維持原狀。
+
+我查閱的檔案：實作 diff；gateway 新增測試、架構與故障測試；前端新增驗收；OpenAPI 契約與契約測試；本卡 design、verification 的變更；HTTP 探針及其原樣 JSON；訂正字面量全倉搜尋結果；已安裝 SDK 的列舉解析與型別定義。
+
+CLEARED

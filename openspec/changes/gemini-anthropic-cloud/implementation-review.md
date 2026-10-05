@@ -25,6 +25,7 @@ A-3 | 結論＝OpenAPI metadata 列舉只擴至三家，前端驗證 provider �
 
 本輪紅隊初次結果＝`implementation-review.review-red.md`：NOT CLEARED(1B/1M/0m)。發現 SDK 使用 `google_genai.*` 日誌命名空間且解析警告可包含上游不可信值；另 Gemini SDK 把畸形後續分頁轉成空清單，錯誤回應仍顯示連線成功並送出 POST。
 架構回報＝`implementation-review.review-arch.md` 初次 NOT CLEARED(1B/0M/0m)：指出 `warnings.catch_warnings()` 跨非同步等待修改程序共用警告過濾器，並行完成會洩漏警告。修復＝移除暫時過濾器，HTTP response hook 在 Gemini SDK 解析前依 SDK 型別樹驗證原始模型分頁與聊天回應內所有列舉值，異常固定錯誤；新增交錯完成並行負例及未知 safety category／severity／modality 三項負例。作者復測 provider＝`60 passed`，ruff＝`All checks passed!`。請兩通道聚焦重跑並行警告反例、巢狀列舉與畸形分頁零 POST。
+紅隊定點回驗＝`implementation-review.review-red.md` CLEARED：163 項 gateway／契約測試、31 enum paths 的 93 項本機變異零敏感警告、前端 31 項及建置／lint／typecheck、正式本機 HTTP 探針均通過。架構定點回驗＝`implementation-review.review-arch.md` CLEARED：163 項定點測試及 SDK 邊界核對通過；其獨立副本缺 `apps/web/dist`，該次首頁探針未認綠，作者已在正式工作樹重建前端並重跑本機 HTTP 探針，完整結果記於 `verification.md`。
 
 ## 4 有意不改
 

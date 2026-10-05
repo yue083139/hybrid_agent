@@ -77,6 +77,14 @@ gate-agents: 0 處漂移
 
 歸因：本卡 diff 未改 risk.py、rules.py、classifier_prompt.py 或分類資料集；評估目標是既有分類鏈，此紅項不宣稱本卡安全門檻通過。M-053／M-055 與 #16 既存問題仍由原主人追蹤，本卡不得藉串接供應商將失敗改標 partial/covered。
 
-實作雙通道評審狀態：提案紅隊／架構首輪均 CLEARED；實作紅隊與架構第二輪尚未完成，原代理本輪回報帳號用量限制，尚無獨立回報。implementation-review.md 為按 review-dispatch 九段格式建立的同一受評 HEAD 派單。未實作藥方／回驗。
+## 實作雙通道評審與藥方回驗
 
-進度：1.1～1.5、2.1～2.5、3.1 完成；3.2 等實作雙通道與其藥方回驗；3.3 負責人 push／PR 與終審尚未開始；3.4 真金鑰尚未提供、真雲端模型與回答未跑。M-035、M-039 partial；M-036～M-038 covered。#16 歸因 follow-up 主人 @yue083139。
+依 `implementation-review.md` 按 review-dispatch 九段派單。初次實作紅隊發現 Gemini SDK 真正日誌 namespace 為 `google_genai.*`，另 SDK 將畸形模型後續頁解析成空清單，導致連線測試成功並可能繼續送出當則內容；初次架構通道另以交錯請求證明 `warnings.catch_warnings()` 暫時修改程序共用過濾器會造成競態洩漏。兩項均屬本卡安全問題，已修復並加永久負例，未宣稱初版通過。
+
+修復做法：封鎖 `google_genai` 父 logger；Gemini 固定 HTTP transport 在 SDK parser 前驗證模型頁結構及 GenerateContentResponse 型別樹內所有列舉欄位，異常只回固定 `PROVIDER_ERROR`。永久探針為 `test_gemini_sdk_diagnostics_never_emit_untrusted_values`、`test_gemini_malformed_raw_model_page_fails_closed`、`test_concurrent_gemini_bad_response_never_warns_untrusted_values`、三個未知巢狀 category／severity／modality 變異測試。兩位 reviewer 在目前實作 HEAD 對 `62a379e` 的定點回驗均回 `CLEARED`：紅隊／架構各自跑 provider、endpoint、architecture、fail-closed 與 contract 測試，分別 `163 passed`，未發現新問題；紅隊另檢查 31 個 SDK enum 欄位路徑、93 項合成變異，敏感警告 0 筆。原樣報告分別保存在 `implementation-review.review-red.md`、`implementation-review.review-arch.md`。架構評審副本第一次缺少未追蹤的前端 dist，首頁探針未認綠；作者在本功能工作樹重建 dist 後，使用真正本機 uvicorn 與合成上游再跑通，結果如下，不把該次副本錯誤當通過依據。
+
+修復後 `make gate-pr 'SHELL=C:/Program Files/Git/bin/bash.exe'` 退出 0：ruff gateway／ops 均 `All checks passed!`；gateway `341 passed`、ops `72 passed`、web `4 files / 31 tests passed`；`gate-zh-hant: 0 處簡體字`、`gate-secrets: 0 findings`、OpenSpec `10 passed, 0 failed`、agents `0 處漂移`。`npm --prefix apps/web run build` 退出 0，`19 modules transformed`。
+
+正式本機 HTTP 探針重跑指令 `uv run --project services/gateway python probes/remaining_cloud_http_probe.py probes/results/2026-10-05-remaining-cloud-http.json` 退出 0。兩家 missing key 零請求、models／connection、SAFE 與 SENSITIVE 遮罩還原、無效 Origin／非空 body 零請求及 built frontend served 全為 true；合成 HTTP wire 共 12 次，無真雲端呼叫。更新後原樣 JSON 在 `probes/results/2026-10-05-remaining-cloud-http.json`。
+
+進度：1.1～1.5、2.1～2.5、3.1～3.2 完成；評審與本卡變更目前綠，惟分類評估另有既存紅項。3.3 負責人 push／PR 與終審尚未開始；3.4 真金鑰未在本機網頁提供，真雲端模型與回答未跑。M-035、M-039 partial；M-036～M-038 covered。#16 歸因 follow-up 主人 @yue083139。

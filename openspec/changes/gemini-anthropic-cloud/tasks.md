@@ -19,6 +19,6 @@
 ## 3. 驗證與交付
 
 - [x] 3.1 make gate／make gate-pr 與獨立 make gate-eval、前端 build、本機 HTTP 同源整合已實跑；gate-pr 綠，評估紅並依歸因記錄於 verification.md。
-- [ ] 3.2 實作雙通道回驗；初輪紅隊與架構各找到診斷輸出問題，修復均有永久負例，待兩通道針對修復重跑並完成首屏決策與實作對照、都綠否。
+- [x] 3.2 實作雙通道回驗：初輪紅隊與架構發現診斷輸出問題並修復；紅隊／架構定點回驗均 CLEARED，永久負例與結果見 implementation-review.md、verification.md。
 - [ ] 3.3 負責人自行 push 後建立 PR 回 dev；終審由負責人。
 - [ ] 3.4 使用者本機網頁填金鑰後驗真模型與回答；未跑保持 partial。
