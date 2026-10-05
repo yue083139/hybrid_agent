@@ -23,6 +23,9 @@ h2 { font-size: 1rem; font-weight: 600; }
 .empty-state h2 { color: #e8edf5; font-size: 1.25rem; }
 .message, .answer { white-space: pre-wrap; overflow-wrap: anywhere; }
 .answer { border-top: 1px solid #354557; padding-top: 1rem; }
+.sources { font-size: 0.9rem; overflow-wrap: anywhere; }
+.sources p { margin: 0.75rem 0 0.25rem; color: #9fb1c5; }
+.sources ol { margin: 0; padding-left: 1.5rem; }
 .result-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; font-size: .85rem; }
 .badge { padding: .15rem .6rem; border-radius: 20px; background: #254c40; color: #a6e8ce; }
 .badge.sensitive { background: #53492a; color: #f2d992; }

@@ -15,7 +15,7 @@ beforeEach(() => {
     if (path.endsWith("/models")) return json(models(path.split("/")[3] as CloudProvider));
     if (path === "/v1/chat") {
       const body = JSON.parse(init!.body as string) as { target: { provider: CloudProvider } };
-      return json({ answer: `${body.target.provider} 合成回答`, level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: body.target.provider });
+      return json({ answer: `${body.target.provider} 合成回答`, level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: body.target.provider, sources: [] });
     }
     return json(path === "/v1/settings" ? { high_risk_action: "LOCAL", classifier_model: "qwen3:4b" } : keys);
   }));
@@ -49,7 +49,7 @@ test("雲端回答未完成時供應商、模型與送出均禁用", async () =>
   expect(screen.getByLabelText("供應商")).toBeDisabled();
   expect(screen.getByLabelText("Gemini 模型")).toBeDisabled();
   expect(screen.getByRole("button", { name: "處理中…" })).toBeDisabled();
-  await act(async () => resolve(json({ answer: "合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: "gemini" })));
+  await act(async () => resolve(json({ answer: "合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: "gemini", sources: [] })));
   expect(await screen.findByText("合成回答")).toBeInTheDocument();
 });
 
