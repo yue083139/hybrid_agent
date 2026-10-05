@@ -1,39 +1,48 @@
-# provider-adapters — 雲端與本地模型對話轉接（v0.1）
+# OpenAI 前端接線提案（v0.2）
 
-檔位：**B**（轉接器只經 `egress.dispatch()` 呼叫、由架構測試守住）；**碰金鑰的部分（錯誤訊息、金鑰顯示，即驗收 #3 與 M-032）屬 S**，實作時拆為獨立 S 檔 PR 或整 PR 按 S 走（負責人 2026-10-03 裁，見先例正文「雲端轉接器的分檔」）｜主人：@yue083139｜狀態：**草稿——未達提案准入第 3 條，不許送審**（理由見「探針」）｜依賴：`risk-gate-mvp`（`egress.dispatch()` 與轉接器介面）、`api-key-vault`（金鑰由 `egress` 經 `vault_secret.get_secret()` 取得後傳入轉接器，轉接器不自行取金鑰；見 `risk-gate-mvp` D10）
+檔位：S；主人：@yue083139；狀態：負責人已裁方向與API契約，提案待雙通道。
+負責人2026-10-05原話：「16門檻記為follow-up，優先接線前端，API契約審批通過，雲端先實作OPENAI」。
 
-## 首屏決策摘要（決策段兼證偽欄）
+## 首屏決策摘要
 
-1. **各家用官方 SDK，統一成一個 `ChatProvider` 介面**（`openai`、`google-genai`、`anthropic`、Ollama HTTP）／代價：三個依賴／屬取捨：自寫 HTTP 省依賴但要自己追各家 API 變動，官方 SDK 由廠商維護。
-2. **模型清單不寫死，從各家「列出模型」端點取**，使用者在設定頁選；gateway 不內建任何預設雲端模型 ID／代價：首次使用多一步選擇／屬取捨：模型 ID 更新頻繁，寫死即過時，且憑記憶寫 ID 違反准入第 4 條。
-3. **MVP 不串流**，一次回整段／代價：長回答體感慢／屬取捨：串流與「回應還原占位符」（`risk-gate-mvp` D9）互動複雜（占位符可能被切在兩個片段之間），另立卡處理。
-4. **轉接器只能由 `egress.dispatch()` 呼叫**，沿用 `risk-gate-mvp` 架構測試，不改出境判斷／可證偽：架構測試。
+- 先完成OpenAI與既有Ollama對話、金鑰庫、前端；其他供應商交具名follow-up，代價是暫時只有一家雲端可用。
+- 使用官方SDK的Responses API，固定OpenAI網址、store=false、不串流、不重試；代價是上游錯誤直接回固定錯誤。
+- 對話只經egress.dispatch；模型清單及連線測試只經egress的metadata入口，代價是兩種入口須架構驗收。
+- 動態模型清單、不寫死雲端模型ID；清單不保證每個模型支援文字對話，代價是選用不相容模型時須顯示固定錯誤。
+- #16門檻依負責人裁為follow-up，保留紅色實錄；故障高危、遮罩與零出境規則保持，以永久負例驗收。
 
-**矩陣落點**：新增 M-030（各供應商可對話）、M-031（未設金鑰時回可辨識錯誤、不出境）、M-032（供應商錯誤不洩漏金鑰）。
+矩陣落點：M-030～M-034；M-053／M-055保持真實部分完成與#16 follow-up。
 
-**merge 三問第三問**：需求證實——負責人 2026-10-03 指定支援「gpt、gemini、claude 等大型 LLMs」。
+## Why
 
-## 探針（准入第 3 條，送審前必跑）
+目前前端只能選Ollama，金鑰庫在另一工作樹，雲端轉接器仍是stub。負責人要先完成「開網頁→填金鑰→選模型→看回答」，需求已證實。
 
-各 SDK 的實際呼叫形狀、錯誤型別、列出模型端點的回應結構都屬倉外行為；探針需要真金鑰，**本會話無金鑰、未跑**。送審前：負責人經 `api-key-vault`（或暫以環境變數）提供三家金鑰，跑 `probes/provider_sdk_probe.py`（tasks 0.1），原樣輸出入稿後才進提案輪。SDK 版本號同樣於探針時以原樣輸出寫入，不憑記憶。
+## What Changes
 
-## 目標
+- 整合既有前端、加密金鑰庫、分類鏈；前端增加OpenAI選擇、讀取模型清單、固定錯誤與連線測試。
+- **BREAKING**：增加GET /v1/providers/{provider}/models與POST /v1/providers/{provider}/test；本階段provider只接受openai。模型清單回provider／models[{id}]，連線測試回provider／connected；不收明文金鑰或使用者內容。
+- metadata沿用409 KEY_NOT_CONFIGURED、503 VAULT_UNAVAILABLE、502 PROVIDER_ERROR、403來源拒絕及422安全驗證本體。
+- /v1/chat原契約保持；只送當則message、指定model；所有雲端錯誤不轉傳上游本體。
 
-- `ChatProvider` 介面：`list_models()`、`chat(messages, model) -> 文字`；實作 OpenAI、Gemini、Anthropic、Ollama 四種。
-- `GET /v1/providers/{provider}/models`、「測試連線」（只送金鑰、不送使用者內容）。
+## Capabilities
 
-## 邊界（本卡不做）
+### New Capabilities
 
-串流、工具呼叫／函式呼叫、多模態、計費統計、重試與備援路由（另立卡）。
+- `cloud-providers`：第一階段OpenAI文字對話、模型清單與連線測試；其他兩家由follow-up補齊。
 
-## 驗收
+### Modified Capabilities
 
-| # | 指令 | 期望輸出 |
-|---|---|---|
-| 1 | `make test` | 末行 `N passed`；各轉接器以假 HTTP 回應單測，**不打真 API** |
-| 2 | `make gate-provider-live`（需金鑰，不進 CI） | 四家各回一段非空回答，末行 `4/4 ok` |
-| 3 | `cd services/gateway && uv run pytest -q tests/test_provider_errors.py` | 供應商回 401／429／5xx 時，錯誤訊息不含金鑰；passed |
+無；未歸檔前端與風險卡作既有依賴。
 
-## 實錄結果
+## Impact
 
-（完成時追加）
+contracts、gateway providers／egress／app／型別、前端、官方SDK依賴與永久驗收。不改資料庫migration、分類提示或原本風險合併口徑。真金鑰與回答未測，不以合成回應假稱真回答。
+
+## 探針與實錄
+
+先跑probes/openai_sdk_probe.py，退出0，實錄2026-10-05-openai-sdk-probe.json：openai=3.24.0、httpx2=2.13.1；models_parsed=1、output_text_parsed=true、success_source=synthetic_transport。
+線路原樣：GET /v1/models；POST /v1/responses，body_keys=[input,max_output_tokens,model,store,stream]。真連線只用全零假金鑰：401 AuthenticationError。真模型清單與回答未跑，帳號權限、用量與真回答保持待驗收。
+
+## follow-up
+
+主人均@yue083139：#16完整安全門檻與規則誤擋；Gemini／Anthropic轉接器及其真棧；多輪歷史、串流、模型能力過濾。首階段門禁只報實跑結果，不把#16紅色改成綠色。

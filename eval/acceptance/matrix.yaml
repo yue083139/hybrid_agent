@@ -2,10 +2,35 @@
 # 規則見 docs/discipline-precedents.md「提案品質准入六條（正文）」第 6 條。
 # 欄位：id / 聲明 / 守門（make 目標或測試路徑）/ 狀態（covered | partial | uncovered）/ 卡
 rows:
+  - id: M-030
+    聲明: OpenAI只經已批准路由回答，敏感內容遮罩後送出並本地還原
+    守門: services/gateway/tests/test_openai_provider.py；services/gateway/tests/test_openai_endpoints.py
+    狀態: uncovered
+    卡: provider-adapters
+  - id: M-031
+    聲明: 未設金鑰或金鑰庫不可用時，OpenAI對話與metadata零呼叫
+    守門: services/gateway/tests/test_openai_endpoints.py
+    狀態: uncovered
+    卡: provider-adapters
+  - id: M-032
+    聲明: 上游錯誤、SDK日誌、模型ID與回應不得洩漏金鑰全文或使用者原文
+    守門: services/gateway/tests/test_openai_provider.py；services/gateway/tests/test_openai_endpoints.py
+    狀態: uncovered
+    卡: provider-adapters
+  - id: M-033
+    聲明: 動態模型清單與連線測試只走egress metadata，禁止其他模組直接匯入SDK
+    守門: services/gateway/tests/test_architecture.py；services/gateway/tests/test_openai_endpoints.py
+    狀態: uncovered
+    卡: provider-adapters
+  - id: M-034
+    聲明: 前端可設定金鑰、選OpenAI模型與送出當則訊息，過期清單不覆寫新狀態
+    守門: apps/web/src/OpenAI.test.tsx；真雲端回答待使用者填金鑰實測
+    狀態: uncovered
+    卡: provider-adapters
   - id: M-055
-    聲明: 本地語意訊號只升高危，未命中仍過原完整鏈，新增原因碼經批准且全部門檻通過才採用
+    聲明: 本地語意訊號只升高危，未命中仍過原完整鏈，新增原因碼經批准，完整門檻紅色依負責人裁記為#16 follow-up
     守門: services/gateway/tests/test_semantic_rules.py；apps/web/src/api.test.ts；make gate-eval
-    # 單測與實作雙通道已綠；完整180筆仍FAIL，不採用。
+    # 單測與實作雙通道已綠；180筆仍FAIL，2026-10-05負責人裁先接線，#16 follow-up主人@yue083139。
     狀態: partial
     卡: classifier-semantic-crosscheck
   - id: M-053

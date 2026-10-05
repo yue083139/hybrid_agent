@@ -1,0 +1,30 @@
+{
+  "openai": "3.24.0",
+  "httpx2": "2.13.1",
+  "models_parsed": 1,
+  "output_text_parsed": true,
+  "wires": [
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "body_keys": []
+    },
+    {
+      "method": "POST",
+      "path": "/v1/responses",
+      "body_keys": [
+        "input",
+        "max_output_tokens",
+        "model",
+        "store",
+        "stream"
+      ]
+    }
+  ],
+  "success_source": "synthetic_transport",
+  "live_answer": "未跑：需要使用者經網頁填入真金鑰",
+  "live_auth": {
+    "status": 401,
+    "exception_type": "AuthenticationError"
+  }
+}
