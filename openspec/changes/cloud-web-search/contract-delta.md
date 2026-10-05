@@ -13,7 +13,7 @@
       additionalProperties: false
       required: [url, title]
       properties:
-        url: { type: string, maxLength: 2048, pattern: '^https://[^\s/]+(/[^\s]*)?$' }
+        url: { type: string, maxLength: 2048, pattern: '^https://[^\s/?#:@]+(:[0-9]+)?([/?#][^\s]*)?$' }
         title: { type: string, minLength: 1, maxLength: 300 }
 ```
 

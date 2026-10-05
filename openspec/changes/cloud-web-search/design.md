@@ -45,7 +45,7 @@ OpenAI 取 message 內 `url_citation` 的 url／title；Claude 取最後搜尋�
 
 ### D7 前端呈現
 
-api.ts parser 驗證 sources 為陣列、每筆 url 以 `https://` 開頭的字串、title 字串，否則視為無效回應；ChatResult 在答案下列「來源」，`<a href target="_blank" rel="noopener noreferrer nofollow">`，文字為 title，React 文字節點呈現，不用 innerHTML。
+api.ts parser 驗證 sources 為陣列、每筆 url 以 `https://` 開頭且主機名非空的字串、title 字串，否則視為無效回應；ChatResult 在答案下列「來源」，`<a href target="_blank" rel="noopener noreferrer nofollow">`，文字為 title，React 文字節點呈現，不用 innerHTML。
 證偽欄｜可證偽：前端測試斷言連結屬性、`javascript:` 來源使整則被拒、空陣列不顯示區塊。
 
 ## Risks / Trade-offs

@@ -33,4 +33,18 @@
 | 架構外包：A-1 無原樣落點 | proposal 補官方範例區塊原文 | proposal.md「探針與事實實錄」 |
 | followup | OpenAI open_page、400 降級無標示寫入 Risks；Gemini 鉤子放行 groundingMetadata 入 D3 與 tasks 2.2 | design.md Risks、D3；tasks.md 2.2 |
 
-藥方由開方通道回驗中；契約差異待負責人批准。
+## 藥方回驗（121f0e2..2f2a2b6，定點）
+
+架構結論行：
+
+> 我開的三項藥方（1 條重要、2 條次要）都已落到稿內，沒有發現淨回歸，可以放行。
+> CLEARED
+
+紅隊結論行：
+
+> 我開的三項藥方都已落到稿內，沒有淨回歸……但仍有三種主機名為空的 URL 能匹配；gateway 規則會擋下它們，所以只記 followup，不阻塞。
+> CLEARED
+
+紅隊 followup 採納：契約 pattern 收緊為 `^https://[^\s/?#:@]+(:[0-9]+)?([/?#][^\s]*)?$`，只收緊不放寬。自跑原樣：`https:///x`、`https://?q`、`https://#x`、`https://:443/x`、`https://u@host/x` → False；`https://example.com`、`https://example.com/synthetic`、`https://host?q=1`、`https://host#f`、`https://host:8443/a` → True。前端 parser 同樣須驗主機名非空（實作期落 D7 測試）。
+
+提案輪觸頂；契約差異待負責人批准。
