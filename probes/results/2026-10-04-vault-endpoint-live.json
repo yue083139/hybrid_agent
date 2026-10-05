@@ -1,0 +1,26 @@
+[
+  {
+    "case": "same-origin-put",
+    "status": 200,
+    "last4": "0000"
+  },
+  {
+    "case": "list",
+    "status": 200,
+    "configured": true
+  },
+  {
+    "case": "restart-list",
+    "status": 200,
+    "configured": true
+  },
+  {
+    "case": "foreign-origin",
+    "status": 403
+  },
+  {
+    "case": "delete",
+    "status": 204,
+    "configured": false
+  }
+]

@@ -13,6 +13,26 @@ rows:
     守門: make gate-eval；services/gateway/tests/test_egress_failclosed.py（待整合 risk-gate-mvp）
     狀態: uncovered
     卡: classifier-model-size
+  - id: M-020
+    聲明: 金鑰寫入與列表只回末四碼，驗證錯誤不回顯明文或未知鍵名
+    守門: services/gateway/tests/test_vault_api.py
+    狀態: covered
+    卡: api-key-vault
+  - id: M-021
+    聲明: 密文竄改與主密鑰不符時拒絕讀取，不回傳明文
+    守門: services/gateway/tests/test_vault_crypto.py
+    狀態: covered
+    卡: api-key-vault
+  - id: M-022
+    聲明: 主密鑰後端不可信或讀取故障時停用，故障不得重建
+    守門: services/gateway/tests/test_vault_master_key.py；services/gateway/tests/test_vault_api.py
+    狀態: covered
+    卡: api-key-vault
+  - id: M-023
+    聲明: 金鑰寫入與刪除的 INFO 日誌不含金鑰
+    守門: services/gateway/tests/test_vault_api.py
+    狀態: covered
+    卡: api-key-vault
   - id: M-010
     聲明: 最終分級按合併表，規則憑證與注入短路，模型 SAFE 類別矛盾升高危
     守門: services/gateway/tests/test_merge_routing.py；services/gateway/tests/test_risk_endpoints.py

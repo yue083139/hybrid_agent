@@ -10,25 +10,38 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from hybrid_gateway import __version__
+from hybrid_gateway.api.keys import KeyMediaGuard
+from hybrid_gateway.api.keys import router as keys_router
 from hybrid_gateway.api_guard import OriginGuard, validation_no_echo
 from hybrid_gateway.config import Settings, get_settings
 from hybrid_gateway.egress import DispatchFailure, dispatch
+from hybrid_gateway.master_key import VaultUnavailable, acquire_master_key
 from hybrid_gateway.models import ChatRequest, ChatResponse, ClassifyRequest, ClassifyResponse
 from hybrid_gateway.ollama_client import OllamaClient
 from hybrid_gateway.risk import classify
+from hybrid_gateway.vault import Vault
 
 # src/hybrid_gateway/app.py → 倉根 apps/web/dist（npm run build 產出）
 DEFAULT_WEB_DIST = Path(__file__).resolve().parents[4] / "apps" / "web" / "dist"
 
 
 def create_app(
-    web_dist: Path | None = DEFAULT_WEB_DIST, *, settings: Settings | None = None, ollama_transport=None
+    web_dist: Path | None = DEFAULT_WEB_DIST,
+    *,
+    settings: Settings | None = None,
+    ollama_transport=None,
+    vault: Vault | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     ollama = OllamaClient(settings.ollama_base_url, settings.ollama_classifier_model, ollama_transport)
 
     @asynccontextmanager
     async def lifespan(app):
+        if app.state.vault is None:
+            try:
+                app.state.vault = Vault(settings.vault_path, acquire_master_key(settings.master_key))
+            except VaultUnavailable:
+                app.state.vault = None
         warmup = asyncio.create_task(ollama.warmup())
         # 先啟動 HTTP；預熱中 readyz 為 503，不阻塞行程存活端點。
         await asyncio.sleep(0)
@@ -41,9 +54,15 @@ def create_app(
     app = FastAPI(title="hybrid_agent gateway", version=__version__, lifespan=lifespan)
     app.state.ollama = ollama
     app.state.settings = settings
-    app.state.vault = None
+    app.state.vault = vault
+    app.add_middleware(KeyMediaGuard)
     app.add_middleware(OriginGuard, settings=settings)
     app.add_exception_handler(RequestValidationError, validation_no_echo)
+    app.include_router(keys_router)
+
+    @app.exception_handler(VaultUnavailable)
+    async def vault_unavailable(request, error):
+        return JSONResponse({"code": "VAULT_UNAVAILABLE"}, status_code=503)
 
     @app.get("/readyz")
     def readyz():
