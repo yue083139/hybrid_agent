@@ -422,3 +422,82 @@ def test_gemini_transport_disables_proxy_and_redirects():
             assert client._trust_env is False and client.follow_redirects is False
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "blocks",
+    [
+        [{"type": "thinking", "thinking": KEY + "合成思考標記", "signature": "0"}],
+        [{"type": "thinking", "thinking": "", "signature": "0"}],
+        [{"type": "redacted_thinking", "data": KEY + "合成隱藏標記"}],
+    ],
+)
+def test_anthropic_content_ignores_thinking(monkeypatch, caplog, blocks):
+    def handler(request):
+        if request.method == "GET":
+            return response("anthropic", json=model_page("anthropic"))
+        body = completion("anthropic")
+        body["content"] = [
+            {"type": "text", "text": "合成"},
+            *blocks,
+            {"type": "text", "text": "回答"},
+        ]
+        return response("anthropic", json=body)
+
+    clients = install_transport(monkeypatch, "anthropic", handler)
+    with caplog.at_level(logging.DEBUG):
+        answer = asyncio.run(
+            providers.call_provider("anthropic", "synthetic-model", "合成一般問題", SecretStr(KEY))
+        )
+    assert answer == "合成回答"
+    assert KEY not in caplog.text and "合成思考標記" not in caplog.text
+    assert "合成隱藏標記" not in caplog.text
+    assert all(client.is_closed for client in clients)
+
+
+@pytest.mark.parametrize(
+    "blocks",
+    [
+        [{"type": "thinking", "thinking": "0"}],
+        [{"type": "thinking", "signature": "0"}],
+        [{"type": "thinking", "thinking": 1, "signature": "0"}],
+        [{"type": "thinking", "thinking": "0", "signature": None}],
+        [{"type": "redacted_thinking"}],
+        [{"type": "redacted_thinking", "data": 1}],
+        [{"type": "unknown", "text": "合成未知標記"}],
+        [{"type": "tool_use", "id": "0", "name": "0", "input": {}}],
+        [{"type": "text"}],
+        [{"type": "text", "text": 1}],
+        [{"type": "text", "text": KEY}],
+    ],
+)
+def test_anthropic_content_rejects_invalid_blocks(monkeypatch, caplog, blocks):
+    def handler(request):
+        if request.method == "GET":
+            return response("anthropic", json=model_page("anthropic"))
+        body = completion("anthropic")
+        body["content"] = [*blocks, {"type": "text", "text": "合成回答"}]
+        return response("anthropic", json=body)
+
+    clients = install_transport(monkeypatch, "anthropic", handler)
+    with caplog.at_level(logging.DEBUG), pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
+        asyncio.run(providers.call_provider("anthropic", "synthetic-model", "合成一般問題", SecretStr(KEY)))
+    assert KEY not in caplog.text and "合成未知標記" not in caplog.text
+    assert all(client.is_closed for client in clients)
+
+
+@pytest.mark.parametrize("stop", ["end_turn", "max_tokens"])
+@pytest.mark.parametrize("text", [None, "   "])
+def test_anthropic_content_rejects_thinking_without_text(monkeypatch, stop, text):
+    def handler(request):
+        if request.method == "GET":
+            return response("anthropic", json=model_page("anthropic"))
+        body = completion("anthropic", stop=stop)
+        body["content"] = [{"type": "thinking", "thinking": "0", "signature": "0"}]
+        if text is not None:
+            body["content"].append({"type": "text", "text": text})
+        return response("anthropic", json=body)
+
+    install_transport(monkeypatch, "anthropic", handler)
+    with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
+        asyncio.run(providers.call_provider("anthropic", "synthetic-model", "合成一般問題", SecretStr(KEY)))

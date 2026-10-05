@@ -289,14 +289,31 @@ async def _additional_chat(provider, model, message, api_key):
             result = await client.messages.create(
                 model=model, max_tokens=4096, stream=False, messages=[{"role": "user", "content": message}]
             )
-            if result.stop_reason != "end_turn" or not result.content:
-                raise ValueError()
-            if any(part.type != "text" or not isinstance(part.text, str) for part in result.content):
-                raise ValueError()
-            text = "".join(part.text for part in result.content)
+            text = _anthropic_text(result)
         if not isinstance(text, str) or not text.strip() or api_key.get_secret_value() in text:
             raise ValueError()
         return text
+
+
+def _anthropic_text(result):
+    if result.stop_reason != "end_turn" or not result.content:
+        raise ValueError()
+    output = []
+    for part in result.content:
+        if part.type == "text":
+            if not isinstance(getattr(part, "text", None), str):
+                raise ValueError()
+            output.append(part.text)
+        elif part.type == "thinking":
+            # 新模型預設可能含思考區塊；只驗型別，不將內容或簽章進入答案。
+            if not all(isinstance(getattr(part, field, None), str) for field in ("thinking", "signature")):
+                raise ValueError()
+        elif part.type == "redacted_thinking":
+            if not isinstance(getattr(part, "data", None), str):
+                raise ValueError()
+        else:
+            raise ValueError()
+    return "".join(output)
 
 
 def _gemini_text(result):

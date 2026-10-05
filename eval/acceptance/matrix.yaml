@@ -128,6 +128,11 @@ rows:
     守門: make gate-eval
     狀態: uncovered
     卡: classifier-english-coverage
+  - id: M-056
+    聲明: Claude 完整混合思考與文字回應只呈現文字，畸形或無文字回應拒絕
+    守門: services/gateway/tests/test_additional_cloud_provider.py；probes/anthropic_thinking_probe.py
+    狀態: uncovered
+    卡: anthropic-thinking-blocks
   - id: M-000
     聲明: 全專案文字使用繁體中文
     守門: make gate-zh-hant
