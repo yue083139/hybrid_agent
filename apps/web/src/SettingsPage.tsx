@@ -1,0 +1,73 @@
+import { useEffect, useState } from "react";
+import { errorText, jsonBody, parseKey, parseKeys, parseSettings, PROVIDERS, request, type CloudProvider, type KeyStatus, type Settings } from "./api";
+
+const NAMES: Record<CloudProvider, string> = { openai: "OpenAI", gemini: "Gemini", anthropic: "Anthropic" };
+function KeyForm({ status }: { status: KeyStatus }) {
+  const [current, setCurrent] = useState(status);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const name = NAMES[current.provider];
+  async function change(method: "PUT" | "DELETE") {
+    if (busy) return;
+    const init = method === "PUT" ? jsonBody(method, { api_key: value }) : { method };
+    setValue("");
+    setBusy(true);
+    setError("");
+    try {
+      const data = await request(`/v1/keys/${current.provider}`, init);
+      const next = method === "PUT" ? parseKey(data) : { provider: current.provider, configured: false, last4: null, updated_at: null };
+      if (next.provider !== current.provider) throw new Error();
+      setCurrent(next);
+    } catch (e) { setError(errorText(e)); }
+    finally { setBusy(false); }
+  }
+  return <fieldset disabled={busy} className="key-card">
+    <legend>{name}</legend>
+    <p>{current.configured ? current.last4 ? `已設定・末四碼 ${current.last4}` : "已設定" : "未設定"}</p>
+    <form onSubmit={(event) => { event.preventDefault(); void change("PUT"); }}>
+      <label htmlFor={`key-${current.provider}`}>{name} API 金鑰</label>
+      <input id={`key-${current.provider}`} type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} minLength={20} pattern="\S+" required />
+      <div className="actions">
+        <button type="submit" disabled={!value || busy}>{busy ? "處理中…" : "儲存金鑰"}</button>
+        <button className="secondary" type="button" disabled={!current.configured || busy} onClick={() => void change("DELETE")}>刪除金鑰</button>
+      </div>
+    </form>
+    {error && <p role="alert">{error}</p>}
+  </fieldset>;
+}
+
+export default function SettingsPage() {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [keys, setKeys] = useState<KeyStatus[] | null>(null);
+  const [settingsError, setSettingsError] = useState("");
+  const [keysError, setKeysError] = useState("");
+  const [reloadSettings, setReloadSettings] = useState(0);
+  const [reloadKeys, setReloadKeys] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void request("/v1/settings").then(parseSettings).then((s) => { if (active) { setSettings(s); setSettingsError(""); } }).catch((e: unknown) => { if (active) setSettingsError(errorText(e)); });
+    return () => { active = false; };
+  }, [reloadSettings]);
+  useEffect(() => {
+    let active = true;
+    void request("/v1/keys").then(parseKeys).then((s) => { if (active) { setKeys(s); setKeysError(""); } }).catch((e: unknown) => { if (active) setKeysError(errorText(e)); });
+    return () => { active = false; };
+  }, [reloadKeys]);
+  return <>
+    <section className="panel" aria-label="目前設定">
+      <h2>目前設定</h2>
+      <p className="muted">由 gateway 管理，這裡僅供查看。</p>
+      {settings && <dl><dt>高危處置</dt><dd>{settings.high_risk_action === "LOCAL" ? "本地回答" : "拒絕請求"}</dd><dt>分類模型</dt><dd>{settings.classifier_model}</dd></dl>}
+      {!settings && !settingsError && <p role="status">正在載入設定…</p>}
+      {settingsError && <><p role="alert">{settingsError}</p><button type="button" onClick={() => setReloadSettings((n) => n + 1)}>重新載入設定</button></>}
+    </section>
+    <section aria-label="供應商金鑰">
+      <h2>供應商金鑰</h2>
+      <p className="muted">金鑰送出後立即清空；只顯示 gateway 回傳的末四碼。</p>
+      {!keys && !keysError && <p role="status">正在載入金鑰狀態…</p>}
+      {keysError && <><p role="alert">{keysError}</p><button type="button" onClick={() => setReloadKeys((n) => n + 1)}>重新載入金鑰狀態</button></>}
+      <div className="keys-grid">{keys && PROVIDERS.map((p) => <KeyForm key={`${reloadKeys}-${p}`} status={keys.find((k) => k.provider === p)!} />)}</div>
+    </section>
+  </>;
+}

@@ -1,0 +1,41 @@
+第二階段前端驗收；資料全部合成，無真雲端請求。
+
+npm --prefix apps/web test（實作前，退出碼 1）
+Test Files  1 failed (1)
+Tests  12 failed | 1 passed (13)
+
+make gate（第二階段實作後，退出碼 0）
+All checks passed!
+All checks passed!
+75 passed, 1 warning in 0.79s
+55 passed in 5.46s
+Test Files  1 passed (1)
+Tests  16 passed (16)
+gate-zh-hant: 0 處簡體字
+gate-secrets: 0 findings
+Totals: 7 passed, 0 failed (7 items)
+gate-agents: 0 處漂移
+
+npm --prefix apps/web run build（退出碼 0）
+vite v8.3.2 building client environment for production...
+✓ 19 modules transformed.
+dist/index.html                   0.40 kB │ gzip:  0.27 kB
+dist/assets/index-fevKtRTv.css    2.62 kB │ gzip:  1.09 kB
+dist/assets/index-DfDP8B6F.js   230.40 kB │ gzip: 72.96 kB
+✓ built in 593ms
+
+node probes/web_console_proxy_probe.mjs（退出碼 0）
+POST Host=127.0.0.1:8000 Origin=http://127.0.0.1:5173
+PUT Host=127.0.0.1:8000 Origin=http://127.0.0.1:5173
+DELETE Host=127.0.0.1:8000 Origin=http://127.0.0.1:5173
+代理探針通過；gateway 真棧未跑
+
+瀏覽器驗收：cua.listBrowsers() → []；無可用瀏覽器，未跑 UI 實錄。
+tasks 2.6：gateway 金鑰端點尚未實作，未跑正式同源與開發代理的真金鑰庫 PUT／DELETE。
+tasks 3.1：負責人實測未跑；雲端遮罩實測另待 provider-adapters。
+
+提案評審：紅隊 CLEARED；架構原 Origin 重要問題修復後由原通道回驗 CLEARED。
+實作評審：紅隊 CLEARED；架構 CLEARED；兩通道均自行跑出 Tests 16 passed (16)。
+前端判定字樣掃描：git grep -n -e AKIA -e Luhn -e 身分證 -e "[A-Z][12]" -- apps/web/src
+退出碼 1（零命中）；外層判据檢查退出碼 0。
+負責人終審：未跑。

@@ -1,0 +1,101 @@
+// 欄位與列舉依 contracts/openapi.yaml；網路回應先驗證，再進入介面記憶體。
+export const PROVIDERS = ["openai", "gemini", "anthropic"] as const;
+export type CloudProvider = typeof PROVIDERS[number];
+export const LEVELS = { SAFE: "安全", SENSITIVE: "敏感", HIGH_RISK: "高危" } as const;
+export const CATEGORIES = { PII: "個資", CONTRACT: "合約", COMPANY_CONFIDENTIAL: "公司機密", CREDENTIAL: "憑證", NONE: "無" } as const;
+export const REASONS = {
+  CREDENTIAL: "偵測到憑證", PROMPT_INJECTION: "偵測到提示詞注入",
+  CLASSIFIER_UNAVAILABLE: "分類模型無法使用", CLASSIFIER_INVALID_OUTPUT: "分類結果無法解析",
+  CLASSIFIER_TRUNCATED: "分類結果不完整", MODEL_INCONSISTENT: "分類結果不一致",
+  MODEL_FLAGGED: "模型標記為高危", MASKED: "敏感片段已遮罩", CLEAN: "判定完成",
+  UNMATCHED: "敏感內容無法完整遮罩", INPUT_TOO_LONG: "訊息過長", LOCAL_UNAVAILABLE: "本地模型無法使用",
+} as const;
+const SPAN_TYPES = ["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD"];
+export interface Span { start: number; end: number; type: string }
+export interface ChatResponse {
+  answer: string | null;
+  level: keyof typeof LEVELS;
+  categories: (keyof typeof CATEGORIES)[];
+  spans: Span[];
+  reason_code: keyof typeof REASONS;
+  route: "CLOUD" | "CLOUD_MASKED" | "LOCAL" | "BLOCK";
+  requested_provider: CloudProvider | "ollama";
+}
+export interface Settings { high_risk_action: "LOCAL" | "BLOCK"; classifier_model: string }
+export interface KeyStatus { provider: CloudProvider; configured: boolean; last4: string | null; updated_at: string | null }
+
+export class ApiError extends Error {}
+const invalid = () => new ApiError("回應格式不符契約，請稍後重試");
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw invalid();
+  return value as Record<string, unknown>;
+}
+function member<T extends string>(value: unknown, choices: readonly T[]): T {
+  if (typeof value !== "string" || !choices.includes(value as T)) throw invalid();
+  return value as T;
+}
+
+export function parseChat(value: unknown): ChatResponse {
+  const v = object(value);
+  const level = member(v.level, Object.keys(LEVELS) as (keyof typeof LEVELS)[]);
+  const route = member(v.route, ["CLOUD", "CLOUD_MASKED", "LOCAL", "BLOCK"] as const);
+  const provider = member(v.requested_provider, [...PROVIDERS, "ollama"] as const);
+  if (!(v.answer === null || typeof v.answer === "string") || !Array.isArray(v.categories) || !Array.isArray(v.spans)) throw invalid();
+  if ((level === "HIGH_RISK" || provider === "ollama") && route !== "LOCAL" && route !== "BLOCK") throw invalid();
+  if (level === "SENSITIVE" && route === "CLOUD") throw invalid();
+  if (route === "BLOCK" && v.answer !== null) throw invalid();
+  if ((route === "CLOUD" || route === "CLOUD_MASKED") && typeof v.answer !== "string") throw invalid();
+  const spans = v.spans.map((value) => {
+    const span = object(value);
+    if (!Number.isInteger(span.start) || !Number.isInteger(span.end) || (span.start as number) < 0 || (span.end as number) <= (span.start as number)) throw invalid();
+    return { start: span.start as number, end: span.end as number, type: member(span.type, SPAN_TYPES) };
+  });
+  return {
+    answer: v.answer, level, route, requested_provider: provider, spans,
+    categories: v.categories.map((c) => member(c, Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[])),
+    reason_code: member(v.reason_code, Object.keys(REASONS) as (keyof typeof REASONS)[]),
+  };
+}
+
+export function parseSettings(value: unknown): Settings {
+  const v = object(value);
+  if (typeof v.classifier_model !== "string") throw invalid();
+  return { high_risk_action: member(v.high_risk_action, ["LOCAL", "BLOCK"] as const), classifier_model: v.classifier_model };
+}
+export function parseKey(value: unknown): KeyStatus {
+  const v = object(value);
+  if (typeof v.configured !== "boolean" || !(v.last4 === null || (typeof v.last4 === "string" && Array.from(v.last4).length <= 4))) throw invalid();
+  if (!(v.updated_at === null || (typeof v.updated_at === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(v.updated_at) && Number.isFinite(Date.parse(v.updated_at))))) throw invalid();
+  return { provider: member(v.provider, PROVIDERS), configured: v.configured, last4: v.last4, updated_at: v.updated_at };
+}
+export function parseKeys(value: unknown): KeyStatus[] {
+  const v = object(value);
+  if (!Array.isArray(v.keys)) throw invalid();
+  const keys = v.keys.map(parseKey);
+  if (keys.length !== 3 || new Set(keys.map((k) => k.provider)).size !== 3) throw invalid();
+  return keys;
+}
+
+// 固定端點，不接受使用者輸入 URL；錯誤本體與例外內容永不直接呈現。
+export async function request(path: string, init?: RequestInit): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetch(path, { cache: "no-store", credentials: "same-origin", ...init });
+  } catch {
+    throw new ApiError("無法連線至 gateway，請確認服務已啟動");
+  }
+  if (!res.ok) {
+    const messages: Record<number, string> = {
+      403: "請求來源未獲允許，請從本機介面操作", 404: "此功能尚未在 gateway 啟用",
+      409: "所選供應商尚未設定金鑰", 415: "請求格式不受支援", 422: "輸入格式不符，請確認後重試",
+      502: "供應商目前無法回答，請稍後重試", 503: "服務目前無法使用，請稍後重試",
+    };
+    let code: unknown;
+    try { code = object(await res.json()).code; } catch { /* 不呈現無法解析的回應。 */ }
+    throw new ApiError(code === "VAULT_UNAVAILABLE" ? "金鑰庫目前無法使用，請稍後重試" : messages[res.status] ?? "請求未完成，請稍後重試");
+  }
+  if (res.status === 204) return null;
+  try { return await res.json(); } catch { throw invalid(); }
+}
+export const jsonBody = (method: string, body: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export const errorText = (error: unknown) => error instanceof ApiError ? error.message : "請求未完成，請稍後重試";
