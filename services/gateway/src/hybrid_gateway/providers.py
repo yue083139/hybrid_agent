@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import re
+import warnings
 from contextlib import AsyncExitStack, asynccontextmanager
 
 import httpx
@@ -14,7 +15,7 @@ from openai import AsyncOpenAI
 from pydantic import SecretStr
 
 # SDK 診斷可能含請求或回應本體；本產品只保留 gateway 的請求 metadata。
-for _namespace in ("openai", "anthropic", "google.genai"):
+for _namespace in ("openai", "anthropic", "google_genai"):
     _sdk_log = logging.getLogger(_namespace)
     _sdk_log.handlers.clear()
     _sdk_log.addHandler(logging.NullHandler())
@@ -100,8 +101,47 @@ def _model_ids(page, api_key: SecretStr) -> list[str]:
 
 def _gemini_http_client():
     return httpx.AsyncClient(
-        trust_env=False, follow_redirects=False, timeout=httpx.Timeout(60.0, connect=10.0)
+        trust_env=False,
+        follow_redirects=False,
+        timeout=httpx.Timeout(60.0, connect=10.0),
+        event_hooks={"response": [_validate_gemini_model_response]},
     )
+
+
+async def _validate_gemini_model_response(response):
+    if (
+        response.request.method != "GET"
+        or response.request.url.path != "/v1beta/models"
+        or not response.is_success
+    ):
+        return
+    try:
+        await response.aread()
+        raw_page = response.json()
+        items = raw_page["models"]
+        token = raw_page.get("nextPageToken")
+        if not isinstance(raw_page, dict) or not isinstance(items, list):
+            raise ValueError()
+        if token is not None and not isinstance(token, str):
+            raise ValueError()
+        for item in items:
+            if (
+                not isinstance(item, dict)
+                or not isinstance(item.get("name"), str)
+                or not isinstance(item.get("supportedGenerationMethods", []), list)
+                or any(not isinstance(action, str) for action in item.get("supportedGenerationMethods", []))
+            ):
+                raise ValueError()
+    except Exception:
+        raise RuntimeError("PROVIDER_ERROR") from None
+
+
+@asynccontextmanager
+async def _google_diagnostics_silenced():
+    # The SDK's parser warnings interpolate untrusted enum values from responses.
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", module=r"google\.genai(?:\.|$)")
+        yield
 
 
 @asynccontextmanager
@@ -152,9 +192,10 @@ async def _additional_model_ids(client, provider, api_key):
     key = api_key.get_secret_value()
     for _ in range(MAX_MODEL_PAGES):
         if provider == "gemini":
-            page = await client.models.list(
-                config=types.ListModelsConfig(page_size=MODEL_PAGE_SIZE, page_token=token)
-            )
+            async with _google_diagnostics_silenced():
+                page = await client.models.list(
+                    config=types.ListModelsConfig(page_size=MODEL_PAGE_SIZE, page_token=token)
+                )
             items = page.page
             next_token = page.config.get("page_token")
         else:
@@ -196,15 +237,16 @@ async def _additional_chat(provider, model, message, api_key):
         if model not in await _additional_model_ids(client, provider, api_key):
             raise ValueError()
         if provider == "gemini":
-            result = await client.models.generate_content(
-                model=model,
-                contents=message,
-                config=types.GenerateContentConfig(
-                    max_output_tokens=4096,
-                    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-                ),
-            )
-            text = _gemini_text(result)
+            async with _google_diagnostics_silenced():
+                result = await client.models.generate_content(
+                    model=model,
+                    contents=message,
+                    config=types.GenerateContentConfig(
+                        max_output_tokens=4096,
+                        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                    ),
+                )
+                text = _gemini_text(result)
         else:
             result = await client.messages.create(
                 model=model, max_tokens=4096, stream=False, messages=[{"role": "user", "content": message}]

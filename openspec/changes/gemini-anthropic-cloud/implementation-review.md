@@ -23,6 +23,9 @@ A-3 | 結論＝OpenAPI metadata 列舉只擴至三家，前端驗證 provider �
 
 提案輪紅隊與架構均 CLEARED、無阻斷藥方，見 `verification.md` 的原始回報。提案輪曾自查 D3 指令 cwd 及 M-038 契約 schema 測試檔名並更正。
 
+本輪紅隊初次結果＝`implementation-review.review-red.md`：NOT CLEARED(1B/1M/0m)。發現 SDK 使用 `google_genai.*` 日誌命名空間且解析警告可包含上游不可信值；另 Gemini SDK 把畸形後續分頁轉成空清單，錯誤回應仍顯示連線成功並送出 POST。
+修復＝`providers.py` 將 SDK 日誌封鎖掛到正確父命名空間，於 SDK 解析範圍隔離警告，並在 HTTP response hook 對 SDK 轉換前檢查 Gemini 原始分頁 JSON；新增 `test_gemini_sdk_diagnostics_never_emit_untrusted_values` 與 `test_gemini_malformed_raw_model_page_fails_closed`。復測指令＝`uv run --project services/gateway pytest -q services/gateway/tests/test_additional_cloud_provider.py`；作者輸出＝`56 passed`。請紅隊重跑同一反例並確認畸形第二頁零 POST、日誌與 warnings 不含合成金鑰／原文。
+
 ## 4 有意不改
 
 既有 egress 路由與分類實作（非本卡範圍）；原 `provider-adapters` 歷史提案；#16／M-053／M-055 分類 follow-up；`.env`、真實金鑰與其他工作樹均未改。

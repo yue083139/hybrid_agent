@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import warnings
 
 import httpx
 import httpx2
@@ -63,10 +64,15 @@ def response(provider, status=200, **kwargs):
 def install_transport(monkeypatch, provider, handler):
     clients = []
     module = httpx if provider == "gemini" else httpx2
+    hooks = {"response": [providers._validate_gemini_model_response]} if provider == "gemini" else {}
 
     def factory():
         client = module.AsyncClient(
-            transport=module.MockTransport(handler), trust_env=False, follow_redirects=False, timeout=10
+            transport=module.MockTransport(handler),
+            trust_env=False,
+            follow_redirects=False,
+            timeout=10,
+            event_hooks=hooks,
         )
         clients.append(client)
         return client
@@ -255,6 +261,54 @@ def test_gemini_filters_actions_and_thoughts(monkeypatch):
         asyncio.run(providers.call_provider("gemini", "synthetic-model", "一般合成問題", SecretStr(KEY)))
         == "合成回答"
     )
+
+
+def test_gemini_sdk_diagnostics_never_emit_untrusted_values(monkeypatch, caplog):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if request.method == "GET":
+            return response("gemini", json={"error": {"message": KEY + "synthetic-private-text"}})
+        return response("gemini", json=completion("gemini", stop=KEY))
+
+    install_transport(monkeypatch, "gemini", handler)
+    with caplog.at_level(logging.DEBUG), warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
+            asyncio.run(providers.list_provider_models("gemini", SecretStr(KEY)))
+        with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
+            asyncio.run(
+                providers.call_provider(
+                    "gemini", "synthetic-model", "synthetic-private-text", SecretStr(KEY)
+                )
+            )
+    assert len(calls) == 2 and calls[1].method == "GET"
+    assert KEY not in caplog.text and "synthetic-private-text" not in caplog.text
+    assert all(
+        KEY not in str(item.message) and "synthetic-private-text" not in str(item.message)
+        for item in caught
+    )
+
+
+def test_gemini_malformed_raw_model_page_fails_closed(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        body = model_page("gemini", token="synthetic-next") if len(calls) == 1 else {"unexpected": "invalid"}
+        return response("gemini", json=body)
+
+    install_transport(monkeypatch, "gemini", handler)
+    with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
+        asyncio.run(providers.list_provider_models("gemini", SecretStr(KEY)))
+    assert len(calls) == 2 and all(request.method == "GET" for request in calls)
+    calls.clear()
+    with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
+        asyncio.run(
+            providers.call_provider("gemini", "synthetic-model", "synthetic-private-text", SecretStr(KEY))
+        )
+    assert len(calls) == 2 and all(request.method == "GET" for request in calls)
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
