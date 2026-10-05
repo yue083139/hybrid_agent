@@ -2,6 +2,31 @@
 # 規則見 docs/discipline-precedents.md「提案品質准入六條（正文）」第 6 條。
 # 欄位：id / 聲明 / 守門（make 目標或測試路徑）/ 狀態（covered | partial | uncovered）/ 卡
 rows:
+  - id: M-035
+    聲明: Gemini與Claude經egress進行SAFE回答及敏感遮罩還原，真帳號回答另驗
+    守門: services/gateway/tests/test_additional_cloud_provider.py；services/gateway/tests/test_additional_cloud_endpoints.py（待實作）
+    狀態: uncovered
+    卡: gemini-anthropic-cloud
+  - id: M-036
+    聲明: 兩家分類故障或高危、缺金鑰與庫故障時雲端GET與POST均零呼叫
+    守門: services/gateway/tests/test_additional_cloud_endpoints.py（待實作）
+    狀態: uncovered
+    卡: gemini-anthropic-cloud
+  - id: M-037
+    聲明: 兩家固定目的地、不重試、無代理與redirect，錯誤及SDK日誌不回顯金鑰或原文
+    守門: services/gateway/tests/test_additional_cloud_provider.py；services/gateway/tests/test_architecture.py（待擴充）
+    狀態: uncovered
+    卡: gemini-anthropic-cloud
+  - id: M-038
+    聲明: 已批准metadata契約三家模型清單與連線測試只取帳號模型，不發內容
+    守門: services/gateway/tests/test_additional_cloud_endpoints.py；ops/tests/test_contract_schema.py（待擴充）
+    狀態: uncovered
+    卡: gemini-anthropic-cloud
+  - id: M-039
+    聲明: 前端Gemini與Claude選型、只送當則、清單與連線跨家舊回應隔離、金鑰清空
+    守門: apps/web/src/AdditionalCloud.test.tsx；真帳號回答待本機網頁驗收（待實作）
+    狀態: uncovered
+    卡: gemini-anthropic-cloud
   - id: M-030
     聲明: OpenAI只經已批准路由回答，敏感內容遮罩後送出並本地還原
     守門: services/gateway/tests/test_openai_provider.py；services/gateway/tests/test_openai_endpoints.py
