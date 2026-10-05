@@ -15,7 +15,7 @@
 ### D1 官方SDK與固定網路邊界
 
 鎖定openai=3.24.0，使用AsyncOpenAI＋httpx2.AsyncClient；base_url固定https://api.openai.com/v1，trust_env=false、follow_redirects=false、max_retries=0。API金鑰由SecretStr傳入；SDK環境中的URL、project／organization設定不帶入。SDK日誌隔離，gateway僅記既有請求metadata。
-對話responses.create(model=target.model,input=已批准文字,store=false,stream=false,max_output_tokens=4096)，全程60秒上限；只接受completed與非空output_text，錯誤／空白／不完整回PROVIDER_ERROR。上游回答與模型ID不得回顯金鑰全文。
+對話先用同一金鑰讀models.list，確認target.model確實存在，才responses.create(model=target.model,input=已批准文字,store=false,stream=false,max_output_tokens=4096)，全程60秒上限；只接受completed與非空output_text，錯誤／空白／不完整回PROVIDER_ERROR。上游回答與模型ID不得回顯金鑰全文。model不經內容分類，清單驗證避免它成為任意文字出境欄位；代價是每則多一次GET，不快取憑證或清單。
 證偽欄｜屬取捨：官方SDK避免自建schema，代價是依賴與有限輸出；合成transport核線路、逾時、redirect、空白／不完整／401／429／5xx與日誌零原文。探針已證SDK解析與真401，不證帳號成功回答。
 
 ### D2 兩種egress入口

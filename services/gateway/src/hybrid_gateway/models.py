@@ -61,3 +61,17 @@ class ClassifyResponse(StrictModel):
 class ChatResponse(ClassifyResponse):
     answer: str | None
     requested_provider: Provider
+
+
+class ProviderModel(StrictModel):
+    id: Annotated[str, Field(pattern=r"^[A-Za-z0-9._:-]{1,128}$")]
+
+
+class ProviderModels(StrictModel):
+    provider: Literal["openai"]
+    models: list[ProviderModel]
+
+
+class ProviderConnection(StrictModel):
+    provider: Literal["openai"]
+    connected: Literal[True]

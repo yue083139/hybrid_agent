@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { errorText, jsonBody, parseChat, request, type ChatResponse } from "./api";
+import { useEffect, useState } from "react";
+import { errorText, jsonBody, parseChat, parseModels, request, type ChatResponse } from "./api";
 import ChatResult from "./ChatResult";
 import SettingsPage from "./SettingsPage";
 import "./App.css";
@@ -15,17 +15,34 @@ export default function App() {
   const [page, setPage] = useState<Page>("chat");
   const [message, setMessage] = useState("");
   const [model, setModel] = useState("qwen3:14b");
+  const [provider, setProvider] = useState<"ollama" | "openai">("ollama");
+  const [cloudModel, setCloudModel] = useState("");
+  const [models, setModels] = useState<string[] | null>(null);
+  const [modelError, setModelError] = useState("");
+  const [modelReload, setModelReload] = useState(0);
   const [entries, setEntries] = useState<{ message: string; result?: ChatResponse; error?: string }[]>([]);
   const [busy, setBusy] = useState(false);
+  const targetModel = provider === "openai" ? cloudModel : model;
+  useEffect(() => {
+    if (page !== "chat" || provider !== "openai") return;
+    let active = true;
+    void request("/v1/providers/openai/models").then(parseModels).then((result) => {
+      if (active) setModels(result.models.map((m) => m.id));
+    }).catch((e: unknown) => { if (active) setModelError(errorText(e)); });
+    return () => { active = false; };
+  }, [provider, page, modelReload]);
+  function reloadModels() {
+    setModels(null); setModelError(""); setCloudModel(""); setModelReload((n) => n + 1);
+  }
   async function send() {
-    if (busy || !message.trim()) return;
+    if (busy || !message.trim() || !targetModel) return;
     const text = message;
     const index = entries.length;
     setMessage("");
     setBusy(true);
     setEntries((previous) => [...previous, { message: text }]);
     try {
-      const result = parseChat(await request("/v1/chat", jsonBody("POST", { message: text, target: { provider: "ollama", model } })));
+      const result = parseChat(await request("/v1/chat", jsonBody("POST", { message: text, target: { provider, model: targetModel } })));
       setEntries((previous) => previous.map((entry, i) => i === index ? { message: text, result } : entry));
     } catch (e) {
       setEntries((previous) => previous.map((entry, i) => i === index ? { message: text, error: errorText(e) } : entry));
@@ -36,7 +53,7 @@ export default function App() {
       <header><div className="brand">hybrid_agent <span>本機優先</span></div><p>每則訊息的風險與去向，都看得見。</p></header>
       <nav aria-label="主選單">
         {PAGES.map((p) => (
-          <button key={p.id} type="button" aria-pressed={page === p.id} onClick={() => setPage(p.id)}>
+          <button key={p.id} type="button" aria-pressed={page === p.id} onClick={() => { if (p.id !== page && p.id === "chat") { setModels(null); setModelError(""); setCloudModel(""); } setPage(p.id); }}>
             {p.label}
           </button>
         ))}
@@ -53,11 +70,19 @@ export default function App() {
             </article>)}
           </div>
           <form className="composer panel" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-            <div className="model-controls"><label>供應商<select disabled={busy} defaultValue="ollama"><option value="ollama">Ollama（本地）</option></select></label>
-              <label>模型 ID<input value={model} onChange={(e) => setModel(e.target.value)} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy} /></label></div>
+            <div className="model-controls"><label>供應商<select disabled={busy} value={provider} onChange={(e) => { setProvider(e.target.value as "ollama" | "openai"); setModels(null); setModelError(""); setCloudModel(""); }}><option value="ollama">Ollama（本地）</option><option value="openai">OpenAI（雲端）</option></select></label>
+              {provider === "ollama" ? <label>模型 ID<input value={model} onChange={(e) => setModel(e.target.value)} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy} /></label> :
+                <label>OpenAI 模型<select value={cloudModel} onChange={(e) => setCloudModel(e.target.value)} disabled={busy || !models?.length} required><option value="">請選擇模型</option>{models?.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>}</div>
+            {provider === "openai" && <div>
+              {!models && !modelError && <p role="status">正在載入OpenAI模型…</p>}
+              {modelError && <><p role="alert">{modelError}</p><button className="secondary" type="button" disabled={busy} onClick={() => setPage("settings")}>前往設定</button></>}
+              {models?.length === 0 && <p>目前沒有可選模型，請確認OpenAI帳號權限。</p>}
+              <p className="muted">清單可能含非文字模型；若無法回答，請改選其他模型。</p>
+              <button className="secondary" type="button" disabled={busy} onClick={reloadModels}>重新載入模型</button>
+            </div>}
             <label htmlFor="message">訊息</label>
             <textarea id="message" value={message} onChange={(e) => setMessage(e.target.value)} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
-            <div className="actions"><span className="muted">目前提供本地模型</span><button type="submit" disabled={busy || !message.trim()}>{busy ? "處理中…" : "送出訊息"}</button></div>
+            <div className="actions"><span className="muted">{provider === "openai" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="submit" disabled={busy || !message.trim() || !targetModel}>{busy ? "處理中…" : "送出訊息"}</button></div>
           </form>
         </>}
       </main>

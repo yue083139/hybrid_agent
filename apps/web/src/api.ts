@@ -23,6 +23,7 @@ export interface ChatResponse {
 }
 export interface Settings { high_risk_action: "LOCAL" | "BLOCK"; classifier_model: string }
 export interface KeyStatus { provider: CloudProvider; configured: boolean; last4: string | null; updated_at: string | null }
+export interface ProviderModels { provider: "openai"; models: { id: string }[] }
 
 export class ApiError extends Error {}
 const invalid = () => new ApiError("回應格式不符契約，請稍後重試");
@@ -74,6 +75,22 @@ export function parseKeys(value: unknown): KeyStatus[] {
   const keys = v.keys.map(parseKey);
   if (keys.length !== 3 || new Set(keys.map((k) => k.provider)).size !== 3) throw invalid();
   return keys;
+}
+
+export function parseModels(value: unknown): ProviderModels {
+  const v = object(value);
+  if (v.provider !== "openai" || !Array.isArray(v.models)) throw invalid();
+  const models = v.models.map((value) => {
+    const item = object(value);
+    if (typeof item.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(item.id)) throw invalid();
+    return { id: item.id };
+  });
+  return { provider: "openai", models };
+}
+
+export function parseConnection(value: unknown): void {
+  const v = object(value);
+  if (v.provider !== "openai" || v.connected !== true) throw invalid();
 }
 
 // 固定端點，不接受使用者輸入 URL；錯誤本體與例外內容永不直接呈現。

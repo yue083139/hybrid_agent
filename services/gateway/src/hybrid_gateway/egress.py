@@ -2,7 +2,7 @@
 
 from hybrid_gateway.models import ChatResponse, Target
 from hybrid_gateway.ollama_client import OllamaClient
-from hybrid_gateway.providers import call_provider
+from hybrid_gateway.providers import call_provider, list_provider_models
 from hybrid_gateway.risk import Decision
 from hybrid_gateway.rules import restore
 from hybrid_gateway.vault_secret import get_secret
@@ -12,6 +12,20 @@ class DispatchFailure(Exception):
     def __init__(self, code: str, status: int):
         self.code, self.status = code, status
         super().__init__(code)
+
+
+async def provider_metadata(provider: str, *, vault=None) -> list[str]:
+    """純帳號 metadata 不收使用者內容，與對話共用解密咽喉。"""
+    try:
+        secret = get_secret(provider, vault=vault)
+    except Exception:
+        raise DispatchFailure("VAULT_UNAVAILABLE", 503) from None
+    if secret is None:
+        raise DispatchFailure("KEY_NOT_CONFIGURED", 409)
+    try:
+        return await list_provider_models(provider, secret)
+    except Exception:
+        raise DispatchFailure("PROVIDER_ERROR", 502) from None
 
 
 async def dispatch(decision: Decision, original: str, target: Target, client: OllamaClient, *, vault=None):

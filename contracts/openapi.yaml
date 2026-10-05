@@ -1,4 +1,5 @@
-# hybrid_agent gateway 對外介面契約 v0.1（risk-gate-mvp tasks 1.2；/v1/keys* 為 api-key-vault tasks 0.2）
+# hybrid_agent gateway 對外介面契約 v0.2（增加 provider-adapters 模型清單與連線測試）
+# 負責人2026-10-05批准：「API契約審批通過，雲端先實作OPENAI」；本次只增加 /v1/providers/* 與回應型別。
 # 狀態：v0.1 已批准——負責人 2026-10-04 原話「批准契約草案 N1–N9」；評審返修 N10–N16 於同日原話「批准」。此後改動須先提 OpenSpec 提案經負責人批准（契約即法律）。
 # 依據：risk-gate-mvp design D3／D4／D7／D10／D11／D12（v0.4）、api-key-vault design D2／D3／D4（v0.2）。
 # 本檔新定的命名（D10 只有文字描述者），已批准凍結：
@@ -23,11 +24,47 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.1.0
+  version: 0.2.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
 paths:
+  /v1/providers/{provider}/models:
+    get:
+      summary: 列出OpenAI帳號可見模型，不保證每個模型支援文字對話
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [openai] } }
+      responses:
+        "200":
+          description: 帳號模型清單
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderModels" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "409": { $ref: "#/components/responses/ProviderMissingKey" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "502": { $ref: "#/components/responses/ProviderUpstreamError" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+  /v1/providers/{provider}/test:
+    post:
+      summary: 用既有金鑰取得模型清單驗證連線，不發對話；非空body以422拒絕
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [openai] } }
+      responses:
+        "200":
+          description: 金鑰可讀取模型清單，不保證特定模型權限或回答配額
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderConnection" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "409": { $ref: "#/components/responses/ProviderMissingKey" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "502": { $ref: "#/components/responses/ProviderUpstreamError" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
   /healthz:
     get:
       summary: 行程存活
@@ -151,6 +188,12 @@ paths:
         "503": { $ref: "#/components/responses/VaultUnavailable" }
 components:
   responses:
+    ProviderMissingKey:
+      description: 尚未設定金鑰
+      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
+    ProviderUpstreamError:
+      description: 上游錯誤，不回顯金鑰或上游訊息
+      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
     OriginRejected:
       description: 非本機來源、Host 或 Origin 不在白名單（risk-gate-mvp D11）
       content:
@@ -167,6 +210,27 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorBody" }
   schemas:
+    ProviderModels:
+      type: object
+      additionalProperties: false
+      required: [provider, models]
+      properties:
+        provider: { type: string, const: openai }
+        models:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+              id: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
+    ProviderConnection:
+      type: object
+      additionalProperties: false
+      required: [provider, connected]
+      properties:
+        provider: { type: string, const: openai }
+        connected: { type: boolean, const: true }
     Health:
       type: object
       additionalProperties: false
