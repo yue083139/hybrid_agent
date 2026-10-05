@@ -47,4 +47,68 @@
 
 紅隊 followup 採納：契約 pattern 收緊為 `^https://[^\s/?#:@]+(:[0-9]+)?([/?#][^\s]*)?$`，只收緊不放寬。自跑原樣：`https:///x`、`https://?q`、`https://#x`、`https://:443/x`、`https://u@host/x` → False；`https://example.com`、`https://example.com/synthetic`、`https://host?q=1`、`https://host#f`、`https://host:8443/a` → True。前端 parser 同樣須驗主機名非空（實作期落 D7 測試）。
 
-提案輪觸頂；契約差異待負責人批准。
+提案輪觸頂；負責人 2026-10-05 原話「批准」契約差異。
+
+## 實作先紅實錄
+
+新增 gateway 驗收 `services/gateway/tests/test_cloud_web_search.py`，未實作時 `57 failed, 4 passed in 4.22s`（4 個通過者為 metadata 不帶工具與契約驗證器型別，屬既有行為守門）。
+契約負例 `ops/tests/test_contract_schema.py`，未改契約時 `8 failed, 37 passed in 0.21s`。
+前端 `apps/web/src/WebSearch.test.tsx`，未實作時 `Tests  14 failed | 32 passed (46)`。
+實作中發現測試夾具把搜尋項目放進「未帶工具」回應，與 D3「未請求搜尋卻出現搜尋區塊即拒」矛盾；修夾具加 `search=False`，未放寬實作。
+
+## 變異實錄（錯時會紅）
+
+逐一植入後跑 `uv run pytest -q tests/test_cloud_web_search.py`，每次還原後 `61 passed in 3.92s`：
+
+```text
+M1 任何錯誤都重送: 15 failed, 46 passed
+M2 只驗 https 開頭: 3 failed, 58 passed
+M3 egress 不開搜尋: 5 failed, 56 passed
+M4 Claude 不截前置句: 3 failed, 58 passed
+M5 不驗 server_tool_use 名稱: 1 failed, 60 passed
+```
+
+前端 `npx vitest run src/WebSearch.test.tsx`：移除網址正則 `Tests  5 failed | 10 passed (15)`；rel 改 `noopener` `Tests  1 failed | 14 passed (15)`。
+
+## 門禁
+
+`make gate-pr` 退出 0，原樣摘錄：
+
+```text
+All checks passed!
+All checks passed!
+420 passed in 11.48s
+92 passed in 0.88s
+ Test Files  5 passed (5)
+      Tests  46 passed (46)
+gate-zh-hant: 0 處簡體字
+gate-secrets: 0 findings
+Totals: 12 passed, 0 failed (12 items)
+gate-agents: 0 處漂移
+```
+
+`npm --prefix apps/web run build` 退出 0：`✓ built in 488ms`。
+`make gate-eval`：本雲端容器無 Ollama，預熱三次 `NOT_READY`，`gate-eval: FAIL`（failures=incomplete_or_invalid_results、warmup_not_ready），屬環境未跑而非本卡結果；產生的摘要檔未入庫。本卡未改分類口徑，評估集既存紅項歸 #16，主人 @yue083139；全量 `make gate` 須負責人本機補跑。
+真金鑰搜尋（M-061）未跑。
+
+## 實作評審（a32c4d0..a97a1b2，定點）
+
+紅隊結論行：
+
+> 沒有阻斷，也沒有重要問題。只有 1 個次要問題：來源標題的「含金鑰」檢查做在去掉不可列印字元之前，上游如果在金鑰中間夾一個零寬字元，就能讓完整金鑰出現在使用者畫面上。
+> CLEARED
+
+架構結論行：
+
+> 沒有阻斷，有 1 個次要問題。三家共用的來源驗證函式遇到某些畸形網址時會拋出例外，而不是只丟掉那一筆，結果整則回答變成 PROVIDER_ERROR。
+> NOT CLEARED(0B/0M/1m)
+
+藥方：`_sources` 對清理後標題再比對金鑰；urlsplit 拋錯者捨棄該筆。架構外包檢查指出兩處實作比稿嚴（未請求搜尋即拒、標題刪不可列印字元），依准入第⑤條回 design D3、D4 改稿。
+新負例 `test_sources_drop_urls_urlsplit_rejects_and_catch_split_key`：舊實作 `1 failed`，新實作 `1 passed`。
+
+藥方回驗（a97a1b2..cb29f0b，定點）：
+
+> 紅隊：修復已落地，沒有淨回歸……變異實錄……`1 failed, 61 passed`，失敗的正是 test_sources_drop_urls_urlsplit_rejects_and_catch_split_key。CLEARED
+> 架構：上輪那個次要問題的藥方已照派單描述落地，D3、D4 文件漂移也已回 design.md 改稿，回驗沒找到淨回歸，可以放行。CLEARED
+
+實作輪觸頂，兩通道均 CLEARED。修復後 `make gate-pr` 退出 0：gateway `421 passed`、ops `92 passed`、web `Tests  46 passed (46)`、文件門禁全綠。

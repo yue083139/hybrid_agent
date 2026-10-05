@@ -24,13 +24,13 @@ OpenAI：`tools=[{"type":"web_search"}]`，不傳 user_location（不外送位�
 
 ### D3 回應擷取：只回最終文字
 
-OpenAI：維持 `status=completed` 與 `output_text` 非空；output 項目只允許 message、web_search_call、reasoning，其他（含 function_call）拒絕。Claude：允許 text、thinking、redacted_thinking、`server_tool_use`（name 必為 web_search）、`web_search_tool_result`（content 為結果陣列或錯誤物件）；答案取**最後一個搜尋區塊之後所有** text 區塊串接，無搜尋時取全部 text；stop_reason 只收 end_turn，pause_turn 等一律 PROVIDER_ERROR。Gemini：沿用單一 STOP candidate 與 parts 欄位白名單，`grounding_metadata` 只讀不影響答案；既有 Gemini 回應列舉驗證鉤子須放行帶 groundingMetadata 的回應（實作測試經鉤子覆蓋）。
+OpenAI：維持 `status=completed` 與 `output_text` 非空；output 項目只允許 message、web_search_call、reasoning，其他（含 function_call）拒絕。Claude：允許 text、thinking、redacted_thinking、`server_tool_use`（name 必為 web_search）、`web_search_tool_result`（content 為結果陣列或錯誤物件）；答案取**最後一個搜尋區塊之後所有** text 區塊串接，無搜尋時取全部 text；stop_reason 只收 end_turn，pause_turn 等一律 PROVIDER_ERROR。未請求搜尋（含 400 降級後）卻出現 OpenAI web_search_call 或 Claude 搜尋區塊即拒，屬上游異常；Gemini 的 grounding_metadata 是被動附屬欄位而非動作區塊，未請求時忽略且不取來源。Gemini：沿用單一 STOP candidate 與 parts 欄位白名單，`grounding_metadata` 只讀不影響答案；既有 Gemini 回應列舉驗證鉤子須放行帶 groundingMetadata 的回應（實作測試經鉤子覆蓋）。
 本條取代 anthropic-text-extraction「拒絕未知或工具區塊」與 additional-cloud-providers「拒絕工具」，僅限上列搜尋區塊與項目。
 證偽欄｜屬取捨：Claude 只取最後搜尋之後的文字，代價是若模型把結論寫在搜尋之前會被截掉；理由是官方範例搜尋前文字為「我將搜尋……」的過場句。由「前置句不進答案」「未知區塊、錯誤 name、pause_turn 拒絕」負例驗收。
 
 ### D4 來源擷取與驗證
 
-OpenAI 取 message 內 `url_citation` 的 url／title；Claude 取最後搜尋區塊之後**所有** text 區塊 citations 中 `web_search_result_location` 的 url／title；Gemini 取 `grounding_chunks[].web` 的 uri／title。共同規則由 providers 內**單一函式**實作，三家共用；egress 收到 ProviderAnswer 後只做型別檢查。只收 `https://` 開頭、主機名非空、長度 ≤ 2048、無空白與控制字元的 URL，不合格者**捨棄該筆**；title 去頭尾空白、截 300 字元，空則以 URL 主機名代之；依 URL 去重保序，最多 20 筆。來源或答案含完整金鑰 ⇒ 整則 PROVIDER_ERROR。SENSITIVE 的來源不做占位符還原（還原只作用於答案）。不在日誌記錄來源。
+OpenAI 取 message 內 `url_citation` 的 url／title；Claude 取最後搜尋區塊之後**所有** text 區塊 citations 中 `web_search_result_location` 的 url／title；Gemini 取 `grounding_chunks[].web` 的 uri／title。共同規則由 providers 內**單一函式**實作，三家共用；egress 收到 ProviderAnswer 後只做型別檢查。只收 `https://` 開頭、主機名非空、長度 ≤ 2048、無空白與控制字元的 URL，不合格者**捨棄該筆**；urlsplit 拋錯者亦捨棄該筆；title 先刪不可列印字元（含零寬字元）再比對金鑰，去頭尾空白、截 300 字元，空則以 URL 主機名代之；依 URL 去重保序，最多 20 筆。來源或答案含完整金鑰 ⇒ 整則 PROVIDER_ERROR。SENSITIVE 的來源不做占位符還原（還原只作用於答案）。不在日誌記錄來源。
 證偽欄｜可證偽：`javascript:`、`http:`、`https:///x`（空主機名）、超長、含換行、重複 URL、21 筆、含金鑰各一負例；Claude 三塊 text 引用分散於各塊；SENSITIVE 來源原樣。
 
 ### D5 不支援工具的單次降級
@@ -58,4 +58,4 @@ api.ts parser 驗證 sources 為陣列、每筆 url 以 `https://` 開頭且主�
 
 ## Open Questions
 
-契約差異待負責人原話批准，阻塞實作。Gemini 搜尋建議條款未核，不阻塞（負責人已裁不顯示）。
+契約差異已由負責人 2026-10-05 原話「批准」。Gemini 搜尋建議條款未核，不阻塞（負責人已裁不顯示）。
