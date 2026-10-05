@@ -7,7 +7,7 @@ const key = "sk-" + "0".repeat(32);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const models = { provider: "openai", models: [{ id: "synthetic-model" }] };
 const keys = { keys: ["openai", "gemini", "anthropic"].map((provider) => ({ provider, configured: false, last4: null, updated_at: null })) };
-const answer = { answer: "OpenAI 合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: "openai" };
+const answer = { answer: "OpenAI 合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: "openai", sources: [] };
 
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (path: string) => json(path.endsWith("/models") ? models : path === "/v1/chat" ? answer : path === "/v1/settings" ? { high_risk_action: "LOCAL", classifier_model: "qwen3:4b" } : keys)));
