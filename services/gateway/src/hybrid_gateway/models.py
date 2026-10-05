@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Provider = Literal["openai", "gemini", "anthropic", "ollama"]
 CloudProvider = Literal["openai", "gemini", "anthropic"]
@@ -58,9 +58,22 @@ class ClassifyResponse(StrictModel):
     route: Route
 
 
+class Source(StrictModel):
+    # 與 contracts/openapi.yaml Source 同式
+    url: Annotated[str, Field(max_length=2048, pattern=r"^https://[^\s/?#:@]+(:[0-9]+)?([/?#][^\s]*)?$")]
+    title: Annotated[str, Field(min_length=1, max_length=300)]
+
+
 class ChatResponse(ClassifyResponse):
     answer: str | None
     requested_provider: Provider
+    sources: Annotated[list[Source], Field(max_length=20)]
+
+    @model_validator(mode="after")
+    def local_routes_have_no_sources(self):
+        if self.route in {"LOCAL", "BLOCK"} and self.sources:
+            raise ValueError("非雲端路由不得帶來源")
+        return self
 
 
 class ProviderModel(StrictModel):

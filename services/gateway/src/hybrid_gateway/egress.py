@@ -1,8 +1,8 @@
 """唯一雲端與金鑰明文咽喉點；判定故障不得走轉接器。"""
 
-from hybrid_gateway.models import ChatResponse, Target
+from hybrid_gateway.models import ChatResponse, Source, Target
 from hybrid_gateway.ollama_client import OllamaClient
-from hybrid_gateway.providers import call_provider, list_provider_models
+from hybrid_gateway.providers import ProviderAnswer, call_provider, list_provider_models
 from hybrid_gateway.risk import Decision
 from hybrid_gateway.rules import restore
 from hybrid_gateway.vault_secret import get_secret
@@ -31,6 +31,7 @@ async def provider_metadata(provider: str, *, vault=None) -> list[str]:
 async def dispatch(decision: Decision, original: str, target: Target, client: OllamaClient, *, vault=None):
     result = decision.result.model_copy(deep=True)
     answer = None
+    sources = []
     if target.provider == "ollama" or result.level == "HIGH_RISK":
         if result.level != "HIGH_RISK" or result.route != "BLOCK":
             try:
@@ -48,14 +49,18 @@ async def dispatch(decision: Decision, original: str, target: Target, client: Ol
             raise DispatchFailure("KEY_NOT_CONFIGURED", 409)
         message = decision.masked if result.level == "SENSITIVE" else original
         try:
-            answer = await call_provider(target.provider, target.model, message, secret)
-            if not isinstance(answer, str):
+            reply = await call_provider(target.provider, target.model, message, secret, web_search=True)
+            if not isinstance(reply, ProviderAnswer) or not isinstance(reply.text, str):
                 raise TypeError()
-            answer = restore(answer, decision.mapping)
+            # 來源是第三方網址，不做占位符還原；還原只作用於答案。
+            sources = [Source(**item) for item in reply.sources]
+            answer = restore(reply.text, decision.mapping)
             result.route = "CLOUD_MASKED" if result.level == "SENSITIVE" else "CLOUD"
         except Exception:
             raise DispatchFailure("PROVIDER_ERROR", 502) from None
     else:
         result.route = "BLOCK"
         result.reason_code = "UNMATCHED"
-    return ChatResponse(**result.model_dump(), answer=answer, requested_provider=target.provider)
+    return ChatResponse(
+        **result.model_dump(), answer=answer, requested_provider=target.provider, sources=sources
+    )

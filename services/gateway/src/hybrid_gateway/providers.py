@@ -4,15 +4,20 @@ import asyncio
 import logging
 import re
 from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import get_args, get_origin
+from urllib.parse import urlsplit
 
 import httpx
 import httpx2
 from anthropic import AsyncAnthropic
+from anthropic import BadRequestError as AnthropicBadRequest
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 from openai import AsyncOpenAI
+from openai import BadRequestError as OpenAIBadRequest
 from pydantic import BaseModel, SecretStr
 
 # SDK 診斷可能含請求或回應本體；本產品只保留 gateway 的請求 metadata。
@@ -26,6 +31,22 @@ CHAT_TIMEOUT = 60
 METADATA_TIMEOUT = 10
 MAX_MODEL_PAGES = 20
 MODEL_PAGE_SIZE = 100
+MAX_SOURCES = 20
+MAX_SOURCE_TITLE = 300
+MAX_SOURCE_URL = 2048
+# 與 contracts/openapi.yaml Source.url 同式；另擋控制字元與空主機名。
+SOURCE_URL = re.compile(r"https://[^\s/?#:@]+(:[0-9]+)?([/?#][^\s]*)?")
+OPENAI_SEARCH_TOOLS = [{"type": "web_search"}]
+# 20260209 起預設經程式執行沙箱過濾，會多出執行區塊；固定基本版（cloud-web-search D2）。
+ANTHROPIC_SEARCH_TOOLS = [{"type": "web_search_20250305", "name": "web_search", "max_uses": 3}]
+OPENAI_OUTPUT_ITEMS = {"message", "web_search_call", "reasoning"}
+ANTHROPIC_SEARCH_BLOCKS = {"server_tool_use", "web_search_tool_result"}
+
+
+@dataclass(frozen=True)
+class ProviderAnswer:
+    text: str
+    sources: list[dict] = field(default_factory=list)
 
 
 def _http_client():
@@ -49,10 +70,12 @@ def _client(api_key: SecretStr):
     return client
 
 
-async def call_provider(provider: str, model: str, message: str, api_key: SecretStr) -> str:
+async def call_provider(
+    provider: str, model: str, message: str, api_key: SecretStr, *, web_search: bool = False
+) -> ProviderAnswer:
     try:
         if provider in {"gemini", "anthropic"}:
-            return await _additional_chat(provider, model, message, api_key)
+            return await _additional_chat(provider, model, message, api_key, web_search)
         if provider != "openai":
             raise ValueError()
         async with asyncio.timeout(CHAT_TIMEOUT), _client(api_key) as client:
@@ -60,20 +83,88 @@ async def call_provider(provider: str, model: str, message: str, api_key: Secret
             ids = _model_ids(await client.models.list(), api_key)
             if model not in ids:
                 raise ValueError()
-            result = await client.responses.create(
-                model=model, input=message, store=False, stream=False, max_output_tokens=4096
-            )
+
+            async def send(tools):
+                extra = {"tools": OPENAI_SEARCH_TOOLS} if tools else {}
+                return await client.responses.create(
+                    model=model, input=message, store=False, stream=False, max_output_tokens=4096, **extra
+                )
+
+            result, searched = await _with_tool_fallback(send, web_search)
         text = result.output_text
         if (
             result.status != "completed"
             or not isinstance(text, str)
             or not text.strip()
             or api_key.get_secret_value() in text
+            or any(item.type not in OPENAI_OUTPUT_ITEMS for item in result.output)
+            or (not searched and any(item.type == "web_search_call" for item in result.output))
         ):
             raise ValueError()
-        return text
+        pairs = [
+            (note.url, note.title)
+            for item in result.output
+            if item.type == "message"
+            for part in item.content
+            if part.type == "output_text"
+            for note in (part.annotations or [])
+            if note.type == "url_citation"
+        ]
+        return ProviderAnswer(text, _sources(pairs, api_key) if searched else [])
     except Exception:
         raise RuntimeError("PROVIDER_ERROR") from None
+
+
+async def _with_tool_fallback(send, web_search):
+    """帶搜尋工具的生成請求遇 400 時，不帶工具重送恰一次（cloud-web-search D5）；其餘錯誤原樣上拋。"""
+    if not web_search:
+        return await send(False), False
+    try:
+        return await send(True), True
+    except Exception as error:
+        if not _is_bad_request(error):
+            raise
+    return await send(False), False
+
+
+def _is_bad_request(error):
+    if isinstance(error, (OpenAIBadRequest, AnthropicBadRequest)):
+        return True
+    return isinstance(error, genai_errors.ClientError) and error.code == 400
+
+
+def _sources(pairs, api_key):
+    """三家共用的來源驗證：不合格者捨棄，含金鑰者整則失敗（cloud-web-search D4）。"""
+    key = api_key.get_secret_value()
+    output, seen = [], set()
+    for url, title in pairs:
+        if (isinstance(url, str) and key in url) or (isinstance(title, str) and key in title):
+            raise ValueError()
+        if (
+            not isinstance(url, str)
+            or len(url) > MAX_SOURCE_URL
+            or not SOURCE_URL.fullmatch(url)
+            or any(not char.isprintable() for char in url)
+            or url in seen
+        ):
+            continue
+        try:
+            # 正則放行的方括號主機或 NFKC 後成分隔符的字元會讓 urlsplit 拋錯；捨棄該筆而非整則失敗。
+            host = urlsplit(url).hostname
+        except ValueError:
+            continue
+        if not host:
+            continue
+        clean = "".join(char for char in title if char.isprintable()) if isinstance(title, str) else ""
+        # 刪去零寬等不可列印字元後可能拼回金鑰，清理後再比一次。
+        if key in clean:
+            raise ValueError()
+        clean = clean.strip()[:MAX_SOURCE_TITLE].strip() or host
+        seen.add(url)
+        output.append({"url": url, "title": clean})
+        if len(output) == MAX_SOURCES:
+            break
+    return output
 
 
 async def list_provider_models(provider: str, api_key: SecretStr) -> list[str]:
@@ -271,39 +362,77 @@ async def _additional_model_ids(client, provider, api_key):
     raise ValueError()
 
 
-async def _additional_chat(provider, model, message, api_key):
+async def _additional_chat(provider, model, message, api_key, web_search):
     async with asyncio.timeout(CHAT_TIMEOUT), _additional_client(provider, api_key) as client:
         if model not in await _additional_model_ids(client, provider, api_key):
             raise ValueError()
         if provider == "gemini":
-            result = await client.models.generate_content(
-                model=model,
-                contents=message,
-                config=types.GenerateContentConfig(
-                    max_output_tokens=4096,
-                    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-                ),
-            )
+
+            async def send(tools):
+                extra = {"tools": [types.Tool(google_search=types.GoogleSearch())]} if tools else {}
+                return await client.models.generate_content(
+                    model=model,
+                    contents=message,
+                    config=types.GenerateContentConfig(
+                        max_output_tokens=4096,
+                        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                        **extra,
+                    ),
+                )
+
+            result, searched = await _with_tool_fallback(send, web_search)
             text = _gemini_text(result)
+            grounding = result.candidates[0].grounding_metadata
+            pairs = [
+                (chunk.web.uri, chunk.web.title)
+                for chunk in ((grounding.grounding_chunks if grounding else None) or [])
+                if chunk.web is not None
+            ]
         else:
-            result = await client.messages.create(
-                model=model, max_tokens=4096, stream=False, messages=[{"role": "user", "content": message}]
-            )
-            text = _anthropic_text(result)
+
+            async def send(tools):
+                extra = {"tools": ANTHROPIC_SEARCH_TOOLS} if tools else {}
+                return await client.messages.create(
+                    model=model,
+                    max_tokens=4096,
+                    stream=False,
+                    messages=[{"role": "user", "content": message}],
+                    **extra,
+                )
+
+            result, searched = await _with_tool_fallback(send, web_search)
+            text, pairs = _anthropic_text(result, searched)
         if not isinstance(text, str) or not text.strip() or api_key.get_secret_value() in text:
             raise ValueError()
-        return text
+        return ProviderAnswer(text, _sources(pairs, api_key) if searched else [])
 
 
-def _anthropic_text(result):
+def _anthropic_text(result, searched=False):
     if result.stop_reason != "end_turn" or not result.content:
         raise ValueError()
-    output = []
-    for part in result.content:
+    # 搜尋前的文字是過場句；答案與引用只取最後一個搜尋區塊之後（cloud-web-search D3）。
+    last_search = max(
+        (index for index, part in enumerate(result.content) if part.type in ANTHROPIC_SEARCH_BLOCKS),
+        default=-1,
+    )
+    output, pairs = [], []
+    for index, part in enumerate(result.content):
         if part.type == "text":
             if not isinstance(getattr(part, "text", None), str):
                 raise ValueError()
-            output.append(part.text)
+            if index > last_search:
+                output.append(part.text)
+                for citation in getattr(part, "citations", None) or []:
+                    if citation.type == "web_search_result_location":
+                        pairs.append((citation.url, citation.title))
+        elif part.type == "server_tool_use" and searched:
+            if part.name != "web_search":
+                raise ValueError()
+        elif part.type == "web_search_tool_result" and searched:
+            if not isinstance(part.content, list) and not isinstance(
+                getattr(part.content, "error_code", None), str
+            ):
+                raise ValueError()
         elif part.type == "thinking":
             # 新模型預設可能含思考區塊；只驗型別，不將內容或簽章進入答案。
             if not all(isinstance(getattr(part, field, None), str) for field in ("thinking", "signature")):
@@ -313,7 +442,7 @@ def _anthropic_text(result):
                 raise ValueError()
         else:
             raise ValueError()
-    return "".join(output)
+    return "".join(output), pairs
 
 
 def _gemini_text(result):
