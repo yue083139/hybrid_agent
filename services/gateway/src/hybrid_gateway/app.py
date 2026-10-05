@@ -3,7 +3,6 @@ import logging
 import secrets
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import Literal
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -22,6 +21,7 @@ from hybrid_gateway.models import (
     ChatResponse,
     ClassifyRequest,
     ClassifyResponse,
+    CloudProvider,
     ProviderConnection,
     ProviderModel,
     ProviderModels,
@@ -78,13 +78,13 @@ def create_app(
         return JSONResponse({"code": error.code}, status_code=error.status)
 
     @app.get("/v1/providers/{provider}/models", response_model=ProviderModels)
-    async def provider_models(provider: Literal["openai"], response: Response):
+    async def provider_models(provider: CloudProvider, response: Response):
         ids = await provider_metadata(provider, vault=app.state.vault)
         response.headers["Cache-Control"] = "no-store"
         return ProviderModels(provider=provider, models=[ProviderModel(id=value) for value in ids])
 
     @app.post("/v1/providers/{provider}/test", response_model=ProviderConnection)
-    async def provider_test(provider: Literal["openai"], request: Request, response: Response):
+    async def provider_test(provider: CloudProvider, request: Request, response: Response):
         if await request.body():
             return JSONResponse({"detail": [{"loc": ["body"], "type": "extra_forbidden"}]}, status_code=422)
         await provider_metadata(provider, vault=app.state.vault)

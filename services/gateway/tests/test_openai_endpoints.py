@@ -196,7 +196,7 @@ def test_origin_provider_and_body_rejected_before_metadata(setup):
             ).status_code
             == 403
         )
-        assert client.get("/v1/providers/gemini/models").status_code == 422
+        assert client.get("/v1/providers/unknown/models").status_code == 422
         bad = client.post("/v1/providers/openai/test", json={"api_key": KEY, "message": "合成原文"})
         assert bad.status_code == 422 and KEY not in bad.text and "合成原文" not in bad.text
     assert calls == []

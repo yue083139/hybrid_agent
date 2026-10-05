@@ -1,4 +1,5 @@
-# hybrid_agent gateway 對外介面契約 v0.2（增加 provider-adapters 模型清單與連線測試）
+# hybrid_agent gateway 對外介面契約 v0.3（模型清單與連線測試增加 Gemini／Anthropic）
+# 負責人2026-10-05原話「批准」：批准 gemini-anthropic-cloud/contract-delta.md 的四項擴充。
 # 負責人2026-10-05批准：「API契約審批通過，雲端先實作OPENAI」；本次只增加 /v1/providers/* 與回應型別。
 # 狀態：v0.1 已批准——負責人 2026-10-04 原話「批准契約草案 N1–N9」；評審返修 N10–N16 於同日原話「批准」。此後改動須先提 OpenSpec 提案經負責人批准（契約即法律）。
 # 依據：risk-gate-mvp design D3／D4／D7／D10／D11／D12（v0.4）、api-key-vault design D2／D3／D4（v0.2）。
@@ -24,16 +25,17 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.2.0
+  version: 0.3.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
 paths:
   /v1/providers/{provider}/models:
     get:
-      summary: 列出OpenAI帳號可見模型，不保證每個模型支援文字對話
+      summary: 列出雲端供應商模型；清單不保證帳號可回答
+      description: Gemini僅列generateContent模型，模型ID去除models/前綴。
       parameters:
-        - { name: provider, in: path, required: true, schema: { type: string, enum: [openai] } }
+        - { name: provider, in: path, required: true, schema: { $ref: "#/components/schemas/CloudProvider" } }
       responses:
         "200":
           description: 帳號模型清單
@@ -51,7 +53,7 @@ paths:
     post:
       summary: 用既有金鑰取得模型清單驗證連線，不發對話；非空body以422拒絕
       parameters:
-        - { name: provider, in: path, required: true, schema: { type: string, enum: [openai] } }
+        - { name: provider, in: path, required: true, schema: { $ref: "#/components/schemas/CloudProvider" } }
       responses:
         "200":
           description: 金鑰可讀取模型清單，不保證特定模型權限或回答配額
@@ -215,7 +217,7 @@ components:
       additionalProperties: false
       required: [provider, models]
       properties:
-        provider: { type: string, const: openai }
+        provider: { $ref: "#/components/schemas/CloudProvider" }
         models:
           type: array
           items:
@@ -229,7 +231,7 @@ components:
       additionalProperties: false
       required: [provider, connected]
       properties:
-        provider: { type: string, const: openai }
+        provider: { $ref: "#/components/schemas/CloudProvider" }
         connected: { type: boolean, const: true }
     Health:
       type: object

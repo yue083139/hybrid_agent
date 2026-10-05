@@ -29,7 +29,7 @@ metadata 全程 10 秒、對話含清單全程 60 秒，沿用 max_output_tokens
 
 沿用 dispatch 與 provider_metadata，轉接器不讀 vault／環境金鑰。SAFE 送當則，SENSITIVE 只送 masked 並本機還原；HIGH_RISK／判定故障只 LOCAL／BLOCK，雲端 metadata 與 POST 次數均為零。缺金鑰或庫故障亦零請求，沿用 409／503；上游錯誤 502。
 架構守門新增 anthropic／google.genai 匯入限制，包含 import、from google import genai、from google.genai import types、相對及 literal 動態 import 的負例；只有 providers 可以匯入雲端 SDK，只有 egress 匯入 providers／vault_secret。
-證偽欄｜可證偽：`uv run --project services/gateway pytest -q services/gateway/tests/test_additional_cloud_endpoints.py services/gateway/tests/test_additional_cloud_provider.py services/gateway/tests/test_architecture.py` 應末行 N passed；每家均涵蓋判定 exception／timeout／解析失敗零 GET／POST、敏感遮罩、本機還原。目前尚未實作，期望值不作實錄。
+證偽欄｜可證偽：`uv run --project services/gateway pytest -q services/gateway/tests/test_additional_cloud_endpoints.py services/gateway/tests/test_additional_cloud_provider.py services/gateway/tests/test_architecture.py` 應末行 N passed；每家均涵蓋判定 exception／timeout／解析失敗零 GET／POST、敏感遮罩、本機還原。實跑與期望分列於 verification.md，不以期望值代實錄。
 
 ### D4 契約與前端
 
@@ -52,4 +52,4 @@ SDK 預設代理／自動呼叫／日誌可能違反出境邊界 → 明確傳�
 
 ## Open Questions
 
-契約擴充待負責人明確批准，阻塞完整接線；傾向採 contract-delta.md 原稿。真金鑰驗收未跑，不阻塞合成實作但阻塞聲稱真帳號成功。
+契約擴充已由負責人2026-10-05原話「批准」，採 contract-delta.md 原稿。真金鑰驗收未跑，不阻塞合成實作但阻塞聲稱真帳號成功。

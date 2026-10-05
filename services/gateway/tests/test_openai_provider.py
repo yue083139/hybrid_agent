@@ -126,7 +126,7 @@ def test_transport_timeout_sanitized(monkeypatch):
         asyncio.run(providers.call_provider("openai", "synthetic-model", "一般合成問題", SecretStr(KEY)))
 
 
-@pytest.mark.parametrize("provider", ["gemini", "anthropic", "ollama", "unknown"])
+@pytest.mark.parametrize("provider", ["ollama", "unknown"])
 def test_unimplemented_provider_never_opens_client(monkeypatch, provider):
     calls = []
     install_transport(monkeypatch, lambda request: calls.append(request))

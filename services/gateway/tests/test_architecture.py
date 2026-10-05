@@ -3,6 +3,8 @@
 import ast
 from pathlib import Path
 
+import pytest
+
 
 def violations(root):
     found = []
@@ -27,7 +29,12 @@ def violations(root):
             ):
                 found.append((path.relative_to(root).as_posix(), node.lineno))
             if path != root / "providers.py" and any(
-                name == "openai" or name.startswith("openai.") or name == "httpx2" for name in names
+                name == "httpx2"
+                or any(
+                    name == sdk or name.startswith(sdk + ".")
+                    for sdk in ("openai", "anthropic", "google.genai")
+                )
+                for name in names
             ):
                 found.append((path.relative_to(root).as_posix(), node.lineno))
     return found
@@ -59,3 +66,20 @@ def test_sdk_import_negative_mutations(tmp_path):
         "egress.py",
         "api/providers.py",
     }
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import anthropic",
+        "from anthropic import AsyncAnthropic",
+        "import google.genai",
+        "from google import genai",
+        "from google.genai import types",
+        'importlib.import_module("google.genai")',
+        'importlib.import_module("anthropic")',
+    ],
+)
+def test_additional_sdk_bypass_is_detected(tmp_path, source):
+    (tmp_path / "bypass.py").write_text(source + "\n", encoding="utf-8")
+    assert violations(tmp_path) == [("bypass.py", 1)]

@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
-import { errorText, jsonBody, parseConnection, parseKey, parseKeys, parseSettings, PROVIDERS, request, type CloudProvider, type KeyStatus, type Settings } from "./api";
+import { errorText, jsonBody, parseConnection, parseKey, parseKeys, parseSettings, PROVIDERS, PROVIDER_NAMES, request, type KeyStatus, type Settings } from "./api";
 
-const NAMES: Record<CloudProvider, string> = { openai: "OpenAI", gemini: "Gemini", anthropic: "Anthropic" };
 function KeyForm({ status }: { status: KeyStatus }) {
   const [current, setCurrent] = useState(status);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [connection, setConnection] = useState("");
-  const name = NAMES[current.provider];
+  const name = PROVIDER_NAMES[current.provider];
   async function change(method: "PUT" | "DELETE") {
     if (busy) return;
     const init = method === "PUT" ? jsonBody(method, { api_key: value }) : { method };
@@ -28,8 +27,8 @@ function KeyForm({ status }: { status: KeyStatus }) {
     if (busy || !current.configured) return;
     setBusy(true); setError(""); setConnection("");
     try {
-      parseConnection(await request("/v1/providers/openai/test", { method: "POST" }));
-      setConnection("OpenAI 連線成功");
+      parseConnection(await request(`/v1/providers/${current.provider}/test`, { method: "POST" }), current.provider);
+      setConnection(`${name} 連線成功`);
     } catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
@@ -44,7 +43,7 @@ function KeyForm({ status }: { status: KeyStatus }) {
         <button className="secondary" type="button" disabled={!current.configured || busy} onClick={() => void change("DELETE")}>刪除金鑰</button>
       </div>
     </form>
-    {current.provider === "openai" ? <><button className="secondary" type="button" disabled={!current.configured || busy} onClick={() => void testConnection()}>測試連線</button><p className="muted">驗證可讀取模型清單；實際回答權限仍以送出問題為準。</p></> : <p className="muted">對話轉接待後續補齊。</p>}
+    <button className="secondary" type="button" disabled={!current.configured || busy} onClick={() => void testConnection()}>測試連線</button><p className="muted">驗證可讀取模型清單；實際回答權限仍以送出問題為準。</p>
     {connection && <p role="status">{connection}</p>}
     {error && <p role="alert">{error}</p>}
   </fieldset>;

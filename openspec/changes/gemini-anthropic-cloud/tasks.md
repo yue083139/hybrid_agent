@@ -6,19 +6,19 @@
 - [x] 1.2 官方 SDK 合成線路探針與原樣輸出，標示真帳號未跑。
 - [x] 1.3 四件套、契約精確草案與 M-035～M-039 矩陣。
 - [x] 1.4 提案紅隊與架構各一輪均 CLEARED；無阻斷藥方，實錄見 verification.md。
-- [ ] 1.5 負責人明確批准 contract-delta.md 後才改凍結契約與完整接線。
+- [x] 1.5 負責人2026-10-05原話「批准」contract-delta.md，開始凍結契約與完整接線。
 
 ## 2. 先驗收後實作
 
-- [ ] 2.1 先紅：兩家 SAFE、遮罩還原、分類 exception／timeout／無法解析零 GET／POST、缺金鑰與庫故障。
-- [ ] 2.2 先紅：分頁、非法 ID、未列模型零 POST、401／429／5xx／redirect／timeout／空白／截斷／金鑰回顯、SDK 日誌、hostile 環境及 client 關閉。
-- [ ] 2.3 先紅：契約與 models／test、三家前端選型、跨供應商舊回應、只送當則、連線測試與 key 清空。
-- [ ] 2.4 新增官方 SDK 鎖檔與 providers 實作；擴充架構守門與負例。
-- [ ] 2.5 同步已批准契約、gateway 型別、前端與兩家連線操作。
+- [x] 2.1 先紅：兩家 SAFE、遮罩還原、分類 exception／timeout／無法解析零 GET／POST、缺金鑰與庫故障。
+- [x] 2.2 先紅：分頁、非法 ID、未列模型零 POST、401／429／5xx／redirect／timeout／空白／截斷／金鑰回顯、SDK 日誌、hostile 環境及 client 關閉。
+- [x] 2.3 先紅：契約與 models／test、三家前端選型、跨供應商舊回應、只送當則、連線測試與 key 清空。
+- [x] 2.4 新增官方 SDK 鎖檔與 providers 實作；擴充架構守門與負例。
+- [x] 2.5 同步已批准契約、gateway 型別、前端與兩家連線操作。
 
 ## 3. 驗證與交付
 
-- [ ] 3.1 make gate 全量與前端 build、本機 HTTP 同源整合；紅色按歸因實報。
+- [x] 3.1 make gate／make gate-pr 與獨立 make gate-eval、前端 build、本機 HTTP 同源整合已實跑；gate-pr 綠，評估紅並依歸因記錄於 verification.md。
 - [ ] 3.2 實作紅隊與架構各一輪；藥方回驗、首屏決策與實作對照、都綠否。
 - [ ] 3.3 負責人自行 push 後建立 PR 回 dev；終審由負責人。
 - [ ] 3.4 使用者本機網頁填金鑰後驗真模型與回答；未跑保持 partial。
