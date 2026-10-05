@@ -1,0 +1,58 @@
+{
+  "versions": {
+    "google-genai": "2.28.0",
+    "anthropic": "1.11.0",
+    "httpx": "0.28.1",
+    "httpx2": "2.13.1"
+  },
+  "anthropic": {
+    "models_parsed": 1,
+    "text_parsed": true,
+    "stop_reason": "end_turn"
+  },
+  "gemini": {
+    "models_parsed": 1,
+    "name": "models/synthetic-model",
+    "actions": [
+      "generateContent"
+    ],
+    "text_parsed": true,
+    "finish_reason": "STOP"
+  },
+  "wires": [
+    {
+      "method": "GET",
+      "url": "https://api.anthropic.com/v1/models",
+      "body_keys": [],
+      "key_in_url": false
+    },
+    {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "body_keys": [
+        "max_tokens",
+        "messages",
+        "model",
+        "stream"
+      ],
+      "key_in_url": false
+    },
+    {
+      "method": "GET",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models",
+      "body_keys": [],
+      "key_in_url": false
+    },
+    {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/synthetic-model:generateContent",
+      "body_keys": [
+        "contents",
+        "generationConfig"
+      ],
+      "key_in_url": false
+    }
+  ],
+  "success_source": "synthetic_transport",
+  "live_models_and_answer": "未跑：真金鑰由使用者在本機網頁提供"
+}

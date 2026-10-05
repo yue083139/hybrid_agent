@@ -1,0 +1,81 @@
+{
+  "checks": {
+    "built_frontend_served": true,
+    "gemini": {
+      "missing_key_zero_calls": true,
+      "models_and_connection": true,
+      "safe_and_masked_restored": true,
+      "origin_and_body_zero_calls": true
+    },
+    "anthropic": {
+      "missing_key_zero_calls": true,
+      "models_and_connection": true,
+      "safe_and_masked_restored": true,
+      "origin_and_body_zero_calls": true
+    }
+  },
+  "wires": [
+    {
+      "method": "GET",
+      "host": "generativelanguage.googleapis.com",
+      "path": "/v1beta/models"
+    },
+    {
+      "method": "GET",
+      "host": "generativelanguage.googleapis.com",
+      "path": "/v1beta/models"
+    },
+    {
+      "method": "GET",
+      "host": "generativelanguage.googleapis.com",
+      "path": "/v1beta/models"
+    },
+    {
+      "method": "POST",
+      "host": "generativelanguage.googleapis.com",
+      "path": "/v1beta/models/synthetic-model:generateContent"
+    },
+    {
+      "method": "GET",
+      "host": "generativelanguage.googleapis.com",
+      "path": "/v1beta/models"
+    },
+    {
+      "method": "POST",
+      "host": "generativelanguage.googleapis.com",
+      "path": "/v1beta/models/synthetic-model:generateContent"
+    },
+    {
+      "method": "GET",
+      "host": "api.anthropic.com",
+      "path": "/v1/models"
+    },
+    {
+      "method": "GET",
+      "host": "api.anthropic.com",
+      "path": "/v1/models"
+    },
+    {
+      "method": "GET",
+      "host": "api.anthropic.com",
+      "path": "/v1/models"
+    },
+    {
+      "method": "POST",
+      "host": "api.anthropic.com",
+      "path": "/v1/messages"
+    },
+    {
+      "method": "GET",
+      "host": "api.anthropic.com",
+      "path": "/v1/models"
+    },
+    {
+      "method": "POST",
+      "host": "api.anthropic.com",
+      "path": "/v1/messages"
+    }
+  ],
+  "success_source": "local_http_with_synthetic_upstreams",
+  "live_cloud_answer": "未跑"
+}

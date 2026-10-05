@@ -1,6 +1,7 @@
 // 欄位與列舉依 contracts/openapi.yaml；網路回應先驗證，再進入介面記憶體。
 export const PROVIDERS = ["openai", "gemini", "anthropic"] as const;
 export type CloudProvider = typeof PROVIDERS[number];
+export const PROVIDER_NAMES: Record<CloudProvider, string> = { openai: "OpenAI", gemini: "Gemini", anthropic: "Claude（Anthropic）" };
 export const LEVELS = { SAFE: "安全", SENSITIVE: "敏感", HIGH_RISK: "高危" } as const;
 export const CATEGORIES = { PII: "個資", CONTRACT: "合約", COMPANY_CONFIDENTIAL: "公司機密", CREDENTIAL: "憑證", NONE: "無" } as const;
 export const REASONS = {
@@ -23,7 +24,7 @@ export interface ChatResponse {
 }
 export interface Settings { high_risk_action: "LOCAL" | "BLOCK"; classifier_model: string }
 export interface KeyStatus { provider: CloudProvider; configured: boolean; last4: string | null; updated_at: string | null }
-export interface ProviderModels { provider: "openai"; models: { id: string }[] }
+export interface ProviderModels { provider: CloudProvider; models: { id: string }[] }
 
 export class ApiError extends Error {}
 const invalid = () => new ApiError("回應格式不符契約，請稍後重試");
@@ -77,20 +78,22 @@ export function parseKeys(value: unknown): KeyStatus[] {
   return keys;
 }
 
-export function parseModels(value: unknown): ProviderModels {
+export function parseModels(value: unknown, expected?: CloudProvider): ProviderModels {
   const v = object(value);
-  if (v.provider !== "openai" || !Array.isArray(v.models)) throw invalid();
+  const provider = member(v.provider, PROVIDERS);
+  if ((expected && provider !== expected) || !Array.isArray(v.models)) throw invalid();
   const models = v.models.map((value) => {
     const item = object(value);
     if (typeof item.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(item.id)) throw invalid();
     return { id: item.id };
   });
-  return { provider: "openai", models };
+  return { provider, models };
 }
 
-export function parseConnection(value: unknown): void {
+export function parseConnection(value: unknown, expected?: CloudProvider): void {
   const v = object(value);
-  if (v.provider !== "openai" || v.connected !== true) throw invalid();
+  const provider = member(v.provider, PROVIDERS);
+  if ((expected && provider !== expected) || v.connected !== true) throw invalid();
 }
 
 // 固定端點，不接受使用者輸入 URL；錯誤本體與例外內容永不直接呈現。

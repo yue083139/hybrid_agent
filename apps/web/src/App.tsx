@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { errorText, jsonBody, parseChat, parseModels, request, type ChatResponse } from "./api";
+import { errorText, jsonBody, parseChat, parseModels, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider } from "./api";
 import ChatResult from "./ChatResult";
 import SettingsPage from "./SettingsPage";
 import "./App.css";
@@ -15,18 +15,18 @@ export default function App() {
   const [page, setPage] = useState<Page>("chat");
   const [message, setMessage] = useState("");
   const [model, setModel] = useState("qwen3:4b");
-  const [provider, setProvider] = useState<"ollama" | "openai">("ollama");
+  const [provider, setProvider] = useState<"ollama" | CloudProvider>("ollama");
   const [cloudModel, setCloudModel] = useState("");
   const [models, setModels] = useState<string[] | null>(null);
   const [modelError, setModelError] = useState("");
   const [modelReload, setModelReload] = useState(0);
   const [entries, setEntries] = useState<{ message: string; result?: ChatResponse; error?: string }[]>([]);
   const [busy, setBusy] = useState(false);
-  const targetModel = provider === "openai" ? cloudModel : model;
+  const targetModel = provider === "ollama" ? model : cloudModel;
   useEffect(() => {
-    if (page !== "chat" || provider !== "openai") return;
+    if (page !== "chat" || provider === "ollama") return;
     let active = true;
-    void request("/v1/providers/openai/models").then(parseModels).then((result) => {
+    void request(`/v1/providers/${provider}/models`).then((value) => parseModels(value, provider)).then((result) => {
       if (active) setModels(result.models.map((m) => m.id));
     }).catch((e: unknown) => { if (active) setModelError(errorText(e)); });
     return () => { active = false; };
@@ -70,19 +70,19 @@ export default function App() {
             </article>)}
           </div>
           <form className="composer panel" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-            <div className="model-controls"><label>供應商<select disabled={busy} value={provider} onChange={(e) => { setProvider(e.target.value as "ollama" | "openai"); setModels(null); setModelError(""); setCloudModel(""); }}><option value="ollama">Ollama（本地）</option><option value="openai">OpenAI（雲端）</option></select></label>
+            <div className="model-controls"><label>供應商<select disabled={busy} value={provider} onChange={(e) => { setProvider(e.target.value as "ollama" | CloudProvider); setModels(null); setModelError(""); setCloudModel(""); }}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map((p) => <option key={p} value={p}>{PROVIDER_NAMES[p]}（雲端）</option>)}</select></label>
               {provider === "ollama" ? <label>模型 ID<input value={model} onChange={(e) => setModel(e.target.value)} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy} /></label> :
-                <label>OpenAI 模型<select value={cloudModel} onChange={(e) => setCloudModel(e.target.value)} disabled={busy || !models?.length} required><option value="">請選擇模型</option>{models?.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>}</div>
-            {provider === "openai" && <div>
-              {!models && !modelError && <p role="status">正在載入OpenAI模型…</p>}
+                <label>{PROVIDER_NAMES[provider]} 模型<select value={cloudModel} onChange={(e) => setCloudModel(e.target.value)} disabled={busy || !models?.length} required><option value="">請選擇模型</option>{models?.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>}</div>
+            {provider !== "ollama" && <div>
+              {!models && !modelError && <p role="status">正在載入{PROVIDER_NAMES[provider]}模型…</p>}
               {modelError && <><p role="alert">{modelError}</p><button className="secondary" type="button" disabled={busy} onClick={() => setPage("settings")}>前往設定</button></>}
-              {models?.length === 0 && <p>目前沒有可選模型，請確認OpenAI帳號權限。</p>}
+              {models?.length === 0 && <p>目前沒有可選模型，請確認{PROVIDER_NAMES[provider]}帳號權限。</p>}
               <p className="muted">清單可能含非文字模型；若無法回答，請改選其他模型。</p>
               <button className="secondary" type="button" disabled={busy} onClick={reloadModels}>重新載入模型</button>
             </div>}
             <label htmlFor="message">訊息</label>
             <textarea id="message" value={message} onChange={(e) => setMessage(e.target.value)} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
-            <div className="actions"><span className="muted">{provider === "openai" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="submit" disabled={busy || !message.trim() || !targetModel}>{busy ? "處理中…" : "送出訊息"}</button></div>
+            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="submit" disabled={busy || !message.trim() || !targetModel}>{busy ? "處理中…" : "送出訊息"}</button></div>
           </form>
         </>}
       </main>

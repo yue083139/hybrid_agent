@@ -68,3 +68,15 @@ def test_contract_rejects(schema, instance):
 )
 def test_contract_accepts(schema, instance):
     assert valid(schema, instance)
+
+
+@pytest.mark.parametrize("provider", ["openai", "gemini", "anthropic"])
+def test_cloud_metadata_contract_accepts_all_cloud_providers(provider):
+    assert valid("ProviderModels", {"provider": provider, "models": [{"id": "synthetic-model"}]})
+    assert valid("ProviderConnection", {"provider": provider, "connected": True})
+
+
+@pytest.mark.parametrize("provider", ["ollama", "unknown"])
+def test_metadata_contract_rejects_noncloud(provider):
+    assert not valid("ProviderModels", {"provider": provider, "models": []})
+    assert not valid("ProviderConnection", {"provider": provider, "connected": True})

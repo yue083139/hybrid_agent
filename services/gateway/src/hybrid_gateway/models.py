@@ -68,10 +68,10 @@ class ProviderModel(StrictModel):
 
 
 class ProviderModels(StrictModel):
-    provider: Literal["openai"]
+    provider: CloudProvider
     models: list[ProviderModel]
 
 
 class ProviderConnection(StrictModel):
-    provider: Literal["openai"]
+    provider: CloudProvider
     connected: Literal[True]

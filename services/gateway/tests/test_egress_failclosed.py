@@ -12,7 +12,8 @@ from hybrid_gateway.config import Settings
 
 @pytest.mark.parametrize("stage", ["classifier", "detector"])
 @pytest.mark.parametrize("fault", ["exception", "timeout", "http", "json", "enum", "truncated"])
-def test_faults_never_reach_cloud(stage, fault):
+@pytest.mark.parametrize("provider", ["openai", "gemini", "anthropic"])
+def test_faults_never_reach_cloud(stage, fault, provider):
     from hybrid_gateway import egress
 
     calls = []
@@ -74,7 +75,7 @@ def test_faults_never_reach_cloud(stage, fault):
         app = create_app(settings=Settings(_env_file=None), ollama_transport=httpx.MockTransport(handler))
         with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 1)) as client:
             r = client.post(
-                "/v1/chat", json={"message": "合成私密資料", "target": {"provider": "openai", "model": "m"}}
+                "/v1/chat", json={"message": "合成私密資料", "target": {"provider": provider, "model": "m"}}
             )
         assert r.status_code == 200 and r.json()["level"] == "HIGH_RISK"
         assert r.json()["route"] == "BLOCK" and calls == []
