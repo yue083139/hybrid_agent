@@ -355,6 +355,32 @@ def test_concurrent_gemini_bad_response_never_warns_untrusted_values(monkeypatch
     asyncio.run(run())
 
 
+@pytest.mark.parametrize("field", ["feedback_category", "candidate_severity", "usage_modality"])
+def test_gemini_unknown_nested_enum_is_rejected_before_sdk_warning(monkeypatch, field):
+    marker = KEY + "synthetic-private-text"
+
+    def handler(request):
+        if request.method == "GET":
+            return response("gemini", json=model_page("gemini"))
+        body = completion("gemini")
+        if field == "feedback_category":
+            body["promptFeedback"] = {"safetyRatings": [{"category": marker}]}
+        elif field == "candidate_severity":
+            body["candidates"][0]["safetyRatings"] = [{"severity": marker}]
+        else:
+            body["usageMetadata"] = {"promptTokensDetails": [{"modality": marker, "tokenCount": 1}]}
+        return response("gemini", json=body)
+
+    install_transport(monkeypatch, "gemini", handler)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
+            asyncio.run(
+                providers.call_provider("gemini", "synthetic-model", "synthetic-private-text", SecretStr(KEY))
+            )
+    assert not caught
+
+
 @pytest.mark.parametrize("provider", PROVIDERS)
 @pytest.mark.parametrize("operation", ["chat", "metadata"])
 def test_entire_operation_deadline(monkeypatch, provider, operation):

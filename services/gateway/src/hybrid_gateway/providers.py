@@ -4,6 +4,8 @@ import asyncio
 import logging
 import re
 from contextlib import AsyncExitStack, asynccontextmanager
+from enum import Enum
+from typing import get_args, get_origin
 
 import httpx
 import httpx2
@@ -11,7 +13,7 @@ from anthropic import AsyncAnthropic
 from google import genai
 from google.genai import types
 from openai import AsyncOpenAI
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 
 # SDK 診斷可能含請求或回應本體；本產品只保留 gateway 的請求 metadata。
 for _namespace in ("openai", "anthropic", "google_genai"):
@@ -135,37 +137,51 @@ async def _validate_gemini_model_response(response):
                 ):
                     raise ValueError()
         else:
-            candidates = raw_page["candidates"]
-            finish = {item.value for item in types.FinishReason}
-            category = {item.value for item in types.HarmCategory}
-            probability = {item.value for item in types.HarmProbability}
-            blocked = {item.value for item in types.BlockedReason}
-            if not isinstance(candidates, list):
-                raise ValueError()
-            for candidate in candidates:
-                if not isinstance(candidate, dict):
-                    raise ValueError()
-                reason = candidate.get("finishReason")
-                if reason is not None and (not isinstance(reason, str) or reason.upper() not in finish):
-                    raise ValueError()
-                ratings = candidate.get("safetyRatings", [])
-                if not isinstance(ratings, list):
-                    raise ValueError()
-                for rating in ratings:
-                    if not isinstance(rating, dict):
-                        raise ValueError()
-                    for field, allowed in (("category", category), ("probability", probability)):
-                        value = rating.get(field)
-                        if value is not None and (not isinstance(value, str) or value.upper() not in allowed):
-                            raise ValueError()
-            feedback = raw_page.get("promptFeedback", {})
-            if not isinstance(feedback, dict):
-                raise ValueError()
-            reason = feedback.get("blockReason")
-            if reason is not None and (not isinstance(reason, str) or reason.upper() not in blocked):
-                raise ValueError()
+            _validate_enum_fields(raw_page, types.GenerateContentResponse)
     except Exception:
         raise RuntimeError("PROVIDER_ERROR") from None
+
+
+def _validate_enum_fields(value, annotation):
+    if value is None:
+        return
+    branches = get_args(annotation)
+    enum_types = [branch for branch in branches if _subclass(branch, Enum)]
+    if _subclass(annotation, Enum):
+        enum_types = [annotation]
+    if enum_types:
+        if isinstance(value, str):
+            if not any(
+                value.upper() == member.value.upper() for enum_type in enum_types for member in enum_type
+            ):
+                raise ValueError()
+            return
+    list_branch = next((branch for branch in branches if get_origin(branch) is list), None)
+    if get_origin(annotation) is list:
+        list_branch = annotation
+    if list_branch is not None:
+        if not isinstance(value, list):
+            raise ValueError()
+        element_type = get_args(list_branch)[0]
+        for item in value:
+            _validate_enum_fields(item, element_type)
+        return
+    model_types = [branch for branch in branches if _subclass(branch, BaseModel)]
+    if _subclass(annotation, BaseModel):
+        model_types = [annotation]
+    if model_types and isinstance(value, dict):
+        for name, field in model_types[0].model_fields.items():
+            keys = (field.alias, field.serialization_alias, name)
+            field_value = next((value[key] for key in keys if key and key in value), None)
+            if field_value is not None:
+                _validate_enum_fields(field_value, field.annotation)
+
+
+def _subclass(candidate, parent):
+    try:
+        return isinstance(candidate, type) and issubclass(candidate, parent)
+    except TypeError:
+        return False
 
 
 @asynccontextmanager

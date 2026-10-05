@@ -24,7 +24,7 @@ A-3 | 結論＝OpenAPI metadata 列舉只擴至三家，前端驗證 provider �
 提案輪紅隊與架構均 CLEARED、無阻斷藥方，見 `verification.md` 的原始回報。提案輪曾自查 D3 指令 cwd 及 M-038 契約 schema 測試檔名並更正。
 
 本輪紅隊初次結果＝`implementation-review.review-red.md`：NOT CLEARED(1B/1M/0m)。發現 SDK 使用 `google_genai.*` 日誌命名空間且解析警告可包含上游不可信值；另 Gemini SDK 把畸形後續分頁轉成空清單，錯誤回應仍顯示連線成功並送出 POST。
-架構回報＝`implementation-review.review-arch.md` 初次 NOT CLEARED(1B/0M/0m)：指出 `warnings.catch_warnings()` 跨非同步等待修改程序共用警告過濾器，並行完成時會互相還原而洩漏警告。修復＝移除暫時過濾器，HTTP response hook 在 Gemini SDK 解析前驗證原始模型分頁與聊天列舉值，畸形列舉固定錯誤；新增 `test_concurrent_gemini_bad_response_never_warns_untrusted_values`。作者復測 provider＝`57 passed`，ruff＝`All checks passed!`。請兩通道聚焦重跑並行警告反例及畸形分頁零 POST。
+架構回報＝`implementation-review.review-arch.md` 初次 NOT CLEARED(1B/0M/0m)：指出 `warnings.catch_warnings()` 跨非同步等待修改程序共用警告過濾器，並行完成會洩漏警告。修復＝移除暫時過濾器，HTTP response hook 在 Gemini SDK 解析前依 SDK 型別樹驗證原始模型分頁與聊天回應內所有列舉值，異常固定錯誤；新增交錯完成並行負例及未知 safety category／severity／modality 三項負例。作者復測 provider＝`60 passed`，ruff＝`All checks passed!`。請兩通道聚焦重跑並行警告反例、巢狀列舉與畸形分頁零 POST。
 
 ## 4 有意不改
 
