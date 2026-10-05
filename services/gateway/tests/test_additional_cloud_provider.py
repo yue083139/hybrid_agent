@@ -265,11 +265,14 @@ def test_gemini_filters_actions_and_thoughts(monkeypatch):
 
 def test_gemini_sdk_diagnostics_never_emit_untrusted_values(monkeypatch, caplog):
     calls = []
+    stage = "models"
 
     def handler(request):
         calls.append(request)
         if request.method == "GET":
-            return response("gemini", json={"error": {"message": KEY + "synthetic-private-text"}})
+            if stage == "models":
+                return response("gemini", json={"error": {"message": KEY + "synthetic-private-text"}})
+            return response("gemini", json=model_page("gemini"))
         return response("gemini", json=completion("gemini", stop=KEY))
 
     install_transport(monkeypatch, "gemini", handler)
@@ -277,13 +280,14 @@ def test_gemini_sdk_diagnostics_never_emit_untrusted_values(monkeypatch, caplog)
         warnings.simplefilter("always")
         with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
             asyncio.run(providers.list_provider_models("gemini", SecretStr(KEY)))
+        stage = "chat"
         with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
             asyncio.run(
                 providers.call_provider(
                     "gemini", "synthetic-model", "synthetic-private-text", SecretStr(KEY)
                 )
             )
-    assert len(calls) == 2 and calls[1].method == "GET"
+    assert [request.method for request in calls] == ["GET", "GET", "POST"]
     assert KEY not in caplog.text and "synthetic-private-text" not in caplog.text
     assert all(
         KEY not in str(item.message) and "synthetic-private-text" not in str(item.message)
@@ -309,6 +313,46 @@ def test_gemini_malformed_raw_model_page_fails_closed(monkeypatch):
             providers.call_provider("gemini", "synthetic-model", "synthetic-private-text", SecretStr(KEY))
         )
     assert len(calls) == 2 and all(request.method == "GET" for request in calls)
+
+
+def test_concurrent_gemini_bad_response_never_warns_untrusted_values(monkeypatch):
+    async def run():
+        first_post = asyncio.Event()
+        second_post = asyncio.Event()
+        release_first = asyncio.Event()
+        release_second = asyncio.Event()
+        post_count = 0
+
+        async def handler(request):
+            nonlocal post_count
+            if request.method == "GET":
+                return response("gemini", json=model_page("gemini"))
+            post_count += 1
+            index = post_count
+            (first_post if index == 1 else second_post).set()
+            await (release_first if index == 1 else release_second).wait()
+            reason = "STOP" if index == 1 else KEY + "synthetic-private-text"
+            return response("gemini", json=completion("gemini", stop=reason))
+
+        install_transport(monkeypatch, "gemini", handler)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            first = asyncio.create_task(
+                providers.call_provider("gemini", "synthetic-model", "合成甲", SecretStr(KEY))
+            )
+            await first_post.wait()
+            second = asyncio.create_task(
+                providers.call_provider("gemini", "synthetic-model", "合成乙", SecretStr(KEY))
+            )
+            await second_post.wait()
+            release_first.set()
+            assert await first == "合成回答"
+            release_second.set()
+            with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
+                await second
+            assert not caught
+
+    asyncio.run(run())
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)

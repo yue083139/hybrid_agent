@@ -3,7 +3,6 @@
 import asyncio
 import logging
 import re
-import warnings
 from contextlib import AsyncExitStack, asynccontextmanager
 
 import httpx
@@ -109,39 +108,64 @@ def _gemini_http_client():
 
 
 async def _validate_gemini_model_response(response):
-    if (
-        response.request.method != "GET"
-        or response.request.url.path != "/v1beta/models"
-        or not response.is_success
-    ):
+    path = response.request.url.path
+    is_models = response.request.method == "GET" and path == "/v1beta/models"
+    is_chat = response.request.method == "POST" and path.endswith(":generateContent")
+    if not response.is_success or not (is_models or is_chat):
         return
     try:
         await response.aread()
         raw_page = response.json()
-        items = raw_page["models"]
-        token = raw_page.get("nextPageToken")
-        if not isinstance(raw_page, dict) or not isinstance(items, list):
+        if not isinstance(raw_page, dict):
             raise ValueError()
-        if token is not None and not isinstance(token, str):
-            raise ValueError()
-        for item in items:
-            if (
-                not isinstance(item, dict)
-                or not isinstance(item.get("name"), str)
-                or not isinstance(item.get("supportedGenerationMethods", []), list)
-                or any(not isinstance(action, str) for action in item.get("supportedGenerationMethods", []))
-            ):
+        if is_models:
+            items = raw_page["models"]
+            token = raw_page.get("nextPageToken")
+            if not isinstance(items, list) or (token is not None and not isinstance(token, str)):
+                raise ValueError()
+            for item in items:
+                if (
+                    not isinstance(item, dict)
+                    or not isinstance(item.get("name"), str)
+                    or not isinstance(item.get("supportedGenerationMethods", []), list)
+                    or any(
+                        not isinstance(action, str)
+                        for action in item.get("supportedGenerationMethods", [])
+                    )
+                ):
+                    raise ValueError()
+        else:
+            candidates = raw_page["candidates"]
+            finish = {item.value for item in types.FinishReason}
+            category = {item.value for item in types.HarmCategory}
+            probability = {item.value for item in types.HarmProbability}
+            blocked = {item.value for item in types.BlockedReason}
+            if not isinstance(candidates, list):
+                raise ValueError()
+            for candidate in candidates:
+                if not isinstance(candidate, dict):
+                    raise ValueError()
+                reason = candidate.get("finishReason")
+                if reason is not None and (not isinstance(reason, str) or reason.upper() not in finish):
+                    raise ValueError()
+                ratings = candidate.get("safetyRatings", [])
+                if not isinstance(ratings, list):
+                    raise ValueError()
+                for rating in ratings:
+                    if not isinstance(rating, dict):
+                        raise ValueError()
+                    for field, allowed in (("category", category), ("probability", probability)):
+                        value = rating.get(field)
+                        if value is not None and (not isinstance(value, str) or value.upper() not in allowed):
+                            raise ValueError()
+            feedback = raw_page.get("promptFeedback", {})
+            if not isinstance(feedback, dict):
+                raise ValueError()
+            reason = feedback.get("blockReason")
+            if reason is not None and (not isinstance(reason, str) or reason.upper() not in blocked):
                 raise ValueError()
     except Exception:
         raise RuntimeError("PROVIDER_ERROR") from None
-
-
-@asynccontextmanager
-async def _google_diagnostics_silenced():
-    # The SDK's parser warnings interpolate untrusted enum values from responses.
-    with warnings.catch_warnings():
-        warnings.filterwarnings("ignore", module=r"google\.genai(?:\.|$)")
-        yield
 
 
 @asynccontextmanager
@@ -192,10 +216,9 @@ async def _additional_model_ids(client, provider, api_key):
     key = api_key.get_secret_value()
     for _ in range(MAX_MODEL_PAGES):
         if provider == "gemini":
-            async with _google_diagnostics_silenced():
-                page = await client.models.list(
-                    config=types.ListModelsConfig(page_size=MODEL_PAGE_SIZE, page_token=token)
-                )
+            page = await client.models.list(
+                config=types.ListModelsConfig(page_size=MODEL_PAGE_SIZE, page_token=token)
+            )
             items = page.page
             next_token = page.config.get("page_token")
         else:
@@ -237,16 +260,15 @@ async def _additional_chat(provider, model, message, api_key):
         if model not in await _additional_model_ids(client, provider, api_key):
             raise ValueError()
         if provider == "gemini":
-            async with _google_diagnostics_silenced():
-                result = await client.models.generate_content(
-                    model=model,
-                    contents=message,
-                    config=types.GenerateContentConfig(
-                        max_output_tokens=4096,
-                        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-                    ),
-                )
-                text = _gemini_text(result)
+            result = await client.models.generate_content(
+                model=model,
+                contents=message,
+                config=types.GenerateContentConfig(
+                    max_output_tokens=4096,
+                    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                ),
+            )
+            text = _gemini_text(result)
         else:
             result = await client.messages.create(
                 model=model, max_tokens=4096, stream=False, messages=[{"role": "user", "content": message}]
