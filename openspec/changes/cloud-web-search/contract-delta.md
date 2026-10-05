@@ -1,4 +1,4 @@
-# 雲端連網搜尋契約差異草案（v0.1）
+# 雲端連網搜尋契約差異草案（v0.2）
 
 狀態：待負責人原話批准；批准前不改 contracts/、gateway 對外型別與前端 parser。
 
@@ -13,7 +13,7 @@
       additionalProperties: false
       required: [url, title]
       properties:
-        url: { type: string, maxLength: 2048, pattern: '^https://[^\s]+$' }
+        url: { type: string, maxLength: 2048, pattern: '^https://[^\s/]+(/[^\s]*)?$' }
         title: { type: string, minLength: 1, maxLength: 300 }
 ```
 
