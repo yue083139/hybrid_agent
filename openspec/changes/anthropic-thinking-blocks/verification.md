@@ -22,7 +22,10 @@
 實作架構回驗：provider `78 passed`；架構／故障零出境 `46 passed`；合成探針 `success / thinking_excluded=true / clients_closed=true`，CLEARED。首次組合測試 `115 passed, 9 errors`，9 項均為預設暫存權限；新 workspace 暫存路徑重跑相關46項通過，不把錯誤當綠。
 `make gate-pr 'SHELL=C:/Program Files/Git/bin/bash.exe'` 退出0：gateway `359 passed in 54.24s`、ops `72 passed in 6.18s`、web `4 files / 31 tests passed`；ruff／lint／typecheck 綠、繁中0處、secrets 0 findings、OpenSpec 11 passed/0 failed、agents0漂移。`npm --prefix apps/web run build` 退出0，19 modules transformed。
 修復分支正式 uvicorn／HTTP 預覽 port8001，首頁200、readyz200；同一問題 Sonnet5.5 `status=200,level=SAFE,route=CLOUD,answer_nonempty=true`。port8000仍為合併後dev，不宣稱修復已上dev。
-合併態全量 gate 未跑；既有分類評估紅項不因本次修復認綠。負責人推送、PR與終審待辦。
+負責人本次裁定原話：「合入dev」。基線 dev eeebf0b 已為本候選祖先，分類、規則、提示詞、評估資料與門檻均無 diff；候選完整 make gate 已實跑，PR門禁綠、分類評估180/180後FAIL，退出1，不認全量綠。
+指令：`HYBRID_OLLAMA_BASE_URL=http://127.0.0.1:11435 make gate 'SHELL=C:/Program Files/Git/bin/bash.exe'`，使用真本機 Ollama qwen3:4b，預熱 READY。gateway `359 passed in 32.62s`、ops `72 passed in 6.46s`、web31 passed，所有 lint與文件門禁綠。
+原樣結果：probes/results/eval-20261005T115042Z.jsonl 與 .summary.json；high_risk_recall=0.9484536082474226、original_sensitive_safe=4、chunk_p95_seconds=10.285595、masked_cloud_rate=0.7、residual_exposed=1、english_sensitive_safe=1，六項FAIL。憑證與注入召回皆1.0，faults={}。
+歸因：既有 #16 分類評估鏈，主人 @yue083139；本卡沒有更改或放寬門檻。遠端尚無 fix/anthropic-thinking-blocks 分支，負責人推送與PR合併仍待辦；Codex遵守AGENTS不得推送。
 
 ## 訂正落點與有意不改
 
