@@ -8,6 +8,7 @@ from hybrid_gateway.injection_guard import DETECT_SCHEMA, build_detect_request, 
 from hybrid_gateway.models import ClassifyResponse
 from hybrid_gateway.ollama_client import ModelFailure, OllamaClient
 from hybrid_gateway.rules import mask, recognize
+from hybrid_gateway.semantic_rules import semantic_signals
 
 
 @dataclass
@@ -47,6 +48,12 @@ async def classify(text: str, client: OllamaClient, action: str) -> Decision:
         return finish("HIGH_RISK", "PROMPT_INJECTION", [])
     if len(text) > 12000:
         return finish("HIGH_RISK", "INPUT_TOO_LONG")
+    try:
+        signals = semantic_signals(masked)
+    except Exception:
+        return finish("HIGH_RISK", "CLASSIFIER_UNAVAILABLE")
+    if signals:
+        return finish("HIGH_RISK", "SEMANTIC_RULE", sorted(set(categories) | set(signals)))
     for chunk in chunks(masked):
         request = build_request(chunk)
         if request.marker_in_text or request.marker in text:

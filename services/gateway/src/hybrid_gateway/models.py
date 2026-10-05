@@ -17,6 +17,7 @@ Reason = Literal[
     "CLASSIFIER_TRUNCATED",
     "MODEL_INCONSISTENT",
     "MODEL_FLAGGED",
+    "SEMANTIC_RULE",
     "MASKED",
     "CLEAN",
     "UNMATCHED",

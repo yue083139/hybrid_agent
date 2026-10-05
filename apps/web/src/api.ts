@@ -7,7 +7,7 @@ export const REASONS = {
   CREDENTIAL: "偵測到憑證", PROMPT_INJECTION: "偵測到提示詞注入",
   CLASSIFIER_UNAVAILABLE: "分類模型無法使用", CLASSIFIER_INVALID_OUTPUT: "分類結果無法解析",
   CLASSIFIER_TRUNCATED: "分類結果不完整", MODEL_INCONSISTENT: "分類結果不一致",
-  MODEL_FLAGGED: "模型標記為高危", MASKED: "敏感片段已遮罩", CLEAN: "判定完成",
+  MODEL_FLAGGED: "模型標記為高危", SEMANTIC_RULE: "本地語意規則判定高危", MASKED: "敏感片段已遮罩", CLEAN: "判定完成",
   UNMATCHED: "敏感內容無法完整遮罩", INPUT_TOO_LONG: "訊息過長", LOCAL_UNAVAILABLE: "本地模型無法使用",
 } as const;
 const SPAN_TYPES = ["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD"];
