@@ -14,7 +14,7 @@ const PAGES: { id: Page; label: string }[] = [
 export default function App() {
   const [page, setPage] = useState<Page>("chat");
   const [message, setMessage] = useState("");
-  const [model, setModel] = useState("qwen3:14b");
+  const [model, setModel] = useState("qwen3:4b");
   const [provider, setProvider] = useState<"ollama" | "openai">("ollama");
   const [cloudModel, setCloudModel] = useState("");
   const [models, setModels] = useState<string[] | null>(null);

@@ -200,3 +200,13 @@ def test_origin_provider_and_body_rejected_before_metadata(setup):
         bad = client.post("/v1/providers/openai/test", json={"api_key": KEY, "message": "合成原文"})
         assert bad.status_code == 422 and KEY not in bad.text and "合成原文" not in bad.text
     assert calls == []
+
+
+@pytest.mark.parametrize("path,method", [("models", "get"), ("test", "post")])
+def test_metadata_unavailable_vault_zero_calls(setup, path, method):
+    make, calls, state = setup
+    with make() as client:
+        client.app.state.vault = None
+        result = getattr(client, method)(f"/v1/providers/openai/{path}")
+    assert result.status_code == 503 and result.json() == {"code": "VAULT_UNAVAILABLE"}
+    assert calls == []

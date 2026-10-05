@@ -44,7 +44,7 @@ test("切回本地後舊模型清單不覆寫", async () => {
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "ollama");
   await act(async () => resolve(json(models)));
-  expect(screen.getByLabelText("模型 ID")).toHaveValue("qwen3:14b");
+  expect(screen.getByLabelText("模型 ID")).toHaveValue("qwen3:4b");
   expect(screen.queryByLabelText("OpenAI 模型")).not.toBeInTheDocument();
 });
 

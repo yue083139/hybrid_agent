@@ -64,7 +64,7 @@ test("只送當則訊息、保留切頁紀錄，重新掛載清空", async () =>
   await send("第二則");
   const calls = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/v1/chat");
   expect(calls).toHaveLength(2);
-  expect(JSON.parse(calls[1][1]!.body as string)).toEqual({ message: "第二則", target: { provider: "ollama", model: "qwen3:14b" } });
+  expect(JSON.parse(calls[1][1]!.body as string)).toEqual({ message: "第二則", target: { provider: "ollama", model: "qwen3:4b" } });
   expect(localStorage.length).toBe(0);
   expect(sessionStorage.length).toBe(0);
   view.unmount();

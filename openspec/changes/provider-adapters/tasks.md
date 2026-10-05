@@ -11,7 +11,7 @@
 - [x] 2.1 先紅：SAFE原文／SENSITIVE遮罩還原／故障零出境、缺金鑰、上游錯誤／逾時／redirect、SDK日誌與架構負例。
 - [x] 2.2 先紅：前端OpenAI選型／只送當則／未設金鑰／重試／過期回應／連線測試與既有金鑰清空。
 - [x] 2.3 同步已批准契約與gateway型別；OpenAI SDK、egress metadata、API入口。
-- [ ] 2.4 完成前端與同源正式建置，make gate-pr、build及真本機HTTP整合記錄。
+- [x] 2.4 完成前端與同源正式建置，make gate-pr、build及真本機HTTP整合記錄。
 
 ## 3. 交付
 

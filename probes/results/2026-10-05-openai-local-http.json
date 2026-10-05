@@ -1,0 +1,9 @@
+{
+  "status": 200,
+  "route": "LOCAL",
+  "level": "SAFE",
+  "answer_nonempty": true,
+  "seconds": 21.203,
+  "classifier_model": "qwen3:4b",
+  "upstream": "本機Ollama真回答；未呼叫OpenAI"
+}
