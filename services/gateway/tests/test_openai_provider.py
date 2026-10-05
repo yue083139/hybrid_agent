@@ -78,7 +78,7 @@ def test_response_wire_and_no_sensitive_logs(monkeypatch, caplog):
     with caplog.at_level(logging.DEBUG):
         assert (
             asyncio.run(providers.call_provider("openai", "synthetic-model", message, SecretStr(KEY)))
-            == "合成回答"
+            == providers.ProviderAnswer("合成回答")
         )
     assert len(calls) == 2 and KEY not in caplog.text and message not in caplog.text
 
