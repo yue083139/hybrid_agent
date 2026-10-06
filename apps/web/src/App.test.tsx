@@ -15,7 +15,7 @@ const key = "sk-" + "0".repeat(24);
 const settings = { high_risk_action: "LOCAL", classifier_model: "qwen3:14b" };
 const keys = { keys: ["openai", "gemini", "anthropic"].map((provider) => ({ provider, configured: false, last4: null, updated_at: null })) };
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const local = { answer: "本地回答內容", level: "SAFE", categories: ["NONE"], spans: [], reason_code: "CLEAN", route: "LOCAL", requested_provider: "ollama" };
+const local = { answer: "本地回答內容", level: "SAFE", categories: ["NONE"], spans: [], reason_code: "CLEAN", route: "LOCAL", requested_provider: "ollama", sources: [] };
 
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => response(url === "/v1/settings" ? settings : keys)));

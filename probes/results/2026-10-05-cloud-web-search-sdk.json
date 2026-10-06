@@ -1,0 +1,151 @@
+{
+  "versions": {
+    "openai": "3.24.0",
+    "anthropic": "1.11.0",
+    "google-genai": "2.28.0",
+    "httpx": "0.28.1",
+    "httpx2": "2.13.1"
+  },
+  "openai": {
+    "output_types": [
+      "web_search_call",
+      "message"
+    ],
+    "output_text": "合成回答",
+    "annotations": [
+      {
+        "end_index": 4,
+        "start_index": 0,
+        "title": "合成來源",
+        "type": "url_citation",
+        "url": "https://example.com/synthetic"
+      }
+    ],
+    "tool_400": {
+      "exception": "BadRequestError",
+      "status": 400
+    }
+  },
+  "anthropic": {
+    "block_types": [
+      "server_tool_use",
+      "web_search_tool_result",
+      "text"
+    ],
+    "classes": [
+      "ServerToolUseBlock",
+      "WebSearchToolResultBlock",
+      "TextBlock"
+    ],
+    "citations": [
+      {
+        "cited_text": "合成",
+        "encrypted_index": "0",
+        "title": "合成來源",
+        "type": "web_search_result_location",
+        "url": "https://example.com/synthetic"
+      }
+    ],
+    "result_urls": [
+      "https://example.com/synthetic"
+    ],
+    "stop_reason": "end_turn",
+    "tool_400": {
+      "exception": "BadRequestError",
+      "status": 400
+    }
+  },
+  "gemini": {
+    "part_keys": [
+      [
+        "text"
+      ]
+    ],
+    "chunks": [
+      {
+        "uri": "https://example.com/synthetic",
+        "title": "合成來源"
+      }
+    ],
+    "has_search_entry_point": true,
+    "finish_reason": "STOP",
+    "tool_400": {
+      "exception": "ClientError",
+      "status": 400
+    }
+  },
+  "wires": [
+    {
+      "host": "api.openai.com",
+      "method": "POST",
+      "path": "/v1/responses",
+      "tools": [
+        {
+          "type": "web_search"
+        }
+      ],
+      "key_in_url": false
+    },
+    {
+      "host": "api.openai.com",
+      "method": "POST",
+      "path": "/v1/responses",
+      "tools": [
+        {
+          "type": "web_search"
+        }
+      ],
+      "key_in_url": false
+    },
+    {
+      "host": "api.anthropic.com",
+      "method": "POST",
+      "path": "/v1/messages",
+      "tools": [
+        {
+          "type": "web_search_20250305",
+          "name": "web_search",
+          "max_uses": 3
+        }
+      ],
+      "key_in_url": false
+    },
+    {
+      "host": "api.anthropic.com",
+      "method": "POST",
+      "path": "/v1/messages",
+      "tools": [
+        {
+          "type": "web_search_20250305",
+          "name": "web_search",
+          "max_uses": 3
+        }
+      ],
+      "key_in_url": false
+    },
+    {
+      "host": "generativelanguage.googleapis.com",
+      "method": "POST",
+      "path": "/v1beta/models/synthetic-model:generateContent",
+      "tools": [
+        {
+          "googleSearch": {}
+        }
+      ],
+      "key_in_url": false
+    },
+    {
+      "host": "generativelanguage.googleapis.com",
+      "method": "POST",
+      "path": "/v1beta/models/synthetic-model:generateContent",
+      "tools": [
+        {
+          "googleSearch": {}
+        }
+      ],
+      "key_in_url": false
+    }
+  ],
+  "success_source": "synthetic_transport",
+  "live_search_and_date_answer": "未跑：真金鑰由使用者在本機網頁提供"
+}

@@ -94,11 +94,12 @@ def test_safe_and_masked_dispatch(setup, text, route):
     assert result.status_code == 200 and result.json()["route"] == route
     assert len(calls) == 2 and calls[0].method == "GET"
     sent = json.loads(calls[1].content)["input"]
+    assert sent.endswith("\n請搜尋網頁確認答案，附上至少一個實際 https 網頁來源。")
     if route == "CLOUD_MASKED":
         assert "demo@example.org" not in sent and "〔遮罩_1〕" in sent
         assert result.json()["answer"] == "通知demo@example.org"
     else:
-        assert sent == text
+        assert sent == text + "\n請搜尋網頁確認答案，附上至少一個實際 https 網頁來源。"
 
 
 @pytest.mark.parametrize(

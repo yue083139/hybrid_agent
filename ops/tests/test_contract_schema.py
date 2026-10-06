@@ -2,6 +2,7 @@
 
 反例來自契約 v0.1 雙通道評審（N10、N13、N14、N16）；合法例確保約束沒有誤殺正常回應。
 """
+
 from pathlib import Path
 
 import pytest
@@ -15,8 +16,17 @@ DOC = yaml.safe_load((ROOT / "contracts" / "openapi.yaml").read_text(encoding="u
 REGISTRY = Registry().with_resource("urn:api", Resource.from_contents(DOC, default_specification=DRAFT202012))
 
 KEY = "sk-" + "0" * 30
-OK_CHAT = {"answer": "hi", "level": "SAFE", "categories": [], "spans": [], "reason_code": "CLEAN",
-           "route": "CLOUD", "requested_provider": "openai"}
+OK_CHAT = {
+    "answer": "hi",
+    "level": "SAFE",
+    "categories": [],
+    "spans": [],
+    "reason_code": "CLEAN",
+    "route": "CLOUD",
+    "requested_provider": "openai",
+    "sources": [],
+}
+SRC = {"url": "https://example.com/a", "title": "合成來源"}
 
 
 def valid(schema: str, instance: object) -> bool:
@@ -34,19 +44,36 @@ def valid(schema: str, instance: object) -> bool:
         ("ChatResponse", {**OK_CHAT, "requested_provider": "ollama"}),
         ("ChatResponse", {**OK_CHAT, "original_text": "客戶身分證"}),
         ("ChatRequest", {"message": "hi", "target": {"provider": "gemini", "model": "../../v1beta/files?x"}}),
-        ("ChatRequest", {"message": "hi", "history": ["前文"],
-                         "target": {"provider": "openai", "model": "m"}}),
+        (
+            "ChatRequest",
+            {"message": "hi", "history": ["前文"], "target": {"provider": "openai", "model": "m"}},
+        ),
         ("KeyWrite", {"api_key": "ab12"}),
         ("KeyWrite", {"api_key": "sk-" + "0" * 20 + " x"}),
-        ("KeyStatus", {"provider": "openai", "configured": True, "last4": "0000", "updated_at": None,
-                       "api_key": KEY}),
+        (
+            "KeyStatus",
+            {"provider": "openai", "configured": True, "last4": "0000", "updated_at": None, "api_key": KEY},
+        ),
         ("ErrorBody", {"code": "PROVIDER_ERROR", "message": "upstream said ..."}),
         ("Health", {"status": "ok", "version": "0.1.0", "extra": 1}),
         ("Span", {"start": 0, "end": 3, "type": "EMAIL", "text": "a@b"}),
     ],
-    ids=["high-risk-cloud", "sensitive-cloud", "block-with-answer", "cloud-null-answer", "ollama-cloud",
-         "chat-extra-field", "model-path-traversal", "chat-history", "api-key-short", "api-key-space",
-         "status-leaks-key", "error-upstream-message", "health-extra", "span-with-text"],
+    ids=[
+        "high-risk-cloud",
+        "sensitive-cloud",
+        "block-with-answer",
+        "cloud-null-answer",
+        "ollama-cloud",
+        "chat-extra-field",
+        "model-path-traversal",
+        "chat-history",
+        "api-key-short",
+        "api-key-space",
+        "status-leaks-key",
+        "error-upstream-message",
+        "health-extra",
+        "span-with-text",
+    ],
 )
 def test_contract_rejects(schema, instance):
     assert not valid(schema, instance)
@@ -56,10 +83,26 @@ def test_contract_rejects(schema, instance):
     ("schema", "instance"),
     [
         ("ChatResponse", OK_CHAT),
-        ("ChatResponse", {**OK_CHAT, "level": "HIGH_RISK", "route": "BLOCK", "answer": None,
-                          "reason_code": "LOCAL_UNAVAILABLE"}),
-        ("ChatResponse", {**OK_CHAT, "level": "SENSITIVE", "route": "CLOUD_MASKED", "reason_code": "MASKED",
-                          "spans": [{"start": 3, "end": 13, "type": "TW_NATIONAL_ID"}]}),
+        (
+            "ChatResponse",
+            {
+                **OK_CHAT,
+                "level": "HIGH_RISK",
+                "route": "BLOCK",
+                "answer": None,
+                "reason_code": "LOCAL_UNAVAILABLE",
+            },
+        ),
+        (
+            "ChatResponse",
+            {
+                **OK_CHAT,
+                "level": "SENSITIVE",
+                "route": "CLOUD_MASKED",
+                "reason_code": "MASKED",
+                "spans": [{"start": 3, "end": 13, "type": "TW_NATIONAL_ID"}],
+            },
+        ),
         ("ChatRequest", {"message": "hi", "target": {"provider": "ollama", "model": "qwen3:14b"}}),
         ("KeyWrite", {"api_key": KEY}),
         ("ErrorBody", {"code": "KEY_NOT_CONFIGURED"}),
@@ -80,3 +123,50 @@ def test_cloud_metadata_contract_accepts_all_cloud_providers(provider):
 def test_metadata_contract_rejects_noncloud(provider):
     assert not valid("ProviderModels", {"provider": provider, "models": []})
     assert not valid("ProviderConnection", {"provider": provider, "connected": True})
+
+
+@pytest.mark.parametrize(
+    "instance",
+    [
+        {k: v for k, v in OK_CHAT.items() if k != "sources"},
+        {**OK_CHAT, "level": "HIGH_RISK", "route": "BLOCK", "answer": None, "sources": [SRC]},
+        {**OK_CHAT, "level": "HIGH_RISK", "route": "LOCAL", "sources": [SRC]},
+        {**OK_CHAT, "sources": [SRC] * 21},
+        {**OK_CHAT, "sources": [{**SRC, "extra": 1}]},
+        {**OK_CHAT, "sources": [{**SRC, "title": ""}]},
+        {**OK_CHAT, "sources": [{**SRC, "title": "長" * 301}]},
+        {**OK_CHAT, "sources": [{**SRC, "url": "https://example.com/" + "a" * 2048}]},
+        *(
+            {**OK_CHAT, "sources": [{**SRC, "url": url}]}
+            for url in [
+                "http://example.com/a",
+                "javascript:alert(1)",
+                "https:///x",
+                "https://?q",
+                "https://#x",
+                "https://:443/x",
+                "https://u@example.com/x",
+                "https://example.com/a b",
+            ]
+        ),
+    ],
+)
+def test_chat_sources_contract_rejects(instance):
+    assert not valid("ChatResponse", instance)
+
+
+@pytest.mark.parametrize(
+    "url", ["https://example.com", "https://example.com/a?q=1#f", "https://host:8443/a", "https://host?q=1"]
+)
+def test_chat_sources_contract_accepts(url):
+    assert valid("ChatResponse", {**OK_CHAT, "sources": [{**SRC, "url": url}] * 20})
+    assert valid(
+        "ChatResponse",
+        {
+            **OK_CHAT,
+            "route": "CLOUD_MASKED",
+            "level": "SENSITIVE",
+            "reason_code": "MASKED",
+            "sources": [{"url": url, "title": "長" * 300}],
+        },
+    )

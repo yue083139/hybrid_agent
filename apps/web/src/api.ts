@@ -13,6 +13,7 @@ export const REASONS = {
 } as const;
 const SPAN_TYPES = ["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD"];
 export interface Span { start: number; end: number; type: string }
+export interface Source { url: string; title: string }
 export interface ChatResponse {
   answer: string | null;
   level: keyof typeof LEVELS;
@@ -21,6 +22,7 @@ export interface ChatResponse {
   reason_code: keyof typeof REASONS;
   route: "CLOUD" | "CLOUD_MASKED" | "LOCAL" | "BLOCK";
   requested_provider: CloudProvider | "ollama";
+  sources: Source[];
 }
 export interface Settings { high_risk_action: "LOCAL" | "BLOCK"; classifier_model: string }
 export interface KeyStatus { provider: CloudProvider; configured: boolean; last4: string | null; updated_at: string | null }
@@ -35,6 +37,21 @@ function object(value: unknown): Record<string, unknown> {
 function member<T extends string>(value: unknown, choices: readonly T[]): T {
   if (typeof value !== "string" || !choices.includes(value as T)) throw invalid();
   return value as T;
+}
+
+// 與 contracts/openapi.yaml Source.url 同式；來源是第三方網址，需擋 javascript: 與空主機名。
+const SOURCE_URL = /^https:\/\/[^\s/?#:@]+(:[0-9]+)?([/?#][^\s]*)?$/;
+function parseSources(value: unknown, route: ChatResponse["route"]): Source[] {
+  if (!Array.isArray(value) || value.length > 20) throw invalid();
+  if ((route === "LOCAL" || route === "BLOCK") && value.length > 0) throw invalid();
+  return value.map((item) => {
+    const source = object(item);
+    if (Object.keys(source).some((k) => k !== "url" && k !== "title")) throw invalid();
+    const { url, title } = source;
+    if (typeof url !== "string" || url.length > 2048 || !SOURCE_URL.test(url)) throw invalid();
+    if (typeof title !== "string" || title.length === 0 || Array.from(title).length > 300) throw invalid();
+    return { url, title };
+  });
 }
 
 export function parseChat(value: unknown): ChatResponse {
@@ -53,7 +70,7 @@ export function parseChat(value: unknown): ChatResponse {
     return { start: span.start as number, end: span.end as number, type: member(span.type, SPAN_TYPES) };
   });
   return {
-    answer: v.answer, level, route, requested_provider: provider, spans,
+    answer: v.answer, level, route, requested_provider: provider, spans, sources: parseSources(v.sources, route),
     categories: v.categories.map((c) => member(c, Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[])),
     reason_code: member(v.reason_code, Object.keys(REASONS) as (keyof typeof REASONS)[]),
   };

@@ -127,7 +127,7 @@ def test_wire_hostile_environment_and_resource_close(monkeypatch, caplog, provid
     with caplog.at_level(logging.DEBUG):
         assert (
             asyncio.run(providers.call_provider(provider, "synthetic-model", message, SecretStr(KEY)))
-            == "合成回答"
+            == providers.ProviderAnswer("合成回答")
         )
     assert len(calls) == 2 and all(client.is_closed for client in clients)
     assert KEY not in caplog.text and message not in caplog.text
@@ -259,7 +259,7 @@ def test_gemini_filters_actions_and_thoughts(monkeypatch):
     assert asyncio.run(providers.list_provider_models("gemini", SecretStr(KEY))) == ["synthetic-model"]
     assert (
         asyncio.run(providers.call_provider("gemini", "synthetic-model", "一般合成問題", SecretStr(KEY)))
-        == "合成回答"
+        == providers.ProviderAnswer("合成回答")
     )
 
 
@@ -346,7 +346,7 @@ def test_concurrent_gemini_bad_response_never_warns_untrusted_values(monkeypatch
             )
             await second_post.wait()
             release_first.set()
-            assert await first == "合成回答"
+            assert await first == providers.ProviderAnswer("合成回答")
             release_second.set()
             with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
                 await second
@@ -449,7 +449,7 @@ def test_anthropic_content_ignores_thinking(monkeypatch, caplog, blocks):
         answer = asyncio.run(
             providers.call_provider("anthropic", "synthetic-model", "合成一般問題", SecretStr(KEY))
         )
-    assert answer == "合成回答"
+    assert answer == providers.ProviderAnswer("合成回答")
     assert KEY not in caplog.text and "合成思考標記" not in caplog.text
     assert "合成隱藏標記" not in caplog.text
     assert all(client.is_closed for client in clients)

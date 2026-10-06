@@ -133,6 +133,31 @@ rows:
     守門: services/gateway/tests/test_additional_cloud_provider.py；probes/anthropic_thinking_probe.py
     狀態: covered
     卡: anthropic-thinking-blocks
+  - id: M-057
+    聲明: 三家雲端生成請求於SAFE與SENSITIVE帶官方搜尋工具，模型清單不帶，判定故障與高危仍零雲端呼叫
+    守門: services/gateway/tests/test_cloud_web_search.py；services/gateway/tests/test_egress_failclosed.py
+    狀態: covered
+    卡: cloud-web-search
+  - id: M-058
+    聲明: 搜尋回應只回最終文字，來源僅收https去重上限20，未知區塊、pause_turn與金鑰回顯拒絕
+    守門: services/gateway/tests/test_cloud_web_search.py
+    狀態: covered
+    卡: cloud-web-search
+  - id: M-059
+    聲明: 帶工具生成請求回400時不帶工具重送恰一次，其他錯誤零重送
+    守門: services/gateway/tests/test_cloud_web_search.py
+    狀態: covered
+    卡: cloud-web-search
+  - id: M-060
+    聲明: ChatResponse的sources契約與前端安全外連呈現，非雲端路由為空
+    守門: ops/tests/test_contract_schema.py；apps/web/src/WebSearch.test.tsx
+    狀態: covered
+    卡: cloud-web-search
+  - id: M-061
+    聲明: 真帳號問今天日期時經搜尋答對並顯示來源
+    守門: openspec/changes/cloud-web-search/verification.md「負責人裁定與來源 FIX」；初版網頁日期正確但無來源，FIX 後 OpenAI 真帳號 API 日期正確且來源2筆，新版網頁待補驗
+    狀態: partial
+    卡: cloud-web-search
   - id: M-000
     聲明: 全專案文字使用繁體中文
     守門: make gate-zh-hant

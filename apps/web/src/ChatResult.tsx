@@ -30,5 +30,11 @@ export default function ChatResult({ message, result }: { message: string; resul
     </div>
     <p className="reason">{REASONS[result.reason_code]}</p>
     {result.answer !== null && <div className="answer">{result.answer}</div>}
+    {result.sources.length > 0 && <div className="sources">
+      <p>來源</p>
+      <ol>{result.sources.map((source) => <li key={source.url}>
+        <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">{source.title}</a>
+      </li>)}</ol>
+    </div>}
   </>;
 }
