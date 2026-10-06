@@ -49,3 +49,15 @@ gateway SHALL 接受搜尋工具產生的區塊或項目，只回最終文字；
 #### Scenario: 顯示來源
 - **WHEN** 回應含兩筆來源
 - **THEN** 顯示兩個外連，空陣列時不顯示來源區塊
+
+### Requirement: OpenAI 來源缺失修復
+
+OpenAI 開啟搜尋時 SHALL 強制使用搜尋工具、要求回傳 action.sources，並於 egress 選定的訊息後附固定網頁來源要求。SHALL 優先採答案引用，並以實際檢索到的 URL 補充 sources；MUST NOT 為沒有 URL 的資料源偽造連結。400 降級 SHALL 移除固定搜尋附句與搜尋專用欄位；此句取代「不支援工具的單次降級」中相同內容的要求，僅限移除這項固定附句，原始使用者訊息或 masked 訊息不變。
+
+#### Scenario: 檢索來源未出現在答案引用
+- **WHEN** OpenAI 答案無 url_citation，但搜尋 action.sources 有兩個合法 https 網址
+- **THEN** sources 含這兩個網址，標題為主機名；既有驗證、去重與筆數限制維持
+
+#### Scenario: 只有時間資料源
+- **WHEN** 上游僅有沒有 URL 的時間資料源
+- **THEN** 不自行製造來源 URL，sources 保持空；不能宣稱來源驗收通過

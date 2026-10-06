@@ -18,7 +18,9 @@
 
 ## 3. 驗證與交付
 
-- [ ] 3.1 `make gate` 全量、前端 build，原樣輸出入 verification.md；gate-pr 與 build 綠，gate-eval 本容器無 Ollama 未能跑，待負責人本機補跑。
+- [x] 3.0 來源 FIX：先紅 5 failed；實作後安全回歸 112 passed、gate-pr 綠；真帳號 OpenAI 日期正確、來源 2 筆。完整 make gate 已補跑，分類評估紅項照實保留。
+
+- [ ] 3.1 `make gate` 全量、前端 build，原樣輸出入 verification.md；2026-10-06 初跑分類四項紅，FIX 後再跑七項紅；gate-pr 與 build 綠，全量未綠，詳見 verification.md「FIX 後全量門禁」。
 - [x] 3.2 實作紅隊與架構各一輪，原通道回驗皆 CLEARED。
 - [ ] 3.3 負責人推送後建立 PR 回 dev，終審由負責人。
-- [ ] 3.4 負責人本機網頁真金鑰問「今天幾月幾號」，記 route、日期正確否、來源筆數；未跑保持 M-061 uncovered。
+- [ ] 3.4 本機網頁真金鑰問「今天幾月幾號」，記 route、日期正確否、來源筆數；初版網頁日期正確但無來源，FIX 後 OpenAI／gpt-4.1 API 為 CLOUD、日期正確、來源 2 筆，新版網頁待負責人補驗，M-061 暫記 partial。

@@ -37,6 +37,7 @@ MAX_SOURCE_URL = 2048
 # 與 contracts/openapi.yaml Source.url 同式；另擋控制字元與空主機名。
 SOURCE_URL = re.compile(r"https://[^\s/?#:@]+(:[0-9]+)?([/?#][^\s]*)?")
 OPENAI_SEARCH_TOOLS = [{"type": "web_search"}]
+OPENAI_SOURCE_REQUEST = "\n請搜尋網頁確認答案，附上至少一個實際 https 網頁來源。"
 # 20260209 起預設經程式執行沙箱過濾，會多出執行區塊；固定基本版（cloud-web-search D2）。
 ANTHROPIC_SEARCH_TOOLS = [{"type": "web_search_20250305", "name": "web_search", "max_uses": 3}]
 OPENAI_OUTPUT_ITEMS = {"message", "web_search_call", "reasoning"}
@@ -85,9 +86,18 @@ async def call_provider(
                 raise ValueError()
 
             async def send(tools):
-                extra = {"tools": OPENAI_SEARCH_TOOLS} if tools else {}
+                extra = (
+                    {
+                        "tools": OPENAI_SEARCH_TOOLS,
+                        "tool_choice": "required",
+                        "include": ["web_search_call.action.sources"],
+                    }
+                    if tools else {}
+                )
                 return await client.responses.create(
-                    model=model, input=message, store=False, stream=False, max_output_tokens=4096, **extra
+                    model=model,
+                    input=message + OPENAI_SOURCE_REQUEST if tools else message,
+                    store=False, stream=False, max_output_tokens=4096, **extra
                 )
 
             result, searched = await _with_tool_fallback(send, web_search)
@@ -110,6 +120,15 @@ async def call_provider(
             for note in (part.annotations or [])
             if note.type == "url_citation"
         ]
+        # 時間等資料源未必有網址；只補供應商實際檢索 URL，引用標題優先。
+        if searched:
+            pairs.extend(
+                (source.url, None)
+                for item in result.output
+                if item.type == "web_search_call"
+                for source in (getattr(item.action, "sources", None) or [])
+                if source.type == "url"
+            )
         return ProviderAnswer(text, _sources(pairs, api_key) if searched else [])
     except Exception:
         raise RuntimeError("PROVIDER_ERROR") from None

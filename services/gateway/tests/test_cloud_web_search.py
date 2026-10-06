@@ -225,12 +225,56 @@ def test_generation_carries_official_search_tool_and_sources(monkeypatch, provid
     assert len(sent) == 1 and tools_of(provider, sent[0]) == TOOLS[provider]
 
 
+def test_openai_requires_search_and_requests_citable_web_sources(monkeypatch):
+    sent = wire(monkeypatch, "openai", [(200, body("openai", sources=[(SRC_A, "甲")]))])
+    call("openai")
+    assert sent[0]["tool_choice"] == "required"
+    assert sent[0]["include"] == ["web_search_call.action.sources"]
+    assert sent[0]["input"] == "合成一般問題\n請搜尋網頁確認答案，附上至少一個實際 https 網頁來源。"
+
+
+def test_openai_returns_retrieved_urls_when_answer_has_no_citations(monkeypatch):
+    payload = body("openai")
+    payload["output"][0]["action"]["sources"] = [
+        {"type": "url", "url": SRC_A},
+        {"type": "url", "url": SRC_A},
+        {"type": "url", "url": "javascript:alert(1)"},
+        {"type": "api", "name": "合成時間資料", "url": None},
+        {"type": "url", "url": SRC_B},
+    ]
+    wire(monkeypatch, "openai", [(200, payload)])
+    assert call("openai").sources == [
+        {"url": SRC_A, "title": "example.com"},
+        {"url": SRC_B, "title": "example.org"},
+    ]
+
+
+def test_openai_keeps_citation_titles_before_retrieved_urls(monkeypatch):
+    payload = body("openai", sources=[(SRC_A, "引用標題")])
+    payload["output"][0]["action"]["sources"] = [
+        {"type": "url", "url": SRC_A}, {"type": "url", "url": SRC_B},
+    ]
+    wire(monkeypatch, "openai", [(200, payload)])
+    assert call("openai").sources == [
+        {"url": SRC_A, "title": "引用標題"}, {"url": SRC_B, "title": "example.org"},
+    ]
+
+
+def test_openai_retrieved_url_echoing_key_fails_whole_answer(monkeypatch):
+    payload = body("openai")
+    payload["output"][0]["action"]["sources"] = [{"type": "url", "url": SRC_A + KEY}]
+    wire(monkeypatch, "openai", [(200, payload)])
+    with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
+        call("openai")
+
+
 @pytest.mark.parametrize("provider", PROVIDERS)
 def test_without_flag_no_tools_and_no_sources(monkeypatch, provider):
     sent = wire(monkeypatch, provider, [(200, body(provider, search=False))])
     answer = call(provider, web_search=False)
     assert answer.text == "合成回答" and answer.sources == []
     assert "tools" not in sent[0]
+    assert all(name not in sent[0] for name in ("instructions", "include", "tool_choice"))
 
 
 @pytest.mark.parametrize("provider", PROVIDERS)
@@ -392,6 +436,13 @@ def test_tool_400_retries_once_without_tools(monkeypatch, provider):
     assert tools_of(provider, sent[0]) == TOOLS[provider] and "tools" not in sent[1]
     first, second = (dict(p) for p in sent)
     first.pop("tools")
+    if provider == "openai":
+        for name in ("instructions", "include", "tool_choice"):
+            first.pop(name, None)
+            assert name not in second
+        assert second["input"] == "合成一般問題"
+        assert first["input"] == second["input"] + "\n請搜尋網頁確認答案，附上至少一個實際 https 網頁來源。"
+        first["input"] = second["input"]
     assert first == second
 
 

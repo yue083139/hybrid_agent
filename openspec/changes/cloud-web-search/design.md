@@ -50,7 +50,7 @@ api.ts parser 驗證 sources 為陣列、每筆 url 以 `https://` 開頭且主�
 
 ## Risks / Trade-offs
 
-搜尋引擎收到由 masked 文字生成的關鍵字 → 負責人已裁開啟，遮罩殘留沿 #16 追蹤；OpenAI web_search_call 除搜尋外還有 open_page／find_in_page 動作（SDK 型別），由供應商端開頁，不新增本機外流對象；400 降級後回答無搜尋且不標示 → follow-up；搜尋費用 → Claude max_uses=3，其他兩家由模型決定、帳單核對列 follow-up；Gemini 條款 → follow-up；模型不見得對「今天幾號」觸發搜尋 → M-061 真帳號驗收，失敗時回報負責人再議注入日期。
+搜尋引擎收到由 masked 文字生成的關鍵字 → 負責人已裁開啟，遮罩殘留沿 #16 追蹤；OpenAI web_search_call 除搜尋外還有 open_page／find_in_page 動作（SDK 型別），由供應商端開頁，不新增本機外流對象；400 降級後回答無搜尋且不標示 → follow-up；搜尋費用 → Claude max_uses=3，其他兩家由模型決定、帳單核對列 follow-up；Gemini 條款 → 已核實必要搜尋建議未顯示，處置待負責人裁（見 Open Questions）；模型不見得對「今天幾號」觸發搜尋 → M-061 真帳號驗收，失敗時回報負責人再議注入日期。
 
 ## Migration Plan
 
@@ -58,4 +58,12 @@ api.ts parser 驗證 sources 為陣列、每筆 url 以 `https://` 開頭且主�
 
 ## Open Questions
 
-契約差異已由負責人 2026-10-05 原話「批准」。Gemini 搜尋建議條款未核，不阻塞（負責人已裁不顯示）。
+契約差異已由負責人 2026-10-05 原話「批准」。Gemini 搜尋建議條款於 2026-10-06 已核實，要求搜尋回答伴隨對應搜尋建議；目前不顯示的實作不符合該要求。原裁定「一併開，不顯示建議」有意保留為歷史裁定，不代表已符合條款。未決：傾向另卡做沙箱呈現，或關閉 Gemini 搜尋；須負責人裁，合併前處置未完成不能宣稱已符合條款。證據見 verification.md「Gemini 條款核對」。
+
+## 來源缺失 FIX（2026-10-06，取代 D2／D4／D5 的 OpenAI 部分）
+
+負責人原話：「負責人裁可合」、「歸因來源缺失用一個FIX補上」、「然後再開PR合」。真帳號探針：單加 include、再加 required、再加 instructions，皆來源 0 筆；將網頁來源要求附在既有 input 後，兩次探針均得 2 筆引用（原樣 metadata 見 verification）。
+
+OpenAI 帶搜尋時附 `tool_choice=required`、`include=[web_search_call.action.sources]`，並於已由 egress 選定的原文或 masked 文字後附固定句「請搜尋網頁確認答案，附上至少一個實際 https 網頁來源。」；不附位置、日期或其他使用者資料。400 降級移除上述兩個欄位、tools 及固定附句，使用原始 message 重送，仍最多 2 個 POST／60 秒；未開搜尋與 metadata 不變。證偽欄｜可證偽：合成線路驗輸入只含原始 masked 與固定句，降級第二次不含搜尋要求；故障零出境測試維持。
+
+來源優先取答案 url_citation，再補搜尋 action.sources 中 type=url 的網址；沒有標題者由既有驗證器以主機名代替。兩類均經同一 _sources 驗證、去重及 20 筆上限；沒有 URL 的時間等資料源不偽造連結，不從答案文字猜網址。證偽欄｜可證偽：無引用但有實際檢索 URL 時可顯示；api 無 URL、非 https、重複與含金鑰 URL 的負例；引用標題優先。取得來源不是保證每個模型必然找到來源，M-061 仍須新版實測。

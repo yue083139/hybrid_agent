@@ -1,0 +1,19 @@
+{
+    "tested_at":  "2026-10-06T10:53:26.4450383+08:00",
+    "provider":  "openai",
+    "model":  "gpt-4.1",
+    "route":  "CLOUD",
+    "level":  "SAFE",
+    "date_correct":  true,
+    "source_count":  2,
+    "sources":  [
+                    {
+                        "url":  "https://todaydatetime.com/?utm_source=openai",
+                        "title":  "What Is Today\u0027s Date? Current Date and Time Now"
+                    },
+                    {
+                        "url":  "https://make-a-calendar.com/todays-date?date=2026-10-06\u0026utm_source=openai",
+                        "title":  "Today\u0027s Date — Weekday, Day of Year \u0026 Week Number 2026"
+                    }
+                ]
+}

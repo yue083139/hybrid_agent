@@ -155,8 +155,8 @@ rows:
     卡: cloud-web-search
   - id: M-061
     聲明: 真帳號問今天日期時經搜尋答對並顯示來源
-    守門: 負責人本機網頁實測，未跑
-    狀態: uncovered
+    守門: openspec/changes/cloud-web-search/verification.md「負責人裁定與來源 FIX」；初版網頁日期正確但無來源，FIX 後 OpenAI 真帳號 API 日期正確且來源2筆，新版網頁待補驗
+    狀態: partial
     卡: cloud-web-search
   - id: M-000
     聲明: 全專案文字使用繁體中文
