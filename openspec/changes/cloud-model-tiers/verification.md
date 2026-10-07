@@ -55,6 +55,10 @@ Progress: 4/4 artifacts complete
 
 四件套與 task 0.1、0.2 完成不等於准入完成：契約批准、提案與實作評審、產品驗收及合併態 make gate 均未跑。
 
+## 提案評審
+
+S 檔提案紅隊與架構通道各完成一輪。首次分別為 `NOT CLEARED(2B/2M/1m)`、`NOT CLEARED(2B/1M/0m)`；藥方落於 commit `547e85f`，原通道回驗皆為 `CLEARED`。負責人於 2026-10-07 在對話中明確裁定「批准」v0.2 契約增補草案；task 0.3 完成，下一步依門禁先寫 task 1 紅測試。
+
 
 ## 純文件門禁實錄
 
