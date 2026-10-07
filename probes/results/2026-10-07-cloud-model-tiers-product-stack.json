@@ -1,0 +1,70 @@
+{
+  "date": "2026-10-07",
+  "gateway": "temporary-local-stack",
+  "classifier": {
+    "model": "qwen3:4b",
+    "ollama_cloud_disabled": true,
+    "ready": true
+  },
+  "requests": [
+    {
+      "provider": "openai",
+      "model": "gpt-6.1-sol",
+      "selection": "primary",
+      "reasoning_effort": "medium",
+      "http_status": 200,
+      "level": "SAFE",
+      "route": "CLOUD",
+      "reason_code": "CLEAN",
+      "latency_ms": 19804,
+      "source_count": 20,
+      "answer_present": true,
+      "outcome": "passed"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "selection": "primary",
+      "reasoning_effort": "medium",
+      "http_status": 200,
+      "level": "SAFE",
+      "route": "CLOUD",
+      "reason_code": "CLEAN",
+      "latency_ms": 25602,
+      "source_count": 0,
+      "answer_present": true,
+      "outcome": "passed"
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "selection": "primary",
+      "reasoning_effort": "medium",
+      "http_status": 200,
+      "level": "SAFE",
+      "route": "CLOUD",
+      "reason_code": "CLEAN",
+      "latency_ms": 13817,
+      "source_count": 0,
+      "answer_present": true,
+      "outcome": "passed"
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-4o-mini",
+      "selection": "other",
+      "reasoning_effort": null,
+      "http_status": 200,
+      "level": "SAFE",
+      "route": "CLOUD",
+      "reason_code": "CLEAN",
+      "latency_ms": 10895,
+      "source_count": 11,
+      "answer_present": true,
+      "outcome": "passed"
+    }
+  ],
+  "content_saved": false,
+  "credential_saved": false,
+  "cost_observation": "產品回應未提供 token usage；三家主力成本引用 task 0.1 探針，封存模型本次成本不可觀測。"
+}

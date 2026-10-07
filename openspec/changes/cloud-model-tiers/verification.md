@@ -1,6 +1,6 @@
 # 立卡證據與驗證
 
-日期：2026-10-07。範圍：提案、批准後的正式契約與 task 1～2 產品實作；尚未進入 task 3 真棧與實作評審。
+日期：2026-10-07。範圍：提案、批准後的正式契約、task 1～2 產品實作，以及 task 3.1 部分真棧與實作評審。
 
 ## 倉內現況
 
@@ -53,7 +53,7 @@ Progress: 4/4 artifacts complete
 [x] tasks
 ```
 
-契約已由負責人批准，提案雙通道已閉環；task 1～2 與 `gate-pr` 完成。task 3.1 負責人介面驗收與 usage／成本證據仍待完成；task 3.2 實作雙通道評審、合併態 `make gate` 尚未完成。
+契約已由負責人批准，提案雙通道已閉環；task 1～2 與修復前 `gate-pr` 完成。task 3.1 已完成四筆產品 API 真棧呼叫，但負責人介面驗收與逐筆 usage／成本證據仍待完成；task 3.2 實作雙通道評審已完成。修復後 `make -f Makefile gate` 的 PR 門禁全綠，但 eval 部分因既有 Ollama 預熱三次皆 `NOT_READY` 而失敗，故全量門禁未綠。
 
 ## 提案評審
 
@@ -107,4 +107,8 @@ gate-pr：退出碼 0（gateway 434、ops 92、Web 49；繁中、秘密、OpenSp
 
 ## S 檔實作紅隊首輪與修復
 
-紅隊回報 `NOT CLEARED(0B/1M/0m)`：重載期間 `models` 暫時為 null，但舊 `cloudModel` 仍啟用送出，請求會漏掉主力 `medium`。回報原文存於 `implementation-review-red.review-red.md`。新增 `ModelSelection.test.tsx` 測試後，未修正時輸出 `1 failed, 3 passed`，失敗判據為重載期間送出按鈕未停用；修正後目標測試 `4 passed`，全 Web `50 passed`，ESLint 與 TypeScript 均退出碼 0。藥方為送出按鈕要求目前選取仍存在於當前模型 metadata；後續回驗與 commit 見 task 3.2 實錄。
+紅隊回報 `NOT CLEARED(0B/1M/0m)`：重載期間 `models` 暫時為 null，但舊 `cloudModel` 仍啟用送出，請求會漏掉主力 `medium`。回報原文存於 `implementation-review-red.review-red.md`。新增 `ModelSelection.test.tsx` 測試後，未修正時輸出 `1 failed, 3 passed`，失敗判據為重載期間送出按鈕未停用；修正後目標測試 `4 passed`，全 Web `50 passed`，ESLint 與 TypeScript 均退出碼 0。藥方為送出按鈕要求目前選取仍存在於當前模型 metadata，已提交於 `1967544`。紅隊同通道回驗 `CLEARED`，架構通道 `CLEARED`；兩報告分別存於 `implementation-review-red-recheck.review-red.md`、`implementation-review-arch.review-arch.md`。架構派單 §1 範圍終點誤列為 `46961c9`，但 §0／§8 與實際檢視使用 `1967544`，評審已註記此派單瑕疵。評審工作樹因執行環境限制未實跑測試，測試證據以本工作樹實跑結果為準。
+
+## 修復後全量門禁實錄
+
+執行 `make -f Makefile gate`：lint、型別檢查、gateway `434 passed`、ops `92 passed`、Web `50 passed`、繁中／秘密／OpenSpec／agents 門禁均通過；最後 `gate-eval` 預熱三次皆回 `NOT_READY`，輸出 `incomplete_or_invalid_results`、`warmup_not_ready`，命令退出碼 1。此工作樹未停止或改動原有服務；task 3.2 的全量門禁仍未完成。
