@@ -91,4 +91,4 @@ PR#22 ancestor_exit=0
 
 作者核對歸檔完整性與相對連結，原樣：`archives=7; preserved_files=41; immutable_files=18; relative_links=16; result=PASS`。41 份原卡檔案全部保留；除 proposal／tasks 的狀態補記，其餘原卡檔案內容不變；18 份不可變檔案包含契約、矩陣、三份既有主規格及 PR #24 兩張草案。比對統一 LF／CRLF 後核對內容，未改原樣實錄。`git diff --check` 退出 0。
 
-本批 C 檔 diff 對抗評審待回報；原功能卡評審閉環與本批文件評審分開認列。未重跑產品測試或全量模型評估，既存七項 FAIL 保留。
+本批 C 檔 diff 對抗評審：`make review-codex CHANNEL=red` 的隔離會話核對 `3ec269b..dadf44b`，預檢通過、退出碼 0、結論 `CLEARED`；[原樣回報](2026-10-07-openspec-status-closeout.review-red.md) 已保存。評審獨立實跑文件門禁、祖先與完整性核對，未改真實工作樹。其沙箱 GitHub 讀取遭網路權限拒絕，因此遠端批准留言由作者透過 gh 核對，不假稱由評審重查。原功能卡評審閉環與本批文件評審分開認列。未重跑產品測試或全量模型評估，既存七項 FAIL 保留。
