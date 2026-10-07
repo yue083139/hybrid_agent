@@ -14,6 +14,10 @@
 - **WHEN** 使用者選擇雲端廠商並成功取得清單
 - **THEN** 主力區可見，其他區收合；展開後可選其他模型，收合後仍顯示目前選取值
 
+#### Scenario: 鍵盤收合與焦點移轉
+- **WHEN** 鍵盤焦點位於其他模型區內且使用者觸發收合
+- **THEN** 焦點移回帶有正確 `aria-expanded` 與控制關聯的展開按鈕，收合內容退出 tab 順序；減少動態效果時不播放位移動畫
+
 ### Requirement: 自動選用主力 medium
 
 系統 SHALL 在首次選擇及切換雲端廠商時，選取帳號可用、符合既有文字／工具能力且支援 medium 的最高優先主力模型。medium MUST 映射為 OpenAI `reasoning.effort`、Gemini `thinkingLevel`、Anthropic `output_config.effort`，不得拼接成虛構模型 ID 或直接透傳任意上游參數。使用者 SHALL 可在進階設定覆寫；同廠商重載清單時仍有效的覆寫 SHALL 被保留。

@@ -23,7 +23,7 @@ rg -n 'const \[cloudModel|對話只留在|請選擇模型' apps/web/src/App.tsx
 | `probes/results/2026-10-07-cloud-model-gemini.json` | `gemini-3.8-flash` | passed／passed | 9910 ms | 208 入／183 出／418 thinking | 4 |
 | `probes/results/2026-10-07-cloud-model-anthropic.json` | `claude-sonnet-5-5` | passed／passed | 7536 ms | 14294 入／583 出 | 3 |
 
-Gemini 曾兩次得到 HTTP 429，換用有配額的金鑰後以相同模型、參數與合成題通過；失敗只回報例外類型與狀態碼，未保存上游本文。
+Gemini 曾兩次得到 HTTP 429，去敏原樣分存於 `2026-10-07-cloud-model-gemini-429-attempt-1.json` 與 `attempt-2.json`；換用有配額的金鑰後以相同模型、參數與合成題通過。失敗只回報例外類型與狀態碼，未保存上游本文。
 
 ## 官方做法對標
 

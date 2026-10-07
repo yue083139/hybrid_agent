@@ -17,14 +17,16 @@ A-4 | 結論＝其他模型預設 slide 收合並退出 tab 順序，尊重 redu
 A-5 | 結論＝預設失效時明示等待重選，不跨廠商、不自動加價或替換封存模型 | 稿內落點＝openspec/changes/cloud-model-tiers/design.md:19 | 理由＝帳號權限與能力會漂移，靜默替換會改變成本與資料去向 | 已自對碼＝spec 含無主力與策展主力不在清單負例 | 請證偽
 
 ## 3 上輪藥方落點
-無；本卡首次提案評審。
+ProviderModel 未接現行 schema → `contract-delta.md` 明列新增具名 schema 並將 `ProviderModels.models.items` 改 `$ref` → OpenSpec 13 passed、0 failed
+支援集合未定 → `contract-delta.md` 寫死三家恰為 `[medium]`，low／high 本版不得回傳或接受 → 三家 medium 真棧 passed
+Gemini 429 原樣缺口 → `probes/results/*gemini-429-attempt-{1,2}.json` → 兩檔只含安全 metadata 與 429
 
 ## 4 有意不改
 contracts/openapi.yaml | 契約草案尚待本輪雙通道與負責人批准，不得先改凍結契約
 apps/web 與 gateway 產品程式 | task 0.3 尚未批准，不進產品實作
 
 ## 5 未決呈裁
-ReasoningEffort 首版列舉 low／medium／high，但只有主力 medium 有真棧證據 | 我傾向 metadata 只宣稱實際策展支援集合，未策展模型回空集合 | 阻塞 | 呈負責人——評審員只核傾向與其餘稿件自洽
+無
 
 ## 6 退出條件
 本輪放行判據＝0 阻斷；重要項全部有稿內落點
@@ -39,4 +41,3 @@ ReasoningEffort 首版列舉 low／medium／high，但只有主力 medium 有真
 讀取面＝全卡掃：五件套＋探針安全門禁現狀
 返回長度＝60 行上限
 續用還是新起＝新起；首次提案評審且需與作者會話隔離
-

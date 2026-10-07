@@ -1,0 +1,13 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.8-flash",
+  "medium": "failed",
+  "search": "failed",
+  "latency_ms": 718,
+  "usage": {},
+  "source_count": 0,
+  "failure": {
+    "exception_type": "ClientError",
+    "status": 429
+  }
+}
