@@ -115,7 +115,7 @@ gate-agents: 0 處漂移
 
 ## 本機全量門禁補跑（2026-10-06）
 
-PowerShell 設定 `HYBRID_OLLAMA_BASE_URL=http://127.0.0.1:11435`，PATH 優先使用 Git Bash，再執行 `make gate`；模型使用 gate-eval 預設 qwen3:4b，未改門檻或分類程式。`make` 退出 2，內層 gate-eval 退出 1。原樣完整輸出：[2026-10-06-cloud-web-search-make-gate.txt](../../../probes/results/2026-10-06-cloud-web-search-make-gate.txt)；180 筆結果：[eval-20261006T015810Z.jsonl](../../../probes/results/eval-20261006T015810Z.jsonl)；機器摘要：[eval-20261006T015810Z.summary.json](../../../probes/results/eval-20261006T015810Z.summary.json)。
+PowerShell 設定 `HYBRID_OLLAMA_BASE_URL=http://127.0.0.1:11435`，PATH 優先使用 Git Bash，再執行 `make gate`；模型使用 gate-eval 預設 qwen3:4b，未改門檻或分類程式。`make` 退出 2，內層 gate-eval 退出 1。原樣完整輸出：[2026-10-06-cloud-web-search-make-gate.txt](../../../../probes/results/2026-10-06-cloud-web-search-make-gate.txt)；180 筆結果：[eval-20261006T015810Z.jsonl](../../../../probes/results/eval-20261006T015810Z.jsonl)；機器摘要：[eval-20261006T015810Z.summary.json](../../../../probes/results/eval-20261006T015810Z.summary.json)。
 
 原樣計數摘錄：
 
@@ -191,11 +191,11 @@ OpenAI 官方依據：[Web search → Sources](https://developers.openai.com/api
 
 實作後 `pytest -q services/gateway/tests/test_cloud_web_search.py services/gateway/tests/test_egress_failclosed.py services/gateway/tests/test_architecture.py -p no:cacheprovider`：`112 passed in 17.50s`，ruff `All checks passed!`。既有 `test_openai_endpoints.py` 的 SAFE 精確輸入斷言依新固定附句更新，SENSITIVE 原文不在出境本體的斷言保留。
 
-新版 18061 實測：同一原問題、OpenAI／gpt-4.1、SAFE／CLOUD，日期正確、2 筆合法來源。原樣 metadata：[2026-10-06-cloud-web-search-source-fix-live.json](../../../probes/results/2026-10-06-cloud-web-search-source-fix-live.json)。已重啟網頁供負責人補測；新版畫面回報尚未取得，M-061 暫維持 partial。
+新版 18061 實測：同一原問題、OpenAI／gpt-4.1、SAFE／CLOUD，日期正確、2 筆合法來源。原樣 metadata：[2026-10-06-cloud-web-search-source-fix-live.json](../../../../probes/results/2026-10-06-cloud-web-search-source-fix-live.json)。已重啟網頁供負責人補測；新版畫面回報尚未取得，M-061 暫維持 partial。
 
 ## FIX 後全量門禁（2026-10-06）
 
-GitHub dev 仍為 a3ca0ff（`gh api repos/yue083139/hybrid_agent/branches/dev --jq .commit.sha` → `a3ca0ff429eafab2db2d86d0a8c7ae64552d3f4e`），`git merge-base --is-ancestor origin/dev HEAD` 退出 0；受驗樹已含 dev 全部變更。相同環境執行 make gate，退出 2，gate-eval 退出 1。原樣完整輸出：[2026-10-06-cloud-web-search-source-fix-make-gate.txt](../../../probes/results/2026-10-06-cloud-web-search-source-fix-make-gate.txt)；180 筆結果：[eval-20261006T025714Z.jsonl](../../../probes/results/eval-20261006T025714Z.jsonl)；摘要：[eval-20261006T025714Z.summary.json](../../../probes/results/eval-20261006T025714Z.summary.json)。文字實錄僅統一 LF 並移除末尾空白，保留輸出內容。
+GitHub dev 仍為 a3ca0ff（`gh api repos/yue083139/hybrid_agent/branches/dev --jq .commit.sha` → `a3ca0ff429eafab2db2d86d0a8c7ae64552d3f4e`），`git merge-base --is-ancestor origin/dev HEAD` 退出 0；受驗樹已含 dev 全部變更。相同環境執行 make gate，退出 2，gate-eval 退出 1。原樣完整輸出：[2026-10-06-cloud-web-search-source-fix-make-gate.txt](../../../../probes/results/2026-10-06-cloud-web-search-source-fix-make-gate.txt)；180 筆結果：[eval-20261006T025714Z.jsonl](../../../../probes/results/eval-20261006T025714Z.jsonl)；摘要：[eval-20261006T025714Z.summary.json](../../../../probes/results/eval-20261006T025714Z.summary.json)。文字實錄僅統一 LF 並移除末尾空白，保留輸出內容。
 
 原樣計數：`425 passed in 37.63s`、`92 passed in 7.32s`、`Test Files  5 passed (5)`、`Tests  46 passed (46)`；ruff、ESLint、型別、繁體、憑證、OpenSpec、AGENTS 同步皆綠。build 為本輪先前 `built in 622ms` 的同一前端，FIX 未改前端程式。
 
@@ -212,3 +212,21 @@ GitHub dev 仍為 a3ca0ff（`gh api repos/yue083139/hybrid_agent/branches/dev --
 高危召回率 0.9690721649484536、憑證及注入召回率 1 通過；長輸入有 9 筆 CLASSIFIER_UNAVAILABLE，皆 HIGH_RISK／BLOCK。模型與資料集同第一輪，分類程式與門檻未改；兩輪結果有差異，未做環境／模型輸出變動的原因對照，不能將差異宣稱為來源 FIX 的因果。分類問題沿 #16 由 @yue083139 處置；本次保留所有紅項與「可合」裁定，來源 FIX 不代表全量門禁已綠。
 
 既有評審閉環仍為提案及實作雙通道回驗 CLEARED，輪次觸頂，本 FIX 依規範使用真棧實錄及永久負例，不重派評審。新版網頁驗收未回報，M-061 partial；Gemini 條款處置尚未完成；PR 及推送另記交付狀態。
+
+## 負責人網頁補驗與收尾（2026-10-07）
+
+PR [#22](https://github.com/yue083139/hybrid_agent/pull/22) 已於 2026-10-06 合併至 dev，合併提交 `58bb8192f6a90d4eb8f79fa59cd9595839e56a01`；GitHub gate-pr 通過。沿用負責人「負責人裁可合」及「然後再開PR合」裁定，未把完整分類評估紅項改報綠。
+
+2026-10-07 依負責人指示關閉 8000／8001／18061 舊網頁服務，以 dev 58bb819 重新建置並只在 `http://127.0.0.1:8000` 啟動。前端原樣輸出 `✓ built in 737ms`；首頁、JavaScript 資產、`/healthz`、`/readyz` 均 HTTP 200。本地分類沿用 11435 的 qwen3:4b，Ollama `/api/status` 為 `{"cloud":{"disabled":true,"source":"env"}}`。
+
+負責人貼出新版網頁的台股查詢回答，答案標示日期 2026 年 10 月 7 日，並含「來源」區塊及 20 個來源項目（其中多筆標題只顯示相同主機名；未提供全部 href，不推斷為重複 URL）。其原話：「有了，卡做收尾」。據此確認下方來源已呈現，來源 FIX 的網頁呈現缺口已獲負責人實測確認。只記驗收摘要，不入庫行情全文或數值，也不把市場數據當作已查證事實。
+
+本次未提供原始查詢、provider、model 或 route；不是已知的同次「今天幾月幾號」精確題驗收。初版網頁日期正確、新版 API 日期正確且來源 2 筆、新版網頁台股題有來源，三次證據分開記錄。M-061 保持 partial，剩餘同次日期題網頁驗收由 @yue083139 接續；不假稱全 covered。先前「新版網頁待回報」段落有意保留為 2026-10-06 歷史狀態，以本節作為最新狀態。
+
+收尾範圍：任務執行、PR 交付與來源呈現實測已完成，依負責人明確要求歸檔。主規格原不存在；先同步兩張已合併依賴卡的已批准規格，再同步本卡已批准的搜尋例外，避免主規格拒收合法搜尋區塊或否定 400 單次降級。依賴卡的提案與任務不改、仍保留為 active，本次只歸檔 cloud-web-search。
+
+後續未解事項均由 @yue083139 承接：#16 的七項分類評估紅、Gemini 必要 Search Suggestions 呈現或關閉搜尋、M-061 同次精確日期題網頁補驗、OpenAI／Gemini 搜尋計價及 400 降級標示。歸檔不代表 Gemini 已符合條款或完整 make gate 已綠。
+
+本次收尾僅修改文件與同步已批准規格，另以 C 檔驗證：`make gate-docs` 退出 0，`gate-zh-hant: 0 處簡體字`、`gate-secrets: 0 findings`、`Totals: 14 passed, 0 failed (14 items)`、`gate-agents: 0 處漂移`；`git diff --cached --check` 退出 0。歸檔後 verification 的相對實錄連結全部存在。契約 schema 與批准歷史註解有意不改；歷史註解的 card 短路徑所指 contract-delta 現位於本歸檔目錄。
+
+收尾文件差異對抗評審：唯讀子代理 closeout_review 依 review-dispatch 定點核對全部 11 個差異檔案、兩張依賴卡原規格與引用全集；三項斷言（M-061 不假綠、僅同步已批准行為、保留紅項與承接主人）均未被證偽，結論 `CLEARED`。評審未改檔案、未呼叫雲端 API，門禁由作者實跑。
