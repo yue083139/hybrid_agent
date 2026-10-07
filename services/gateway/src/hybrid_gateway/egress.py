@@ -1,8 +1,15 @@
 """唯一雲端與金鑰明文咽喉點；判定故障不得走轉接器。"""
 
+import json
+
 from hybrid_gateway.models import ChatResponse, Source, Target
 from hybrid_gateway.ollama_client import OllamaClient
-from hybrid_gateway.providers import ProviderAnswer, call_provider, list_provider_models
+from hybrid_gateway.providers import (
+    ProviderAnswer,
+    call_provider,
+    list_provider_models,
+    probe_provider_capabilities,
+)
 from hybrid_gateway.risk import Decision
 from hybrid_gateway.rules import restore
 from hybrid_gateway.vault_secret import get_secret
@@ -24,6 +31,24 @@ async def provider_metadata(provider: str, *, vault=None) -> list[str]:
         raise DispatchFailure("KEY_NOT_CONFIGURED", 409)
     try:
         return await list_provider_models(provider, secret)
+    except Exception:
+        raise DispatchFailure("PROVIDER_ERROR", 502) from None
+
+
+async def probe_capabilities(provider: str, model: str, *, vault=None) -> dict:
+    """僅供本機 CLI 探針；金鑰不得出現在回傳值或錯誤。"""
+    try:
+        secret = get_secret(provider, vault=vault)
+    except Exception:
+        raise DispatchFailure("VAULT_UNAVAILABLE", 503) from None
+    if secret is None:
+        raise DispatchFailure("KEY_NOT_CONFIGURED", 409)
+    try:
+        result = await probe_provider_capabilities(provider, model, secret)
+        encoded = json.dumps(result, ensure_ascii=False)
+        if secret.get_secret_value() in encoded:
+            raise ValueError()
+        return result
     except Exception:
         raise DispatchFailure("PROVIDER_ERROR", 502) from None
 

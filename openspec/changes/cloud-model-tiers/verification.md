@@ -13,13 +13,27 @@ rg -n 'const \[cloudModel|對話只留在|請選擇模型' apps/web/src/App.tsx
 75:                <label>{PROVIDER_NAMES[provider]} 模型<select value={cloudModel} onChange={(e) => setCloudModel(e.target.value)} disabled={busy || !models?.length} required><option value="">請選擇模型</option>{models?.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>}</div>
 ```
 
+## task 0.1 負責人裁定與真棧
+
+負責人批准僅供本機 CLI 的探針入口：由 egress 取得並解密金鑰，明文不得出現在 stdout、stderr、log、例外或結果；不代表批准產品實作或契約變更。安全與架構測試 `14 passed`，ruff 通過，`gate-secrets: 0 findings`。
+
+| 結果檔 | 模型 | medium／搜尋 | 延遲 | 用量 | 來源 |
+|---|---|---|---:|---:|---:|
+| `probes/results/2026-10-07-cloud-model-openai.json` | `gpt-6.1-sol` | passed／passed | 14032 ms | 8655 入／122 出 | 25 |
+| `probes/results/2026-10-07-cloud-model-gemini.json` | `gemini-3.8-flash` | passed／passed | 9910 ms | 208 入／183 出／418 thinking | 4 |
+| `probes/results/2026-10-07-cloud-model-anthropic.json` | `claude-sonnet-5-5` | passed／passed | 7536 ms | 14294 入／583 出 | 3 |
+
+Gemini 曾兩次得到 HTTP 429，換用有配額的金鑰後以相同模型、參數與合成題通過；失敗只回報例外類型與狀態碼，未保存上游本文。
+
 ## 官方做法對標
 
 知識時點為上述日期；以官方文件確認概念，不把文件當帳號真棧證據。
 
 - [OpenAI GPT-6 指南](https://developers.openai.com/api/docs/guides/latest-model)：模型選取與推理 effort 分開；本卡依此以模型 ID 加設定建模。
 - [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking)：推理能力隨模型而異；本卡須逐模型能力表與探針，不推論三家都可共用參數。
-- Anthropic 精確模型與 medium 映射尚未驗證；列 tasks 0.1 的對標與探針工作，未完成不得定稿。
+- [OpenAI models](https://developers.openai.com/api/docs/models)：`gpt-6.1-sol` 支援 medium，標準價 US$2／US$10 每百萬輸入／輸出 token。
+- [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing)：`gemini-3.8-flash` 於 2026-12-31 前標準價 US$0.75／US$3.75；thinking 計入輸出。
+- [Claude Sonnet 5.5](https://platform.claude.com/docs/en/models/sonnet-5-5/overview)：`claude-sonnet-5-5` 支援 effort，標準價 US$2／US$10。
 
 ## 檢查
 
@@ -39,7 +53,7 @@ Progress: 4/4 artifacts complete
 [x] tasks
 ```
 
-四件套存在不等於准入完成：外部能力探針、成本實測、契約批准、提案與實作評審、產品驗收及合併態 make gate 均未跑。文件門禁結果於立卡收尾記錄。
+四件套與 task 0.1、0.2 完成不等於准入完成：契約批准、提案與實作評審、產品驗收及合併態 make gate 均未跑。
 
 
 ## 純文件門禁實錄

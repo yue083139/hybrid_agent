@@ -1,0 +1,14 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.8-flash",
+  "medium": "passed",
+  "search": "passed",
+  "latency_ms": 9910,
+  "usage": {
+    "input_tokens": 208,
+    "output_tokens": 183,
+    "thinking_tokens": 418,
+    "total_tokens": 809
+  },
+  "source_count": 4
+}
