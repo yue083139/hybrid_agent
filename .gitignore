@@ -6,6 +6,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
+/.tmp/
 node_modules/
 dist/
 # 金鑰庫與本機資料（risk-gate-mvp / api-key-vault 卡）
