@@ -2,6 +2,41 @@
 # 規則見 docs/discipline-precedents.md「提案品質准入六條（正文）」第 6 條。
 # 欄位：id / 聲明 / 守門（make 目標或測試路徑）/ 狀態（covered | partial | uncovered）/ 卡
 rows:
+  - id: M-070
+    聲明: 雲端模型分為主力與預設滑動收合的其他模型，展開後可手選並支援鍵盤操作
+    守門: apps/web/src/ModelSelection.test.tsx（計畫新增）
+    狀態: uncovered
+    卡: cloud-model-tiers
+  - id: M-071
+    聲明: 切換廠商自動選帳號可用的主力 medium，實際上游參數一致，不靜默替換不支援設定
+    守門: apps/web/src/ModelSelection.test.tsx；services/gateway/tests/test_model_selection.py（計畫新增）
+    狀態: uncovered
+    卡: cloud-model-tiers
+  - id: M-072
+    聲明: 主力預設與手動覆寫都經原有風險鏈，任一判定器故障時雲端呼叫零次
+    守門: services/gateway/tests/test_model_selection.py（計畫新增）；services/gateway/tests/test_egress_failclosed.py
+    狀態: uncovered
+    卡: cloud-model-tiers
+  - id: M-073
+    聲明: 已保存的會話與訊息可在刷新、服務正常重啟及保留資料 volume 的容器重建後恢復續聊
+    守門: probes/conversation_store_probe.py；services/gateway/tests/test_conversations.py（計畫新增）
+    狀態: uncovered
+    卡: chat-history-persistence
+  - id: M-074
+    聲明: 會話欄可新增、切換、改名、刪除；不同會話歷史、回答及模型設定互相隔離
+    守門: apps/web/src/Conversations.test.tsx；services/gateway/tests/test_conversations.py（計畫新增）
+    狀態: uncovered
+    卡: chat-history-persistence
+  - id: M-075
+    聲明: 歷史含助手訊息重新判定及遮罩，敏感原文不出境，任一高危或判定故障使整次雲端呼叫零次
+    守門: services/gateway/tests/test_conversation_egress.py（計畫新增）
+    狀態: uncovered
+    卡: chat-history-persistence
+  - id: M-076
+    聲明: 儲存失敗明示未保存，重試不重複寫入，已刪會話不被未完成請求復活，訊息不寫瀏覽器持久儲存
+    守門: services/gateway/tests/test_conversations.py；apps/web/src/Conversations.test.tsx（計畫新增）
+    狀態: uncovered
+    卡: chat-history-persistence
   - id: M-035
     聲明: Gemini與Claude經egress進行SAFE回答及敏感遮罩還原，真帳號回答另驗
     守門: services/gateway/tests/test_additional_cloud_provider.py；services/gateway/tests/test_additional_cloud_endpoints.py；probes/remaining_cloud_http_probe.py；真帳號回答未跑
