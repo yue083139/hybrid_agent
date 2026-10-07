@@ -20,7 +20,11 @@
 
 - [x] 3.0 來源 FIX：先紅 5 failed；實作後安全回歸 112 passed、gate-pr 綠；真帳號 OpenAI 日期正確、來源 2 筆。完整 make gate 已補跑，分類評估紅項照實保留。
 
-- [ ] 3.1 `make gate` 全量、前端 build，原樣輸出入 verification.md；2026-10-06 初跑分類四項紅，FIX 後再跑七項紅；gate-pr 與 build 綠，全量未綠，詳見 verification.md「FIX 後全量門禁」。
+- [x] 3.1 `make gate` 全量、前端 build，原樣輸出入 verification.md；2026-10-06 初跑分類四項紅，FIX 後再跑七項紅；gate-pr 與 build 綠，全量未綠，詳見 verification.md「FIX 後全量門禁」。
 - [x] 3.2 實作紅隊與架構各一輪，原通道回驗皆 CLEARED。
-- [ ] 3.3 負責人推送後建立 PR 回 dev，終審由負責人。
-- [ ] 3.4 本機網頁真金鑰問「今天幾月幾號」，記 route、日期正確否、來源筆數；初版網頁日期正確但無來源，FIX 後 OpenAI／gpt-4.1 API 為 CLOUD、日期正確、來源 2 筆，新版網頁待負責人補驗，M-061 暫記 partial。
+- [x] 3.3 負責人已推送並裁可合；PR #22 已合併至 dev（58bb819），GitHub gate-pr 通過。
+- [x] 3.4 補記本機 API 與負責人網頁驗收：2026-10-07 新版網頁來源已顯示，負責人原話「有了，卡做收尾」。本次貼出的是台股查詢，未提供精確日期問題與 provider／model／route；M-061 維持 partial，剩餘補驗由 @yue083139 接續，不能將跨次結果當作同次全通過。
+
+## 收尾（2026-10-07）
+
+上述勾選表示執行與交付已完成，不表示完整門禁轉綠。負責人已裁可合並要求收尾；分類七項紅沿 #16、Gemini 搜尋建議、M-061 精確日期問題的同次網頁補驗與計價／降級標示均由 @yue083139 承接，見 verification.md「負責人網頁補驗與收尾」。

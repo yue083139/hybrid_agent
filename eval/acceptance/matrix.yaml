@@ -155,7 +155,7 @@ rows:
     卡: cloud-web-search
   - id: M-061
     聲明: 真帳號問今天日期時經搜尋答對並顯示來源
-    守門: openspec/changes/cloud-web-search/verification.md「負責人裁定與來源 FIX」；初版網頁日期正確但無來源，FIX 後 OpenAI 真帳號 API 日期正確且來源2筆，新版網頁待補驗
+    守門: openspec/changes/archive/2026-10-07-cloud-web-search/verification.md「負責人網頁補驗與收尾」；API 日期正確且來源2筆，2026-10-07 負責人確認網頁台股題有來源，精確日期題同次網頁補驗待 @yue083139 接續
     狀態: partial
     卡: cloud-web-search
   - id: M-000
