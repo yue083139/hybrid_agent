@@ -16,5 +16,11 @@
 ## 3. 交付
 
 - [x] 3.1 實作紅隊／架構各一輪；修復由原通道回驗。
-- [ ] 3.2 新卡、PR首屏與#16 follow-up同步；負責人自行推送後建立PR。
-- [ ] 3.3 啟動網頁讓使用者填真金鑰，真雲端模型清單＋回答實測；未提供前明示未跑。
+- [x] 3.2 新卡、PR首屏與#16 follow-up同步；負責人自行推送後建立PR。
+- [x] 3.3 啟動網頁讓使用者填真金鑰，真雲端模型清單＋回答實測；未提供前明示未跑。
+
+## 交付核對（2026-10-07）
+
+PR [#19](https://github.com/yue083139/hybrid_agent/pull/19) 已合併，提案及實作雙通道回驗 CLEARED。該 PR「dev 可用性與前置PR整理完成」記錄真模型清單 HTTP 200，正式 OpenAI 回答 HTTP 200／SAFE／CLOUD／gpt-4.1-nano／answer_nonempty=true／8.75 秒。3.2、3.3 已完成；工具無瀏覽器的視覺驗收限制留在 web-console。Gemini／Claude 已由 PR #20 交付，多輪歷史與模型分組仍為新草案。
+
+完整 PR 提交、主規格同步與保留事項見 `docs/reports/2026-10-07-openspec-status-closeout.md`。

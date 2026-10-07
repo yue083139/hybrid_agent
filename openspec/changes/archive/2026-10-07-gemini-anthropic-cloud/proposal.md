@@ -1,6 +1,6 @@
 # Gemini／Claude 雲端接線提案（v0.1）
 
-檔位：S；主人：@yue083139；狀態：提案紅隊與架構均 CLEARED，契約已批准；實作驗收中。
+檔位：S；主人：@yue083139；狀態：提案與實作回驗閉環、PR #20 已合併、三家回答已驗通，已歸檔（2026-10-07）。
 負責人2026-10-05原話：「批准」，承接本卡 contract-delta.md 四項契約擴充與相應接線實作。
 
 ## 首屏決策摘要
@@ -51,3 +51,9 @@ gateway providers、app、型別、架構測試，前端 App／api／SettingsPag
 
 提案／實作各一輪紅隊與架構；先紅測試後實作；`make gate` 全量、前端 build、本機 HTTP 實錄。
 真回答需使用者在本機設定頁填金鑰，不透過聊天；未跑不認綠。既有 #16 分類門檻 follow-up 主人 @yue083139，本卡不擴張先前豁免為新卡全量綠。
+
+## 最新狀態（2026-10-07）
+
+PR [#20](https://github.com/yue083139/hybrid_agent/pull/20) 已合併。PR [#21](https://github.com/yue083139/hybrid_agent/pull/21) 的產品驗收明載「使用者已打通三家金鑰與回答」，Claude 修復後真線路 HTTP 200；[issue #18 收尾紀錄](https://github.com/yue083139/hybrid_agent/issues/18#issuecomment-6033613050) 確認供應商接線已交付。據此完成 3.3、3.4 的交付與使用者實測任務；未補造逐個模型或所有錯誤案例的瀏覽器實錄，M-035／M-039 保留 partial。分類評估與 Gemini 搜尋條款處置仍由 @yue083139 承接。
+
+本卡按已批准的交付範圍歸檔；前文為各階段歷史實錄，未跑與 FAIL 不回填為 PASS。

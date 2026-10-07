@@ -20,5 +20,11 @@
 
 - [x] 3.1 make gate／make gate-pr 與獨立 make gate-eval、前端 build、本機 HTTP 同源整合已實跑；gate-pr 綠，評估紅並依歸因記錄於 verification.md。
 - [x] 3.2 實作雙通道回驗：初輪紅隊與架構發現診斷輸出問題並修復；紅隊／架構定點回驗均 CLEARED，永久負例與結果見 implementation-review.md、verification.md。
-- [ ] 3.3 負責人自行 push 後建立 PR 回 dev；終審由負責人。
-- [ ] 3.4 使用者本機網頁填金鑰後驗真模型與回答；未跑保持 partial。
+- [x] 3.3 負責人自行 push 後建立 PR 回 dev；終審由負責人。
+- [x] 3.4 使用者本機網頁填金鑰後驗真模型與回答；未跑保持 partial。
+
+## 交付核對（2026-10-07）
+
+PR [#20](https://github.com/yue083139/hybrid_agent/pull/20) 已合併。PR [#21](https://github.com/yue083139/hybrid_agent/pull/21) 的產品驗收明載「使用者已打通三家金鑰與回答」，Claude 修復後真線路 HTTP 200；[issue #18 收尾紀錄](https://github.com/yue083139/hybrid_agent/issues/18#issuecomment-6033613050) 確認供應商接線已交付。據此完成 3.3、3.4 的交付與使用者實測任務；未補造逐個模型或所有錯誤案例的瀏覽器實錄，M-035／M-039 保留 partial。分類評估與 Gemini 搜尋條款處置仍由 @yue083139 承接。
+
+完整 PR 提交、主規格同步與保留事項見 `docs/reports/2026-10-07-openspec-status-closeout.md`。

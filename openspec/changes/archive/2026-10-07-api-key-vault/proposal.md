@@ -1,6 +1,6 @@
 # api-key-vault — 雲端 API 金鑰的加密保管（v0.2）
 
-檔位：**S**（憑證加密、保管、顯示）｜主人：@yue083139｜狀態：提案輪已評（兩路 NOT CLEARED），v0.2 改稿｜依賴：`risk-gate-mvp` 的 `contracts/openapi.yaml` v0.1（本卡在其上加 `/v1/keys`）、全域來源檢查（該卡 D11）與 422 處理器（D12）
+檔位：**S**（憑證加密、保管、顯示）｜主人：@yue083139｜狀態：提案與實作回驗閉環，PR #19 整合交付，已歸檔（2026-10-07）｜依賴：`risk-gate-mvp` 的 `contracts/openapi.yaml` v0.1（本卡在其上加 `/v1/keys`）、全域來源檢查（該卡 D11）與 422 處理器（D12）
 
 ## 首屏決策摘要
 
@@ -44,3 +44,9 @@
 真 HTTP 合成實錄 `probes/results/2026-10-04-vault-endpoint-live.json`：同源 PUT 200、GET 200、行程重啟後 GET 200 且 configured true、異站 Origin 403、DELETE 204 後 configured false。SQLite 連線明確關閉，暫存庫於探針結束清理；未動真 OS 金鑰。
 
 實作評審：紅隊初審 CLEARED；架構提出跨供應商密文移植重要問題，主 agent 複核 `1 failed, 3 deselected` 後以 D2 供應商綁定修復；原架構及紅隊回驗均 `20 passed, 1 warning`、`CLEARED`。負責人終審與合併態門禁待執行。
+
+## 最新狀態（2026-10-07）
+
+PR [#12](https://github.com/yue083139/hybrid_agent/pull/12) 為 CLOSED；其 head `2b758565d48dc694f498d20983095f9fcd2360f5` 已完整包含於 PR [#19](https://github.com/yue083139/hybrid_agent/pull/19) 的合併提交。`git merge-base --is-ancestor <head> 3ec269b` 退出 0；負責人裁「19可合，看一下前面的pr有沒有需要關閉或修改的」。金鑰庫交付已完成，macOS／Linux 未探針的歷史限制與 503 退路保留。
+
+本卡按已批准的交付範圍歸檔；前文為各階段歷史實錄，未跑與 FAIL 不回填為 PASS。

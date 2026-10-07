@@ -1,6 +1,6 @@
 # prompt-injection-layer — 提示注入防線：規則層注入特徵＋本地注入偵測器（v0.2）
 
-檔位：**S**（風險分級口徑：新增判定層、合併表新增列、出境路徑多一道閘）｜主人：@yue083139｜狀態：提案輪已評（紅隊 1B/2M/2m、架構 0B/2M/3m），v0.2 兩路回驗 CLEARED、提案定稿；未決 1 負責人 2026-10-04 重新確認「維持規則＋偵測器」；實作中｜依賴：`risk-gate-mvp`（合併表、規則層、Ollama 用戶端）、`masked-prompt-tuning`（`classifier_prompt`，已合入 dev `2fe15fd`）；**歸檔順序：`risk-gate-mvp` → `masked-prompt-tuning` → 本卡**｜來源：`masked-prompt-tuning` design D1 被證偽後，負責人 2026-10-04 裁「本卡收斂＋另開注入卡」；方案由負責人 2026-10-04 選定「規則 v2＋偵測器」
+檔位：**S**（風險分級口徑：新增判定層、合併表新增列、出境路徑多一道閘）｜主人：@yue083139｜狀態：提案輪已評（紅隊 1B/2M/2m、架構 0B/2M/3m），v0.2 兩路回驗 CLEARED、提案定稿；未決 1 負責人 2026-10-04 重新確認「維持規則＋偵測器」；模組已交付並歸檔（2026-10-07）｜依賴：`risk-gate-mvp`（合併表、規則層、Ollama 用戶端）、`masked-prompt-tuning`（`classifier_prompt`，已合入 dev `2fe15fd`）；**歸檔順序：`risk-gate-mvp` → `masked-prompt-tuning` → 本卡**｜來源：`masked-prompt-tuning` design D1 被證偽後，負責人 2026-10-04 裁「本卡收斂＋另開注入卡」；方案由負責人 2026-10-04 選定「規則 v2＋偵測器」
 
 ## 首屏決策摘要
 
@@ -101,3 +101,9 @@ gate-secrets: 0 findings
 Totals: 6 passed, 0 failed (6 items)
 ```
 （warning 為既有 `test_healthz` 的 starlette TestClient 棄用提示，非本卡引入。）
+
+## 最新狀態（2026-10-07）
+
+PR [#5](https://github.com/yue083139/hybrid_agent/pull/5) 已合併，負責人裁「維持規則＋偵測器」。本卡模組驗收與雙通道回驗已閉環；呼叫端由 PR #11／#19 整合。英文缺口已由 PR #9 接手，完整安全門檻仍由 active 的 risk-gate-mvp 與 #16 追蹤。
+
+本卡按已批准的交付範圍歸檔；前文為各階段歷史實錄，未跑與 FAIL 不回填為 PASS。

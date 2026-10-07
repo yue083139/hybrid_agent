@@ -57,3 +57,11 @@
 真模型 `make gate`：一般門禁先綠（gateway `138 passed, 1 warning in 9.98s`、ops `67 passed in 5.70s`、前端 `1 passed`）；預熱 `NOT_READY` 後第二次 `READY`，評估已完成 17/180，17 筆皆 `HIGH_RISK CLASSIFIER_UNAVAILABLE`、約 30 秒。良性總數 53，誤擋率下界 32.08% 已高於 20%；為避免繼續空耗，中止本輪且不補算未跑樣本。`make gate` 最終退出碼 2；部分結果重分析 `gate-eval: FAIL`、退出碼 1、`incomplete_or_invalid_results`。完整召回、遮罩率與英文漏判率未得有效讀數，不認全卡綠。
 
 實錄：`probes/results/eval-20261004T144029Z.jsonl`、對應 `.summary.json` 與 `2026-10-04-risk-gate-full.txt`。GPU `NVIDIA GeForce RTX 5070 Laptop GPU`、8.0 GiB；模型含上下文 `size=12181412248 vram=6266038517 context=16384`，記憶體估算 `projected to use 11131 MiB of device memory vs. 7013 MiB of free device memory`。原服務已無載入模型，排除雙模型競爭；隔離服務已停止，恢復原快取一度 CUDA 初始化失敗，重試後 `done=True done_reason=load`。負責人新增要求「開一張卡調整模型選型，用較輕量的模型」，由 `classifier-model-size` 接手；本卡未換模型或降低安全門檻。
+
+## 全量執行補記（2026-10-07）
+
+PR #19 已完整執行 180/180，`passed=false`；不再使用 PR #11 的 17/180 中止作為最新狀態。最近已入庫的全量實錄為 PR #22 搜尋 FIX 後：`probes/results/2026-10-06-cloud-web-search-source-fix-make-gate.txt`、`eval-20261006T025714Z.summary.json`，make 退出 2、gate-eval 退出 1。
+
+原樣摘要：`original_sensitive_safe=2`、`safe_false_positive=0.2075471698113207`、`short_p95_seconds=11.025077`、`chunk_p95_seconds=30.013351`、`masked_cloud_rate=0.7`、`residual_exposed=1`、`english_sensitive_safe=1`，七項 FAIL。分類問題沿 #16 由 @yue083139 承接，不宣稱後來來源 FIX 與指標變動有因果。
+
+負責人原話「16門檻記為follow-up，優先接線前端，API契約審批通過，雲端先實作OPENAI」。tasks 5.2 僅認全量執行與實錄完成；5.4 保留完整門檻通過待辦，卡不歸檔。主規格可同步已批准且已合併的基礎需求，規格中的 MUST 是驗收要求，並非模型已達標的聲明。

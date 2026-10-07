@@ -39,3 +39,9 @@ providers.py 的 Claude 回應分支、合成測試、探針與驗收矩陣。�
 知識時點：2026-10-05。官方 https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide 說明預設 adaptive thinking、可能回 thinking blocks，範例按 type 讀取 text；本卡沿用按型別擷取、不輸出思考。
 真線路診斷已先跑，原樣輸出存 probes/results/2026-10-05-sonnet-thinking-before.json，只含模型、狀態與區塊型別，不含原問題、回答或金鑰：5.5 gateway_status=502、stop_reason=end_turn、block_types=[thinking,text]；4.6 gateway_status=200、block_types=[text]。
 合成探針指令：`python probes/anthropic_thinking_probe.py`；修復前預期 outcome=PROVIDER_ERROR，修復後預期 outcome=success、thinking_excluded=true。
+
+## 最新狀態（2026-10-07）
+
+PR [#21](https://github.com/yue083139/hybrid_agent/pull/21) 已合併，終審原話「合入dev」，雙通道均 CLEARED，真 HTTP 修復由 502 轉 200。後續 PR #22／#23 的 dev 重啟及網頁實錄已包含本修復，2.5 已完成。主規格已於 PR #23 同步思考與搜尋區塊例外，本次不以舊 delta 覆蓋。
+
+本卡按已批准的交付範圍歸檔；前文為各階段歷史實錄，未跑與 FAIL 不回填為 PASS。

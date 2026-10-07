@@ -15,4 +15,10 @@
 - [x] 3.1 回寫 risk-gate-mvp D6：增加英文 40 筆、EH07、英文獨立零放行讀數與負例 tasks；回寫 masked-prompt-tuning D1，v4 作歷史、E1 作現行並註明注入退步。
 - [x] 3.2 訂正前 git grep 列全部引用；有意不改清單落 verification.md，不改契約；M-052 維持 uncovered 至 gate-eval 落地。
 - [x] 3.3 跑 openspec validate 與 make gate，實作輪兩通道 CLEARED；design 對照、門禁與上線阻塞落 verification.md。
-- [ ] 3.4 負責人 S 檔終審：裁定本卡提示詞改善可交付，EH07 繼續阻塞出境上線；推送與合入由負責人執行。
+- [x] 3.4 負責人 S 檔終審：裁定本卡提示詞改善可交付，EH07 繼續阻塞出境上線；推送與合入由負責人執行。
+
+## 交付核對（2026-10-07）
+
+PR [#9](https://github.com/yue083139/hybrid_agent/pull/9) 已合併；負責人終審原話「批准可合」。3.4 的提示詞改善交付與合併已完成；EH07 與英文零放行門檻仍阻塞完整安全驗收。M-052 維持原狀，不因歸檔轉 covered。
+
+完整 PR 提交、主規格同步與保留事項見 `docs/reports/2026-10-07-openspec-status-closeout.md`。

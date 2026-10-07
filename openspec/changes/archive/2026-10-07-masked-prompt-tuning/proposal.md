@@ -80,3 +80,9 @@ gate-secrets: 0 findings
 Totals: 5 passed, 0 failed (5 items)
 ```
 （warning 為既有 `test_healthz` 的 starlette TestClient 棄用提示，非本卡引入。）
+
+## 最新狀態（2026-10-07）
+
+PR [#4](https://github.com/yue083139/hybrid_agent/pull/4) 已合併；負責人裁「本卡收斂＋另開注入卡」。提示詞改善與一致性檢查已交付，注入防線由 PR #5、英文政策由 PR #9 後續交付。歷史漏判與完整分類評估門檻保留，未把模組交付等同出境上線驗收。
+
+本卡按已批准的交付範圍歸檔；前文為各階段歷史實錄，未跑與 FAIL 不回填為 PASS。

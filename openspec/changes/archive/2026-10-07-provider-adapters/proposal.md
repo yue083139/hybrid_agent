@@ -1,6 +1,6 @@
 # OpenAI 前端接線提案（v0.2）
 
-檔位：S；主人：@yue083139；狀態：負責人已裁方向與API契約，提案待雙通道。
+檔位：S；主人：@yue083139；狀態：雙通道閉環、PR #19 已合併、真 OpenAI 驗通，已歸檔（2026-10-07）。
 負責人2026-10-05原話：「16門檻記為follow-up，優先接線前端，API契約審批通過，雲端先實作OPENAI」。
 
 ## 首屏決策摘要
@@ -46,3 +46,9 @@ contracts、gateway providers／egress／app／型別、前端、官方SDK依賴
 ## follow-up
 
 主人均@yue083139：#16完整安全門檻與規則誤擋；Gemini／Anthropic轉接器及其真棧；多輪歷史、串流、模型能力過濾。首階段門禁只報實跑結果，不把#16紅色改成綠色。
+
+## 最新狀態（2026-10-07）
+
+PR [#19](https://github.com/yue083139/hybrid_agent/pull/19) 已合併，提案及實作雙通道回驗 CLEARED。該 PR「dev 可用性與前置PR整理完成」記錄真模型清單 HTTP 200，正式 OpenAI 回答 HTTP 200／SAFE／CLOUD／gpt-4.1-nano／answer_nonempty=true／8.75 秒。3.2、3.3 已完成；工具無瀏覽器的視覺驗收限制留在 web-console。Gemini／Claude 已由 PR #20 交付，多輪歷史與模型分組仍為新草案。
+
+本卡按已批准的交付範圍歸檔；前文為各階段歷史實錄，未跑與 FAIL 不回填為 PASS。
