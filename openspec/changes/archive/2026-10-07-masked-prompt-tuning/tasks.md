@@ -25,3 +25,9 @@
 
 - [x] 4.1 `make gate-pr` 原樣輸出入 proposal「實錄結果」
 - [x] 4.2 PR 首屏「design 決策 → 實作落點」對照表，自報偏離
+
+## 交付核對（2026-10-07）
+
+PR [#4](https://github.com/yue083139/hybrid_agent/pull/4) 已合併；負責人裁「本卡收斂＋另開注入卡」。提示詞改善與一致性檢查已交付，注入防線由 PR #5、英文政策由 PR #9 後續交付。歷史漏判與完整分類評估門檻保留，未把模組交付等同出境上線驗收。
+
+完整 PR 提交、主規格同步與保留事項見 `docs/reports/2026-10-07-openspec-status-closeout.md`。

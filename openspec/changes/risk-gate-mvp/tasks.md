@@ -11,7 +11,7 @@
 - [x] 1.1 `eval/acceptance/matrix.yaml` 新增 M-010 分級、M-011 遮罩不含原片段、M-012 故障不出境、M-013 單一咽喉點、M-014 延遲、M-015 評估集門檻、M-016 全域來源檢查、M-017 422 不回顯
 - [x] 1.2 寫 `contracts/openapi.yaml` v0.1（含 `/v1/keys*`；欄位命名 N1–N9 見檔頭，負責人 2026-10-04 批准）
 - [x] 1.3 寫評估集 `eval/risk-set/cases.jsonl`（全合成，筆數配比見 design D6）與 `ops/gate_eval.py`，`make gate-eval` 掛進 `make gate`
-- [x] 1.3a 依 classifier-english-coverage D3 增加英文 40 筆（總數 180）、獨立英文敏感判 SAFE = 0 門檻；EH07 變異時總召回 98.97% 仍 FAIL。完整真模型未跑完，M-052 維持 uncovered。
+- [x] 1.3a 依 classifier-english-coverage D3 增加英文 40 筆（總數 180）、獨立英文敏感判 SAFE = 0 門檻；EH07 變異時總召回 98.97% 仍 FAIL。後續完整真模型已跑 180/180 但仍 FAIL，M-052 維持 uncovered。
 - [x] 1.4 先寫失敗的測試與九列合併表驗收已落在 test_rules_masking.py、test_merge_routing.py、test_egress_failclosed.py、test_risk_endpoints.py、test_origin_guard.py、test_architecture.py 與既有提示詞／偵測器測試；端點實作前 9 errors，評估門禁實作前 1 error。
 
 ## 2. 規則層
@@ -36,7 +36,9 @@
 ## 5. 驗證
 
 - [x] 5.1 架構測試兩次變異實錄（原樣輸出入 PR）
-- [ ] 5.2 `make gate` 全量（含 `gate-eval`）原樣輸出入 proposal「實錄結果」
+- [x] 5.2 `make gate` 全量（含 `gate-eval`）原樣輸出入 proposal「實錄結果」
 - [x] 5.3 PR 首屏「design 決策 → 實作落點」對照表已在 PR #11；本次評估實跑 FAIL，未放寬參數／門檻，原模型效能由 classifier-model-size 接手
 
-驗收補完批：評估集與 gate-eval 已落地；真模型 17/180 後中止且 FAIL，不認完整評估通過或出境上線綠，5.2 仍未完成；真雲端轉接器維持未實作的樁。
+- [ ] 5.4 完整安全與延遲門檻全部通過，才能結清 D6 與出境上線驗收；既有 #16 follow-up，主人 @yue083139。
+
+最新狀態（2026-10-07）：PR #11／#19 已交付風險 API 與呼叫端，三家真轉接器已由 PR #19／#20 接通。5.2 所需全量執行與實錄已由 PR #19 及後續搜尋卡補完（180/180、FAIL）；執行完成不等於門檻通過，因此新增 5.4 明列原 D6 尚未結清的驗收，保留本卡 active。原樣輸出與七項最新紅項見 proposal「全量執行補記」及收尾報告。

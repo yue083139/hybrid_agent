@@ -8,7 +8,7 @@
 - [x] 2.3 依契約實作設定頁
 - [x] 2.4 gateway 供應靜態檔；`make dev-web`（Vite 代理 `changeOrigin: true`）；`make test`／`make gate-pr` 納入前端
 - [x] 2.5 CI 加 Node 步驟
-- [ ] 2.6 **待 `api-key-vault` 實作 `/v1/keys*`** 真瀏覽器實錄：正式同源下設定頁 PUT／DELETE 金鑰非 403、開發代理下同（補 web-console 架構評審發現 1 的未實跑部分）
+- [ ] 2.6 **金鑰庫已由 PR #19 整合；仍缺指定的真瀏覽器實錄**：正式同源下設定頁 PUT／DELETE 金鑰非 403、開發代理下同（補 web-console 架構評審發現 1 的未實跑部分）
 - [ ] 3.1 負責人實測截圖（驗收 #4）；`make gate-pr` 原樣輸出入 proposal「實錄結果」
 
-第二階段：1.2 先跑紅（12 failed／1 passed），再實作；真棧與負責人實測不以合成測試代替。3.1 的門禁部分已跑綠，截圖仍待負責人與後端完成。
+第二階段：1.2 先跑紅（12 failed／1 passed），再實作；真棧與負責人實測不以合成測試代替。3.1 的門禁部分已跑綠，後端已接通，截圖仍待負責人；PR #19 的 HTTP 實測不替代 2.6 的瀏覽器 PUT／DELETE 或 3.1 截圖。

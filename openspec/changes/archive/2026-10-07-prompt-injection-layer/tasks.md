@@ -22,3 +22,9 @@
 
 - [x] 4.1 `make gate-pr` 原樣輸出入 proposal「實錄結果」
 - [x] 4.2 PR 首屏「design 決策 → 實作落點」對照表；followup `classifier-english-coverage`（主人 @yue083139）寫入首屏
+
+## 交付核對（2026-10-07）
+
+PR [#5](https://github.com/yue083139/hybrid_agent/pull/5) 已合併，負責人裁「維持規則＋偵測器」。本卡模組驗收與雙通道回驗已閉環；呼叫端由 PR #11／#19 整合。英文缺口已由 PR #9 接手，完整安全門檻仍由 active 的 risk-gate-mvp 與 #16 追蹤。
+
+完整 PR 提交、主規格同步與保留事項見 `docs/reports/2026-10-07-openspec-status-closeout.md`。

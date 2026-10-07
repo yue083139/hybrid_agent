@@ -75,3 +75,7 @@ Totals: 6 passed, 0 failed (6 items)
 負例：App 的 `aria-pressed` 改成恆為 false ⇒ `Tests  1 failed (1)`；gateway 靜態檔掛載移到路由前 ⇒ `FAILED tests/test_web_static.py::test_api_routes_not_shadowed_by_static_mount`；皆已還原。
 
 第二階段（2026-10-04）：依批准契約完成前端對話、設定與金鑰操作。design D1～D4 均無偏離；提案雙通道已閉環，架構的開發 Origin 發現已補固定埠及明確來源設定並由原通道回驗；實作紅隊與架構均 `CLEARED`。先寫測試跑紅 `12 failed | 1 passed (13)`，實作後 `16 passed (16)`；`make gate` 退出碼 0（gateway 75、ops 55、前端 16），build 退出碼 0。代理探針證明 Host 改寫、Origin 保留。原樣結果見 `probes/results/2026-10-04-web-console-phase2.txt`。真棧、負責人實測與雲端遮罩截圖仍待依賴卡；工具未提供瀏覽器（清單 `[]`），不以元件測試冒充瀏覽器實錄。Followup 主人 @yue083139：在後端與供應商完成後補 tasks 2.6、3.1。
+
+## 最新狀態（2026-10-07）
+
+PR #6／#10 已合併，金鑰庫與三家模型已由 PR #19／#20 接通。負責人後續三家回答與來源呈現實測不涵蓋 tasks 2.6 指定的正式同源及開發代理瀏覽器 PUT／DELETE，亦未取得 tasks 3.1 截圖；兩項保持待辦，本卡不歸檔。主人 @yue083139。

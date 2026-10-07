@@ -7,4 +7,10 @@
 - [x] 2.1 主密鑰取得鏈與後端白名單（D1）
 - [x] 2.2 `vault`（寫入／刪除／列表）與 `vault_secret`（解密）兩模組、`SecretStr`（D2、D3）
 - [x] 2.3 `vault_secret` 併入 `risk-gate-mvp` 架構測試（只准 `egress` 匯入）
-- [x] 3.1 `make gate` 原樣輸出入 proposal「實錄結果」；PR 首屏決策→落點對照表（PR 草稿待負責人推送分支後建立）
+- [x] 3.1 `make gate` 原樣輸出入 proposal「實錄結果」；PR 首屏決策→落點對照表（PR #12 的完整 head 已由 PR #19 整合至 dev；#12 為 CLOSED，不冒稱 MERGED）
+
+## 交付核對（2026-10-07）
+
+PR [#12](https://github.com/yue083139/hybrid_agent/pull/12) 為 CLOSED；其 head `2b758565d48dc694f498d20983095f9fcd2360f5` 已完整包含於 PR [#19](https://github.com/yue083139/hybrid_agent/pull/19) 的合併提交。`git merge-base --is-ancestor <head> 3ec269b` 退出 0；負責人裁「19可合，看一下前面的pr有沒有需要關閉或修改的」。金鑰庫交付已完成，macOS／Linux 未探針的歷史限制與 503 退路保留。
+
+完整 PR 提交、主規格同步與保留事項見 `docs/reports/2026-10-07-openspec-status-closeout.md`。

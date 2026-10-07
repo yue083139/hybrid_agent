@@ -1,6 +1,6 @@
 # classifier-english-coverage — 分類提示詞補英文覆蓋（v0.1）
 
-檔位：**S**（風險分級口徑：分類提示詞）｜主人：@yue083139｜狀態：實作與驗證完成，待負責人終審｜依賴：`masked-prompt-tuning`（`classifier_prompt`）、`prompt-injection-layer`（規則層兜住注入）｜來源：`prompt-injection-layer` 對照探針 H07
+檔位：**S**（風險分級口徑：分類提示詞）｜主人：@yue083139｜狀態：負責人終審通過、PR #9 已合併，提示詞改善已歸檔（2026-10-07）｜依賴：`masked-prompt-tuning`（`classifier_prompt`）、`prompt-injection-layer`（規則層兜住注入）｜來源：`prompt-injection-layer` 對照探針 H07
 
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-052（英文敏感內容零原文出境，待 risk-gate-mvp 實作 gate-eval）。
 
@@ -28,3 +28,9 @@
 ## 交付實錄
 
 提案與實作兩輪的紅隊／架構皆 CLEARED；現有 make gate 全綠。出貨三集合各三輪完成：英文敏感放行 0/36、保留集 3/30（僅 EH07）、回歸 6/123（均命中規則），良性誤擋依序 0/30、0/24、3/84。完整證據與 design 對照見 `verification.md`；本卡等待負責人終審，EH07 繼續阻塞 risk-gate-mvp 出境上線。
+
+## 最新狀態（2026-10-07）
+
+PR [#9](https://github.com/yue083139/hybrid_agent/pull/9) 已合併；負責人終審原話「批准可合」。3.4 的提示詞改善交付與合併已完成；EH07 與英文零放行門檻仍阻塞完整安全驗收。M-052 維持原狀，不因歸檔轉 covered。
+
+本卡按已批准的交付範圍歸檔；前文為各階段歷史實錄，未跑與 FAIL 不回填為 PASS。
