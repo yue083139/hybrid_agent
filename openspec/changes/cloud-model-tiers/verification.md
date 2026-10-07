@@ -53,7 +53,7 @@ Progress: 4/4 artifacts complete
 [x] tasks
 ```
 
-四件套與 task 0.1、0.2 完成不等於准入完成：契約批准、提案與實作評審、產品驗收及合併態 make gate 均未跑。
+契約已由負責人批准，提案雙通道已閉環；task 1～2 與 `gate-pr` 完成。task 3.1 負責人介面驗收與 usage／成本證據仍待完成；task 3.2 實作雙通道評審、合併態 `make gate` 尚未完成。
 
 ## 提案評審
 
@@ -71,7 +71,7 @@ Totals: 16 passed, 0 failed (16 items)
 gate-agents: 0 處漂移
 ```
 
-文件門禁綠；此段為提案階段紀錄，當時實作雙通道評審及產品全量門禁尚未跑。
+文件門禁綠；此段為提案階段紀錄。實作雙通道評審與產品全量門禁狀態見下文。
 
 ## task 1 紅燈基線
 
@@ -83,11 +83,28 @@ gate-agents: 0 處漂移
 ```text
 gateway 全套：434 passed in 31.71s
 gateway 目標／fail-closed／搜尋／路由：117 passed in 19.18s
-Web 全套：6 files passed，49 tests passed
+Web 全套：6 files passed，50 tests passed（新增重載期間停用送出的回歸測試）
 ESLint：退出碼 0
 TypeScript：退出碼 0
 Ruff：All checks passed!
 gate-pr：退出碼 0（gateway 434、ops 92、Web 49；繁中、秘密、OpenSpec、agents 門禁全綠）
 ```
 
-正式契約已落 `ReasoningEffort`、`ModelTier`、具名 `ProviderModel` 及可選 `Target.reasoning_effort`；舊請求省略強度仍維持既有語意。此處只證明 task 1～2，task 3 的三家產品真棧、負責人介面實測、S 檔實作雙通道評審及合併態 `make gate` 仍未跑。
+正式契約已落 `ReasoningEffort`、`ModelTier`、具名 `ProviderModel` 及可選 `Target.reasoning_effort`；舊請求省略強度仍維持既有語意。
+
+## task 3.1 產品真棧（部分完成）
+
+以隔離的暫時本機棧執行：Ollama `cloud.disabled=true`、gateway `/readyz=ok`，再由正式 `/v1/chat` 送合成問題。安全 metadata 原樣存於 `probes/results/2026-10-07-cloud-model-tiers-product-stack.json`；未保存問題、回答本文、來源網址或憑證。
+
+| 選取 | 模型／設定 | 路由 | 延遲 | 來源 | 結果 |
+|---|---|---|---:|---:|---|
+| 主力 | OpenAI `gpt-6.1-sol`／medium | SAFE → CLOUD | 19,804 ms | 20 | passed |
+| 主力 | Gemini `gemini-3.8-flash`／medium | SAFE → CLOUD | 25,602 ms | 0 | passed；本次不可宣稱產品搜尋成功 |
+| 主力 | Anthropic `claude-sonnet-5-5`／medium | SAFE → CLOUD | 13,817 ms | 0 | passed；本次不可宣稱產品搜尋成功 |
+| 其他（封存） | OpenAI `gpt-4o-mini`／省略 effort | SAFE → CLOUD | 10,895 ms | 11 | passed |
+
+三家主力成本沿用 task 0.1 同模型、同 medium 探針估算：OpenAI 約 US$0.01853、Gemini 約 US$0.00241、Anthropic 約 US$0.03442。產品回應不含 token usage，因此不能為本次四筆各自重算成本，封存模型本次成本記為不可觀測；此缺口與負責人 Web 模型切換／收合實測尚未完成，故 task 3.1 暫不勾選。
+
+## S 檔實作紅隊首輪與修復
+
+紅隊回報 `NOT CLEARED(0B/1M/0m)`：重載期間 `models` 暫時為 null，但舊 `cloudModel` 仍啟用送出，請求會漏掉主力 `medium`。回報原文存於 `implementation-review-red.review-red.md`。新增 `ModelSelection.test.tsx` 測試後，未修正時輸出 `1 failed, 3 passed`，失敗判據為重載期間送出按鈕未停用；修正後目標測試 `4 passed`，全 Web `50 passed`，ESLint 與 TypeScript 均退出碼 0。藥方為送出按鈕要求目前選取仍存在於當前模型 metadata；後續回驗與 commit 見 task 3.2 實錄。

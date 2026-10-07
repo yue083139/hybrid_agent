@@ -26,6 +26,7 @@ export default function App() {
   const [entries, setEntries] = useState<{ message: string; result?: ChatResponse; error?: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const targetModel = provider === "ollama" ? model : cloudModel;
+  const cloudSelectionReady = provider === "ollama" || Boolean(models?.some((item) => item.id === targetModel));
   useEffect(() => {
     if (page !== "chat" || provider === "ollama") return;
     let active = true;
@@ -108,7 +109,7 @@ export default function App() {
             </div>}
             <label htmlFor="message">訊息</label>
             <textarea id="message" value={message} onChange={(e) => setMessage(e.target.value)} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
-            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="submit" disabled={busy || !message.trim() || !targetModel}>{busy ? "處理中…" : "送出訊息"}</button></div>
+            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="submit" disabled={busy || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
           </form>
         </>}
       </main>

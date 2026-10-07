@@ -49,3 +49,18 @@ test("只有封存模型時不自動套 medium 且禁止送出", async () => {
   expect(await screen.findByText("沒有合格主力模型")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "送出訊息" })).toBeDisabled();
 });
+
+test("重載期間不得以舊選項省略 medium 送出", async () => {
+  render(<App />);
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
+  const modelSelect = await screen.findByLabelText("OpenAI 模型");
+  expect(modelSelect).toHaveValue("openai-primary");
+  await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
+  let resolve!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+  await userEvent.click(screen.getByRole("button", { name: "重新載入模型" }));
+  expect(screen.getByRole("button", { name: "送出訊息" })).toBeDisabled();
+  expect(fetch).not.toHaveBeenCalledWith("/v1/chat", expect.anything());
+  await act(async () => resolve(json(list("openai"))));
+  expect(screen.getByRole("button", { name: "送出訊息" })).toBeEnabled();
+});

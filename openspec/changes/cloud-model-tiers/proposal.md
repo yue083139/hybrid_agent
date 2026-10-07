@@ -2,7 +2,7 @@
 
 版本：v0.2
 
-檔位：S（推理設定需擴充凍結契約）；主人：@yue083139；狀態：提案雙通道閉環、契約 v0.2 已批准，待先寫驗收。
+檔位：S（推理設定需擴充凍結契約）；主人：@yue083139；狀態：提案雙通道閉環、契約 v0.2 已批准、task 1～2 實作完成；task 3.1 負責人介面驗收待完成，task 3.2 實作評審與合併態門禁進行中。
 評審閉環否：是（紅隊＋架構皆 CLEARED）；測試與門禁綠否：見 verification.md。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-070、M-071、M-072，初始 uncovered。
 
@@ -37,7 +37,7 @@
 
 ## Impact
 
-前端模型控制、gateway 模型 metadata／轉接器、聊天與模型清單契約、驗收矩陣。依賴既有三家供應商接線；可先於會話卡完成。此次僅立卡，不修改契約或產品程式。
+前端模型控制、gateway 模型 metadata／轉接器、聊天與模型清單契約、驗收矩陣。依賴既有三家供應商接線；已落地批准契約與產品實作，task 3 收尾尚未完成。
 
 ## 驗收與開工條件
 
@@ -48,4 +48,4 @@
 | 判定故障不出境 | `uv run --project services/gateway pytest -q services/gateway/tests/test_egress_failclosed.py` | passed；雲端呼叫 0 次 |
 | 合併態驗證 | `make gate` | 所有目標退出 0，評估集通過 |
 
-以上新增測試尚未存在。先完成三家模型清單與 medium 探針、原樣輸出、預設能力表，再按 S 檔跑提案雙通道一輪，取得契約批准；實作前先寫紅測試。
+task 1 紅測試與未實作失敗輸出已保存；task 2 實作與 `gate-pr` 已通過。task 3.1 尚待負責人介面操作確認及成本證據補齊；task 3.2 須完成 S 檔雙通道實作評審與合併態 `make gate`。
