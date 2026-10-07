@@ -1,6 +1,6 @@
 # 立卡證據與驗證
 
-日期：2026-10-07。範圍：需求卡與矩陣；沒有實作、沒有改凍結契約、沒有消耗評審輪次。
+日期：2026-10-07。範圍：提案、批准後的正式契約與 task 1～2 產品實作；尚未進入 task 3 真棧與實作評審。
 
 ## 倉內現況
 
@@ -71,4 +71,23 @@ Totals: 16 passed, 0 failed (16 items)
 gate-agents: 0 處漂移
 ```
 
-文件門禁綠；雙通道評審及產品全量門禁未跑，不宣稱兩卡可開工或可合入。
+文件門禁綠；此段為提案階段紀錄，當時實作雙通道評審及產品全量門禁尚未跑。
+
+## task 1 紅燈基線
+
+- gateway：`4 failed, 37 passed`；失敗來自尚無能力 schema、`reasoning_effort` 參數與三家映射，原樣摘要存於 `probes/results/2026-10-07-cloud-model-tiers-red-gateway.txt`。
+- Web：`3 failed`；失敗來自主力未自動選取、競態後未選新廠商主力及未顯示無合格主力，原樣摘要存於 `probes/results/2026-10-07-cloud-model-tiers-red-web.txt`。
+
+## task 2 綠燈實錄
+
+```text
+gateway 全套：434 passed in 31.71s
+gateway 目標／fail-closed／搜尋／路由：117 passed in 19.18s
+Web 全套：6 files passed，49 tests passed
+ESLint：退出碼 0
+TypeScript：退出碼 0
+Ruff：All checks passed!
+gate-pr：退出碼 0（gateway 434、ops 92、Web 49；繁中、秘密、OpenSpec、agents 門禁全綠）
+```
+
+正式契約已落 `ReasoningEffort`、`ModelTier`、具名 `ProviderModel` 及可選 `Target.reasoning_effort`；舊請求省略強度仍維持既有語意。此處只證明 task 1～2，task 3 的三家產品真棧、負責人介面實測、S 檔實作雙通道評審及合併態 `make gate` 仍未跑。

@@ -221,12 +221,22 @@ components:
         provider: { $ref: "#/components/schemas/CloudProvider" }
         models:
           type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [id]
-            properties:
-              id: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
+          items: { $ref: "#/components/schemas/ProviderModel" }
+    ProviderModel:
+      type: object
+      additionalProperties: false
+      required: [id, tier, supported_reasoning_efforts, default_reasoning_effort]
+      properties:
+        id: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
+        tier: { $ref: "#/components/schemas/ModelTier" }
+        supported_reasoning_efforts:
+          type: array
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ReasoningEffort" }
+        default_reasoning_effort:
+          anyOf:
+            - { $ref: "#/components/schemas/ReasoningEffort" }
+            - { type: "null" }
     ProviderConnection:
       type: object
       additionalProperties: false
@@ -267,12 +277,24 @@ components:
           type: string
           pattern: "^[A-Za-z0-9._:-]{1,128}$"
           description: 供應商的模型 ID；不經判定、部分供應商拼入網址路徑，故限字元集（N13）；清單由 provider-adapters 卡提供
+        reasoning_effort:
+          anyOf:
+            - { $ref: "#/components/schemas/ReasoningEffort" }
+            - { type: "null" }
+          default: null
+          description: 省略或 null 維持既有語意；非 null 必須列在所選模型的支援集合
     Provider:
       type: string
       enum: [openai, gemini, anthropic, ollama]
     CloudProvider:
       type: string
       enum: [openai, gemini, anthropic]
+    ReasoningEffort:
+      type: string
+      enum: [low, medium, high]
+    ModelTier:
+      type: string
+      enum: [primary, other]
     Level:
       type: string
       enum: [SAFE, SENSITIVE, HIGH_RISK]

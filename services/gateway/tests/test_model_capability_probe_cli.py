@@ -1,6 +1,12 @@
+import importlib.util
 import json
+from pathlib import Path
 
-from probes import cloud_model_capability_probe as cli
+PROBE = Path(__file__).resolve().parents[3] / "probes" / "cloud_model_capability_probe.py"
+SPEC = importlib.util.spec_from_file_location("cloud_model_capability_probe", PROBE)
+assert SPEC is not None and SPEC.loader is not None
+cli = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(cli)
 
 KEY = "sk-" + "0" * 40
 

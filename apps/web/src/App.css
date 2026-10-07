@@ -33,6 +33,9 @@ h2 { font-size: 1rem; font-weight: 600; }
 .reason { color: #a8b7c8; font-size: .85rem; }
 mark { background: #68572c; color: #fff0bf; border-radius: 3px; }
 .model-controls { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; margin-bottom: 1rem; }
+.other-models { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .2s ease, opacity .2s ease; }
+.other-models > div { min-height: 0; overflow: hidden; }
+.other-models[data-expanded="true"] { grid-template-rows: 1fr; opacity: 1; }
 .actions { display: flex; align-items: center; justify-content: space-between; gap: .65rem; margin-top: 1rem; }
 .keys-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .key-card { min-width: 0; margin: 0; }
@@ -42,3 +45,4 @@ legend { padding: 0 .4rem; font-weight: 600; }
 dl { display: grid; grid-template-columns: 8rem 1fr; }
 dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .app-shell { padding: 1rem; } .keys-grid, .model-controls { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }

@@ -1,0 +1,51 @@
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
+import App from "./App";
+
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+const list = (provider: string) => ({ provider, models: [
+  { id: `${provider}-primary`, tier: "primary", supported_reasoning_efforts: ["medium"], default_reasoning_effort: "medium" },
+  { id: `${provider}-other`, tier: "other", supported_reasoning_efforts: [], default_reasoning_effort: null },
+] });
+
+beforeEach(() => vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
+  if (path.endsWith("/models")) return json(list(path.split("/")[3]));
+  if (path === "/v1/chat") return json({ answer: "合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: JSON.parse(init!.body as string).target.provider, sources: [] });
+  return json({ keys: [] });
+})));
+afterEach(() => vi.unstubAllGlobals());
+
+test("主力自動選 medium，其他模型預設收合並可由鍵盤展開", async () => {
+  render(<App />);
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
+  expect(await screen.findByLabelText("OpenAI 模型")).toHaveValue("openai-primary");
+  const toggle = screen.getByRole("button", { name: "其他模型（封存）" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("option", { name: "openai-other" })).not.toBeInTheDocument();
+  await userEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("option", { name: "openai-other" })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
+  await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
+  expect(fetch).toHaveBeenLastCalledWith("/v1/chat", expect.objectContaining({ body: JSON.stringify({ message: "合成問題", target: { provider: "openai", model: "openai-primary", reasoning_effort: "medium" } }) }));
+});
+
+test("舊廠商延遲清單不得覆蓋新廠商主力", async () => {
+  let resolve!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+  render(<App />);
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "gemini");
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "anthropic");
+  expect(await screen.findByLabelText("Claude（Anthropic） 模型")).toHaveValue("anthropic-primary");
+  await act(async () => resolve(json(list("gemini"))));
+  expect(screen.getByLabelText("Claude（Anthropic） 模型")).toHaveValue("anthropic-primary");
+});
+
+test("只有封存模型時不自動套 medium 且禁止送出", async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(json({ provider: "openai", models: [list("openai").models[1]] }));
+  render(<App />);
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
+  expect(await screen.findByText("沒有合格主力模型")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "送出訊息" })).toBeDisabled();
+});

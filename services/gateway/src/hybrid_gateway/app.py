@@ -23,7 +23,6 @@ from hybrid_gateway.models import (
     ClassifyResponse,
     CloudProvider,
     ProviderConnection,
-    ProviderModel,
     ProviderModels,
 )
 from hybrid_gateway.ollama_client import OllamaClient
@@ -79,9 +78,9 @@ def create_app(
 
     @app.get("/v1/providers/{provider}/models", response_model=ProviderModels)
     async def provider_models(provider: CloudProvider, response: Response):
-        ids = await provider_metadata(provider, vault=app.state.vault)
+        models = await provider_metadata(provider, vault=app.state.vault)
         response.headers["Cache-Control"] = "no-store"
-        return ProviderModels(provider=provider, models=[ProviderModel(id=value) for value in ids])
+        return ProviderModels(provider=provider, models=models)
 
     @app.post("/v1/providers/{provider}/test", response_model=ProviderConnection)
     async def provider_test(provider: CloudProvider, request: Request, response: Response):

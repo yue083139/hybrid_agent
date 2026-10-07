@@ -1,0 +1,19 @@
+指令：
+C:\Users\user\AppData\Local\Temp\hybrid-agent-cloud-model-tiers-venv\Scripts\python.exe -m pytest -q -p no:cacheprovider --basetemp=C:\Users\user\AppData\Local\Temp\hybrid-agent-cloud-model-tiers-pytest services/gateway/tests/test_model_selection.py services/gateway/tests/test_egress_failclosed.py
+
+結束碼：1
+
+FFFF.....................................                                [100%]
+================================== FAILURES ===================================
+ProviderModel 拒絕尚未存在的 tier、supported_reasoning_efforts、default_reasoning_effort 欄位。
+Target 尚未拒絕不支援的 reasoning_effort。
+TypeError: call_provider() got an unexpected keyword argument 'reasoning_effort'
+AttributeError: module 'hybrid_gateway.providers' has no attribute 'reasoning_parameters'
+
+=========================== short test summary info ===========================
+FAILED services/gateway/tests/test_model_selection.py::test_contract_models_and_exact_curated_defaults
+FAILED services/gateway/tests/test_model_selection.py::test_ollama_and_unsupported_effort_are_rejected
+FAILED services/gateway/tests/test_model_selection.py::test_openai_medium_is_sent_as_reasoning_effort
+FAILED services/gateway/tests/test_model_selection.py::test_additional_provider_medium_mapping_is_declared[gemini-gemini-3.8-flash]
+FAILED services/gateway/tests/test_model_selection.py::test_additional_provider_medium_mapping_is_declared[anthropic-claude-sonnet-5-5]
+4 failed, 37 passed in 17.22s

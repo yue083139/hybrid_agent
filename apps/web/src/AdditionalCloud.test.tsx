@@ -7,7 +7,7 @@ import { parseConnection, parseModels, type CloudProvider } from "./api";
 const names = { gemini: "Gemini", anthropic: "Claude（Anthropic）" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const key = "0".repeat(32);
-const models = (provider: CloudProvider) => ({ provider, models: [{ id: `${provider}-synthetic` }] });
+const models = (provider: CloudProvider) => ({ provider, models: [{ id: `${provider}-synthetic`, tier: "primary", supported_reasoning_efforts: [], default_reasoning_effort: null }] });
 const keys = { keys: ["openai", "gemini", "anthropic"].map((provider) => ({ provider, configured: false, last4: null, updated_at: null })) };
 
 beforeEach(() => {
@@ -62,7 +62,7 @@ test("跨家舊清單不覆寫，切換立即清空選型", async () => {
   await screen.findByRole("option", { name: "anthropic-synthetic" });
   await act(async () => resolve(json(models("gemini"))));
   expect(screen.queryByRole("option", { name: "gemini-synthetic" })).not.toBeInTheDocument();
-  expect(screen.getByLabelText("Claude（Anthropic） 模型")).toHaveValue("");
+  expect(screen.getByLabelText("Claude（Anthropic） 模型")).toHaveValue("anthropic-synthetic");
 });
 
 test("錯家的模型與連線回應不能通過驗證", () => {

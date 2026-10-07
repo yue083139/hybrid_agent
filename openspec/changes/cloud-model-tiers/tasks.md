@@ -8,13 +8,13 @@
 
 ## 1. 先寫驗收
 
-- [ ] 1.1 新增 ModelSelection.test.tsx，覆蓋兩區收合、減少動畫、鍵盤、主力預設、覆寫、失效模型、空清單及切廠商競態；保存尚未實作時的紅測試輸出。
-- [ ] 1.2 新增 test_model_selection.py，攔截三家上游參數驗證 medium、非法組合拒絕、工具相容性與錯誤不含金鑰；補判定器故障零雲端呼叫負例，保存紅測試輸出。
+- [x] 1.1 新增 ModelSelection.test.tsx，覆蓋兩區收合、減少動畫、鍵盤、主力預設、覆寫、失效模型、空清單及切廠商競態；保存尚未實作時的紅測試輸出。
+- [x] 1.2 新增 test_model_selection.py，攔截三家上游參數驗證 medium、非法組合拒絕、工具相容性與錯誤不含金鑰；補判定器故障零雲端呼叫負例，保存紅測試輸出。
 
 ## 2. 實作
 
-- [ ] 2.1 落批准契約、能力表、gateway 驗證與 egress 轉接；test_model_selection.py 及既有架構、搜尋、fail-closed 測試全部 passed。
-- [ ] 2.2 落前端主力／其他區、slide 與自動預設；ModelSelection.test.tsx、型別檢查及既有三家對話測試全部通過。
+- [x] 2.1 落批准契約、能力表、gateway 驗證與 egress 轉接；test_model_selection.py 及既有架構、搜尋、fail-closed 測試全部 passed。
+- [x] 2.2 落前端主力／其他區、slide 與自動預設；ModelSelection.test.tsx、型別檢查及既有三家對話測試全部通過。
 
 ## 3. 收尾
 
