@@ -20,11 +20,19 @@
 
 ### Requirement: 自動選用主力 medium
 
-系統 SHALL 在首次選擇及切換雲端廠商時，選取帳號可用、符合既有文字／工具能力且支援 medium 的最高優先主力模型。medium MUST 映射為 OpenAI `reasoning.effort`、Gemini `thinkingLevel`、Anthropic `output_config.effort`，不得拼接成虛構模型 ID 或直接透傳任意上游參數。使用者 SHALL 可在進階設定覆寫；同廠商重載清單時仍有效的覆寫 SHALL 被保留。
+系統 SHALL 以 localStorage 依廠商保存手選模型 ID，重新整理及切換雲端廠商時優先恢復帳號仍可用的偏好。沒有偏好或保存模型失效時 SHALL 選取帳號可用、符合既有文字／工具能力且支援 medium 的最高優先主力模型。medium MUST 映射為 OpenAI `reasoning.effort`、Gemini `thinkingLevel`、Anthropic `output_config.effort`，不得拼接成虛構模型 ID 或直接透傳任意上游參數。使用者 SHALL 可在進階設定覆寫；同廠商重載清單時仍有效的覆寫 SHALL 被保留。瀏覽器儲存 MUST 只含模型 ID，不得保存對話或憑證；儲存不可用時 SHALL 保留分頁內手選功能。
 
 #### Scenario: 切廠商後直接送訊息
 - **WHEN** 使用者切到有合格主力的廠商
 - **THEN** 無需再選模型即可送訊息，實際上游請求使用顯示的模型與經驗證的 medium 設定
+
+#### Scenario: 保存模型失效
+- **WHEN** 保存或目前選取的模型不在重新取得的帳號清單
+- **THEN** 允許回退同廠商可用主力並套其預設 medium；沒有主力時禁止送出並等待手選，不跨廠商或自動改選其他模型
+
+#### Scenario: 瀏覽器偏好恢復
+- **WHEN** 使用者重新整理或切回曾手選模型的廠商
+- **THEN** 清單載入後恢復仍有效的保存模型；儲存不可用時仍可手選與對話
 
 #### Scenario: 延遲清單不得覆蓋新選擇
 - **WHEN** 使用者由廠商 A 切到 B，A 的清單較晚回來

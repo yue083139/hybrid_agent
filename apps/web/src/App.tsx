@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { errorText, jsonBody, parseChat, parseModels, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider, type ProviderModel } from "./api";
 import ChatResult from "./ChatResult";
 import SettingsPage from "./SettingsPage";
+import { savedModel, saveModel } from "./modelPreferences";
 import "./App.css";
 
 type Page = "chat" | "settings";
@@ -47,8 +48,21 @@ export default function App() {
   function reloadModels() {
     setModels(null); setModelError(""); setShowOtherModels(false); setModelReload((n) => n + 1);
   }
+  function changeProvider(next: "ollama" | CloudProvider) {
+    setProvider(next);
+    setModels(null);
+    setModelError("");
+    cloudModelRef.current = next === "ollama" ? "" : savedModel(next);
+    setCloudModel("");
+    setShowOtherModels(false);
+  }
+  function selectCloudModel(id: string) {
+    cloudModelRef.current = id;
+    setCloudModel(id);
+    if (provider !== "ollama") saveModel(provider, id);
+  }
   async function send() {
-    if (busy || !message.trim() || !targetModel) return;
+    if (busy || !message.trim() || !targetModel || !cloudSelectionReady) return;
     const text = message;
     const index = entries.length;
     setMessage("");
@@ -87,9 +101,9 @@ export default function App() {
             </article>)}
           </div>
           <form className="composer panel" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-            <div className="model-controls"><label>供應商<select disabled={busy} value={provider} onChange={(e) => { setProvider(e.target.value as "ollama" | CloudProvider); setModels(null); setModelError(""); cloudModelRef.current = ""; setCloudModel(""); setShowOtherModels(false); }}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map((p) => <option key={p} value={p}>{PROVIDER_NAMES[p]}（雲端）</option>)}</select></label>
+            <div className="model-controls"><label>供應商<select disabled={busy} value={provider} onChange={(e) => changeProvider(e.target.value as "ollama" | CloudProvider)}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map((p) => <option key={p} value={p}>{PROVIDER_NAMES[p]}（雲端）</option>)}</select></label>
               {provider === "ollama" ? <label>模型 ID<input value={model} onChange={(e) => setModel(e.target.value)} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy} /></label> :
-                <label>{PROVIDER_NAMES[provider]} 模型<select value={cloudModel} onChange={(e) => { cloudModelRef.current = e.target.value; setCloudModel(e.target.value); }} disabled={busy || !models?.length} required><option value="">請選擇模型</option><optgroup label="主力模型">{models?.filter((item) => item.tier === "primary").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</optgroup>{models?.some((item) => item.tier === "other" && item.id === cloudModel) && <optgroup label="目前選取的其他模型">{models.filter((item) => item.id === cloudModel).map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</optgroup>}</select></label>}</div>
+                <label>{PROVIDER_NAMES[provider]} 模型<select value={cloudModel} onChange={(e) => selectCloudModel(e.target.value)} disabled={busy || !models?.length} required><option value="">請選擇模型</option><optgroup label="主力模型">{models?.filter((item) => item.tier === "primary").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</optgroup>{models?.some((item) => item.tier === "other" && item.id === cloudModel) && <optgroup label="目前選取的其他模型">{models.filter((item) => item.id === cloudModel).map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</optgroup>}</select></label>}</div>
             {provider !== "ollama" && <div>
               {!models && !modelError && <p role="status">正在載入{PROVIDER_NAMES[provider]}模型…</p>}
               {modelError && <><p role="alert">{modelError}</p><button className="secondary" type="button" disabled={busy} onClick={() => setPage("settings")}>前往設定</button></>}
@@ -101,7 +115,7 @@ export default function App() {
                   setShowOtherModels((shown) => !shown);
                 }}>其他模型（封存）</button>
                 <div id="other-model-options" className="other-models" data-expanded={showOtherModels} aria-hidden={!showOtherModels}>
-                  <div><label>其他模型選擇<select tabIndex={showOtherModels ? 0 : -1} value={models.some((item) => item.tier === "other" && item.id === cloudModel) ? cloudModel : ""} onChange={(e) => { cloudModelRef.current = e.target.value; setCloudModel(e.target.value); }} disabled={busy || !showOtherModels}><option value="">請選擇其他模型</option>{models.filter((item) => item.tier === "other").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></label></div>
+                  <div><label>其他模型選擇<select tabIndex={showOtherModels ? 0 : -1} value={models.some((item) => item.tier === "other" && item.id === cloudModel) ? cloudModel : ""} onChange={(e) => selectCloudModel(e.target.value)} disabled={busy || !showOtherModels}><option value="">請選擇其他模型</option>{models.filter((item) => item.tier === "other").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></label></div>
                 </div>
               </>}
               <p className="muted">清單可能含非文字模型；若無法回答，請改選其他模型。</p>

@@ -112,3 +112,13 @@ gate-pr：退出碼 0（gateway 434、ops 92、Web 49；繁中、秘密、OpenSp
 ## 修復後全量門禁實錄
 
 執行 `make -f Makefile gate`：lint、型別檢查、gateway `434 passed`、ops `92 passed`、Web `50 passed`、繁中／秘密／OpenSpec／agents 門禁均通過；最後 `gate-eval` 預熱三次皆回 `NOT_READY`，輸出 `incomplete_or_invalid_results`、`warmup_not_ready`，命令退出碼 1。此工作樹未停止或改動原有服務；task 3.2 的全量門禁仍未完成。
+
+## 2026-10-10 負責人裁定與 PR 返修
+
+負責人原文：「gate-eval是issue還未解決的問題先放，返修p2後合入」；「**重載後會自動替換失效的手選模型**使用cookie之類的瀏覽器內容儲存」；「若保存的模型失效預設可以用主力模型(放行)」。
+
+據此使用 localStorage 按廠商只保存手選模型 ID；仍有效者跨重新整理及切廠商恢復，失效者允許回退同廠商主力 medium，無主力仍等待手選。瀏覽器禁用儲存時不阻止分頁內選取及對話。未改動分類鏈、契約或 gate-eval 門檻；既有 gate-eval issue 暫不阻塞合入，但仍報紅。task 3.1 介面手驗與逐筆成本仍未完成，不因本次裁定自動勾選。
+
+修正前永久負例原樣摘要見 probes/results/2026-10-10-cloud-model-tiers-repair-red.md；修正後探針目標測試 6 passed in 9.17s，Web 目標測試 8 passed。完整 gate-pr 與定點回驗結果待追加。
+
+有意不改：proposal-review-red.md 與 proposal-review-arch.md 是歷史提案派單，保留當時「等待重選、不自動加價」斷言；本次主力回退裁定以更新後的 proposal／design／specs 為準。未建立跨會話記憶檔；本工作樹沒有 .env，不讀取其他工作樹的真憑證。

@@ -30,7 +30,8 @@ def main(argv=None) -> int:
     output = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
     args.output.write_text(output, encoding="utf-8")
     print(output, end="")
-    return 0 if result.get("outcome") != "failed" else 1
+    passed = result.get("medium") == "passed" and result.get("search") == "passed"
+    return 0 if passed and "failure" not in result and result.get("outcome") != "failed" else 1
 
 
 if __name__ == "__main__":

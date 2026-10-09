@@ -9,12 +9,12 @@ const list = (provider: string) => ({ provider, models: [
   { id: `${provider}-other`, tier: "other", supported_reasoning_efforts: [], default_reasoning_effort: null },
 ] });
 
-beforeEach(() => vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
+beforeEach(() => { localStorage.clear(); vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
   if (path.endsWith("/models")) return json(list(path.split("/")[3]));
   if (path === "/v1/chat") return json({ answer: "合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: JSON.parse(init!.body as string).target.provider, sources: [] });
   return json({ keys: [] });
-})));
-afterEach(() => vi.unstubAllGlobals());
+})); });
+afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 test("主力自動選 medium，其他模型預設收合並可由鍵盤展開", async () => {
   render(<App />);
@@ -63,4 +63,61 @@ test("重載期間不得以舊選項省略 medium 送出", async () => {
   expect(fetch).not.toHaveBeenCalledWith("/v1/chat", expect.anything());
   await act(async () => resolve(json(list("openai"))));
   expect(screen.getByRole("button", { name: "送出訊息" })).toBeEnabled();
+});
+
+
+test("手選模型跨重新掛載與廠商切換保留，只保存模型 ID", async () => {
+  const view = render(<App />);
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
+  await screen.findByRole("option", { name: "openai-primary" });
+  await userEvent.click(screen.getByRole("button", { name: "其他模型（封存）" }));
+  await userEvent.selectOptions(screen.getByLabelText("其他模型選擇"), "openai-other");
+  await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
+  expect(localStorage.getItem("hybrid-agent.model.openai")).toBe("openai-other");
+  expect(localStorage.length).toBe(1);
+  view.unmount();
+  render(<App />);
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
+  expect(await screen.findByRole("option", { name: "openai-other" })).toBeInTheDocument();
+  expect(screen.getByLabelText("OpenAI 模型")).toHaveValue("openai-other");
+  expect(screen.getByLabelText("訊息")).toHaveValue("");
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "gemini");
+  expect(await screen.findByRole("option", { name: "gemini-primary" })).toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
+  expect(await screen.findByRole("option", { name: "openai-other" })).toBeInTheDocument();
+  expect(screen.getByLabelText("OpenAI 模型")).toHaveValue("openai-other");
+});
+
+test("保存模型失效時允許主力回退並送出 medium", async () => {
+  localStorage.setItem("hybrid-agent.model.openai", "openai-missing");
+  render(<App />);
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
+  await screen.findByRole("option", { name: "openai-primary" });
+  expect(screen.getByLabelText("OpenAI 模型")).toHaveValue("openai-primary");
+  await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
+  await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
+  expect(fetch).toHaveBeenLastCalledWith("/v1/chat", expect.objectContaining({ body: JSON.stringify({ message: "合成問題", target: { provider: "openai", model: "openai-primary", reasoning_effort: "medium" } }) }));
+});
+
+test("保存模型失效且沒有主力時仍等待手選", async () => {
+  localStorage.setItem("hybrid-agent.model.openai", "openai-missing");
+  vi.mocked(fetch).mockResolvedValueOnce(json({ provider: "openai", models: [list("openai").models[1]] }));
+  render(<App />);
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
+  expect(await screen.findByText("沒有合格主力模型")).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
+  expect(screen.getByRole("button", { name: "送出訊息" })).toBeDisabled();
+});
+
+test("瀏覽器儲存不可用時仍可手選並送訊息", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("停用儲存"); });
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("停用儲存"); });
+  render(<App />);
+  await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
+  await screen.findByRole("option", { name: "openai-primary" });
+  await userEvent.click(screen.getByRole("button", { name: "其他模型（封存）" }));
+  await userEvent.selectOptions(screen.getByLabelText("其他模型選擇"), "openai-other");
+  await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
+  await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
+  expect(fetch).toHaveBeenLastCalledWith("/v1/chat", expect.objectContaining({ body: JSON.stringify({ message: "合成問題", target: { provider: "openai", model: "openai-other" } }) }));
 });
