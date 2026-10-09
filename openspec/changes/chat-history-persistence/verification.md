@@ -82,3 +82,115 @@ Totals: 16 passed, 0 failed (16 items)
 ```
 
 由原架構通道及對抗通道回驗本次 diff 後，實際結論、受評 SHA 與文件門禁實錄附 PR；回驗未返回前不宣稱閉環。
+
+## 2026-10-10 v0.1：實作前儲存探針
+
+歷史記錄保留；本次 Docker 已可用。只使用合成資料與獨立容器／volume，沒有讀取產品金鑰或資料。正式契約與產品入口尚未修改。
+
+### store
+
+原樣輸出（probes/results/2026-10-10-conversation-store.json）：
+
+```json
+{
+  "synthetic_only": true,
+  "published_ports": [],
+  "engines": [
+    {
+      "engine": "redis",
+      "version": "7.4.11",
+      "image": "redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+      "checks": {
+        "same_connection_fsync_ack": true,
+        "normal_restart": true,
+        "sigkill_recovery": true,
+        "container_recreation": true,
+        "capacity_rejected": true,
+        "no_eviction": true,
+        "no_plaintext_on_disk": true,
+        "backup_restore": true,
+        "disk_full_not_acknowledged": true
+      },
+      "used_memory_bytes": 1037024,
+      "container_memory": "6.863MiB / 15.44GiB",
+      "disk_bytes": 360,
+      "elapsed_ms": 8104
+    },
+    {
+      "engine": "sqlite",
+      "version": "3.46.1",
+      "image": "python@sha256:63828510c8b5ccce3bf0d6fabd6f3d17d4effa1ffe690f80a67c8e2d394e03ee",
+      "checks": {
+        "normal_restart": true,
+        "sigkill_recovery": true,
+        "container_recreation": true,
+        "backup_restore": true,
+        "capacity_rejected": true,
+        "no_eviction": true,
+        "no_plaintext_on_disk": true
+      },
+      "disk_bytes": 16384,
+      "container_memory": "8.309MiB / 15.44GiB",
+      "elapsed_ms": 6377
+    }
+  ],
+  "passed": true,
+  "wrong_key_rejected": true,
+  "cleanup": "passed"
+}
+```
+
+### crypto
+
+原樣輸出（probes/results/2026-10-10-conversation-crypto.json）：
+
+```json
+{
+  "synthetic_only": true,
+  "checks": {
+    "roundtrip": true,
+    "plaintext_absent": true,
+    "other_domain_rejected": true,
+    "wrong_key_rejected": true,
+    "tamper_rejected": true,
+    "id_swap_rejected": true
+  },
+  "passed": true
+}
+```
+
+### redis-client
+
+原樣輸出（probes/results/2026-10-10-conversation-redis-client.json）：
+
+```json
+{
+  "synthetic_only": true,
+  "redis_py": "6.4.0",
+  "passed": true,
+  "checks": {
+    "same_connection_waitaof": true,
+    "cas_conflict_rejected": true,
+    "delete_not_resurrected": true,
+    "retries": 0
+  },
+  "loopback_only": true,
+  "cleanup": "passed"
+}
+```
+
+重現：使用 Python 3.12、cryptography 及 redis-py==6.4.0，執行 probes/conversation_store_probe.py、conversation_crypto_probe.py、conversation_redis_client_probe.py。客戶端探針僅使用臨時迴環埠；其他探針無發布埠。清理限本次已驗名稱及 label 的資源。
+
+知識時點 2026-10-10：[Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)、[WAITAOF](https://redis.io/docs/latest/commands/waitaof/)、[SQLite WAL](https://sqlite.org/wal.html)、[備份 API](https://sqlite.org/backup.html)、[redis-py asyncio](https://redis.readthedocs.io/en/v6.4.0/examples/asyncio_examples.html)、[重試設定](https://redis.readthedocs.io/en/v6.4.0/retry.html)。選已實測 SDK，不宣稱最新。
+
+永久負例 ops/tests/test_conversation_store_probe.py：檢查失敗與清理失敗退出 1，不符名稱／label 不得刪除。M073–M076 尚未完成產品覆蓋，本節只是子驗收；前卡 gate-eval 放行不自動沿用。
+
+本次文件門禁及負例原樣輸出：
+
+```text
+4 passed in 1.14s
+gate-zh-hant: 0 處簡體字
+gate-secrets: 0 findings
+Totals: 13 passed, 0 failed (13 items)
+gate-agents: 0 處漂移
+```

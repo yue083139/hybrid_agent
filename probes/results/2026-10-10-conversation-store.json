@@ -1,0 +1,46 @@
+{
+  "synthetic_only": true,
+  "published_ports": [],
+  "engines": [
+    {
+      "engine": "redis",
+      "version": "7.4.11",
+      "image": "redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+      "checks": {
+        "same_connection_fsync_ack": true,
+        "normal_restart": true,
+        "sigkill_recovery": true,
+        "container_recreation": true,
+        "capacity_rejected": true,
+        "no_eviction": true,
+        "no_plaintext_on_disk": true,
+        "backup_restore": true,
+        "disk_full_not_acknowledged": true
+      },
+      "used_memory_bytes": 1037024,
+      "container_memory": "6.863MiB / 15.44GiB",
+      "disk_bytes": 360,
+      "elapsed_ms": 8104
+    },
+    {
+      "engine": "sqlite",
+      "version": "3.46.1",
+      "image": "python@sha256:63828510c8b5ccce3bf0d6fabd6f3d17d4effa1ffe690f80a67c8e2d394e03ee",
+      "checks": {
+        "normal_restart": true,
+        "sigkill_recovery": true,
+        "container_recreation": true,
+        "backup_restore": true,
+        "capacity_rejected": true,
+        "no_eviction": true,
+        "no_plaintext_on_disk": true
+      },
+      "disk_bytes": 16384,
+      "container_memory": "8.309MiB / 15.44GiB",
+      "elapsed_ms": 6377
+    }
+  ],
+  "passed": true,
+  "wrong_key_rejected": true,
+  "cleanup": "passed"
+}

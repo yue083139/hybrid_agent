@@ -1,3 +1,5 @@
+版本：v0.1
+
 ## MODIFIED Requirements
 
 ### Requirement: 三家雲端單則文字回答

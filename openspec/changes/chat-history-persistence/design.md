@@ -1,37 +1,62 @@
-## 背景
+# 設計
 
-依 proposal.md。現有凍結聊天契約只收當則訊息，前端記錄在分頁記憶體；本卡草案先定需求與驗收，儲存／安全方案仍須探針補齊後才能送審。
+版本：v0.1
 
-## 目標與範圍
+## 背景與範圍
 
-同一會話重開可續聊；不同會話歷史、回應與模型設定隔離。部署仍為本機單一使用者，不新增雲端資料庫、跨裝置同步、多人帳號或跨會話自動記憶。
+同一會話重開續聊，單一使用者、本機資料、各會話隔離。舊 /v1/chat、分類模型與供應商工具語意保持；不做跨會話記憶或自動摘要。方案與 API 草案待負責人批准。
 
 ## 決策與證偽
 
-| 決策 | 理由與替代案 | 證偽欄 |
+| 決策 | 理由／代價 | 證偽欄 |
 |---|---|---|
-| 本機 gateway 為會話資料權威，前端僅持記憶體工作副本 | 瀏覽器儲存無法提供後端續聊與一致寫入 | 屬架構取捨；計畫重啟與瀏覽器持久儲存掃描驗收 |
-| Redis container 優先候選；要求持久化磁碟與獨立 volume，資料不得自動逐出 | 符合負責人方向；比較 SQLite 的部署成本及容器資料庫替代案後才定案 | 未驗證；`docker info` 權限拒絕，見 verification.md；容器重建／異常終止／還原探針通過後才能採用 |
-| 同會話使用不透明 ID、單調序號、請求冪等 ID 及版本控制 | 重試與兩個分頁同寫不能形成重複或覆寫 | 屬一致性取捨；計畫 test_conversations.py 的併發、重試、刪除中完成負例 |
-| 顯示歷史與可出境上下文分離；每次組裝後重新逐則判定，包含助手歷史 | 還原後答案與舊使用者訊息也可能帶敏感資料，不能以舊 SAFE 放行 | 屬安全取捨；計畫 test_conversation_egress.py 捕獲上游本體，驗證零原文與高危零出境 |
-| 上下文任一高危或判定失敗，整次 LOCAL／BLOCK；每次遮罩映射只在本機 | 不跳過高危歷史來假裝完整記憶，也不沿用失效占位符 | 屬安全取捨；測試跨輪占位符碰撞、還原與分類故障 |
-| 會話欄按最近更新排序、以固定本機標題起始、可手動改名 | 對齊雲端聊天操作，不因標題生成多送原文出境 | 屬介面取捨；計畫 Conversations.test.tsx 與零額外雲端呼叫斷言 |
+| D1 Redis 7.4.11、固定 digest、AOF always、noeviction、具名 volume、aof-load-truncated no | 符合原卡容器方向；SQLite 同樣通過持久探針但選 Redis 便於同源多分頁 CAS；代價是 sidecar 與冷備份 | conversation_store_probe.py → passed=true；原樣 JSON 見 verification.md。SQLite 也是可行替代，非能力不足。 |
+| D2 redis-py==6.4.0、同一專用連線先寫再 WAITAOF 1 0 2000，確認 local=1 才認保存；連線 1 秒、socket 3 秒，Retry(NoBackoff(),0) | 避免連線池換連線使確認不屬於該次寫入、避免自動重送不確定寫入 | conversation_redis_client_probe.py → same_connection_waitaof=true、retries=0、CAS 及刪除負例通過。 |
+| D3 獨立會話主密鑰、HKDF-SHA256 info=hybrid_agent/history/v1、Fernet 整份 envelope | 與 API vault 不共用資料主密鑰；備份不含金鑰。須顯式初始化，不自動重建 | conversation_crypto_probe.py → roundtrip、wrong_key_rejected、tamper_rejected、other_domain_rejected、id_swap_rejected 全 true；產品拒絕負例落 test_conversations.py。 |
+| D4 每會話一個密文 key、revision 與 request_id；CAS 比對原密文後只更新單 key | 屬取捨：避免 Redis Lua 多命令沒有回滾造成部分訊息／索引成功；代價是重寫整份會話與列表解密。 |
+| D5 成功結果保存且耐久確認後才回覆；生成前先耐久保存 reservation 與 started 標記；結果未知不自動重送 | 屬取捨：HTTP／SDK 無法保證外部生成 exactly-once；代價是 crash 後部分請求須人工重試新 request_id。 |
+| D6 只取最近最多 8 個完整 completed 輪次，包含當則與角色 JSON framing 最多 12,000 Unicode 碼位；較舊資料仍可看 | 屬取捨：沿用目前 classify 輸入上限；不以未知 tokenizer 推估 token，也不偷偷摘要。 |
+| D7 每則重新 classify，再 classify 完整原文角色 JSON；全體通過後只經 egress.dispatch 送 aggregate.masked | 屬取捨：兩層檢查增加分類成本；全域映射解決跨輪占位符碰撞，完整上下文再檢查跨則組合風險。任何環節失敗均零出境。 |
+| D8 live 不設 TTL、手動刪除；上限 128 會話／100 輪／每會話 2 MiB；受管備份 7 天 | 屬取捨：限制容量，避免 noeviction 下默默丟歷史；刪除不等於宿主機／SSD 物理抹除。 |
+| D9 會話側欄、模型設定及草稿按 ID；回答完成只更新原會話；不生成雲端標題 | 屬取捨：多分頁會收到 revision conflict；UI 先重讀再要求重新送出，不覆寫另一會話。 |
 
-## 契約、資料與遷移
+## 儲存、金鑰與部署
 
-新增會話建立／列表／讀取／改名／刪除／續聊的契約草案；正式路徑、欄位與錯誤碼以批准稿為準。保留既有單則聊天介面，以新增批准入口提供多輪能力，所有會話 API 沿用本機同源及來源防護。
+- Redis 映像固定 redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499；host gateway 僅連 127.0.0.1:16379；Compose 只發布該迴環埠。容器以 Redis 內建 non-root user 運行、移除能力與 no-new-privileges。
+- 專用 history-data volume；maxmemory 256mb、noeviction、AOF always；不用 Redis 保存 API vault 或密鑰。啟動／ready 驗證上述持久設定；不合預期會話服務回 503。
+- 會話 master 由 HYBRID_HISTORY_MASTER_KEY 或受信任 OS keyring hybrid_agent/history-master-key 取得。初始化 CLI 只在操作者顯式執行且儲存為空時生成；已有紀錄、金鑰缺失或 backend 不可信均拒絕，不更換金鑰、不清空資料。
+- 經 KDF 的 key 與明文僅在 gateway 記憶體；密文 JSON 包含 version=1、conversation_id、revision、title、target、created_at、updated_at、完整 turns 與 request 狀態。讀取驗 schema、version、ID 綁定、順序及唯一 request_id。
+- Redis key history:v1:conversation:<UUID>；其他 key 只放無敏感內容的標題序號。列表 SCAN 已知 prefix、解密最多 128 個 envelope，按 updated_at 排序；不另寫 plaintext title 或訊息索引。建立數量限制在原子 Lua 中核對，預設標題先取序號；序號缺口允許。
+- 一個新增／修改／完成／刪除只對 conversation key 做 CAS SET／DEL；不得在 key 已消失時重新 SET。預期密文或 revision 不符回 409；生成完成依 reservation token 再核對，不能復活已刪 key。
+- 本機 Redis 只接收密文，不設無內容保護的遠端 URI 選項；資料／volume／備份均不入庫。
 
-本卡 `specs/additional-cloud-providers/spec.md` 以 MODIFIED 完整列出既有要求，將不附歷史與不保存訊息的限制限定在原 `/v1/chat` 流程；新會話入口只有在契約及本卡取得批准後才啟用，並適用 persistent-conversations 的歷史重新判定及遮罩要求。新舊流程都不允許瀏覽器保存金鑰或訊息；本卡後端持久化不等於前端持久化。既有 web-console change 的分頁要求也須在定稿前按相同邊界協調，正式主規格及凍結契約此次不變。
+## 請求狀態與重試
 
-資料需可版本化：會話 metadata、訊息角色及順序、請求狀態、模型設定、風險與路由。寫入確認前不顯示已保存；儲存故障的持久會話請求先拒絕，不偷偷改為無記憶模式。回應歸屬以會話與請求 ID 綁定，與當下畫面選取無關。
+1. 客戶端產 UUID request_id。先核對既有同 ID 的 message／target 指紋，再檢查 expected_revision；相同 completed 回已存結果，即使 revision 舊也不重送。不同內容 409 REQUEST_CONFLICT。
+2. 同會話只一筆 reservation。保存當則與 target、request_id、唯一 reservation token、reserved 階段及 300 秒 lease，耐久確認後才可進行分類。容量或保存失敗先拒絕，不出境。
+3. reserved 階段逾期可由同一 request_id 的相同內容接管；持有者每次先核對 token／lease。另一請求未逾期時 409 CONVERSATION_BUSY。改名／模型更新在 pending 時拒絕，刪除仍允許。
+4. 全部安全判定通過後，在同 reservation 耐久保存 started 標記，再呼叫 dispatch；若 started 保存結果未知，不呼叫雲端。單次工作總 timeout 240 秒，分類階段總 timeout 120 秒；故障仍按高危 LOCAL／BLOCK，不放行。
+5. finished 的 ChatResponse、上下文計數與 completed 狀態必須 CAS 寫入及確認後才 HTTP 200。上游失敗保存 failed 與固定錯誤碼；相同 ID 不重送。寫入確認失敗 HTTP 503，不顯示已保存。
+6. started 且 lease 過期／結果不確定時，重讀明示 REQUEST_OUTCOME_UNKNOWN，不以相同 ID 自動生成。用新 ID 重試須使用者明確操作；既有使用者輪次不複製，failed／unknown 不進上下文。刪除在任一時點優先，不復活資料；已在送出的外部生成不可撤回，不保證供應商零計費。
 
-原始資料、volume 與備份不得入庫或寫日誌。刪除後不再提供讀取與續聊，進行中請求不得復活會話；備份殘留的清除期限須寫進最終方案，不能宣稱立即物理抹除。
+## 上下文與安全
 
-選型通過後新增 ADR，定義資料保護、儲存網路邊界、故障處理、備份與回滾；回滾不自動刪 volume。批准後修改 apps/web/CLAUDE.md 的分頁限定範圍，執行 make sync-agents，不手改 AGENTS.md。
+- 本輪 message 上限 11,000 碼位；僅當則加角色 JSON framing 已超過 12,000 碼位時回 413 CONTEXT_LIMIT，不生成；歷史只用 completed 的完整使用者／助手對，不用 failed、pending 或未保存內容。從最新完整輪次往前加入；不容納則停止，不切半輪、不跳過高危內容來放行。
+- 角色固定 user／assistant，原文以 ensure_ascii=false 的 JSON 序列化；標題及模型 ID 不進內容。回應 context 明示 included_turns、omitted_turns、input_characters，UI 顯示未納入的較舊輪次。
+- 對送出範圍內每則 classify；任一高危直接合併為高危。若逐則可出境，再對完整原文 JSON classify，使用全域 masked／mapping；所有分類、mapping 或序列化異常均高危零出境。
+- dispatch 的 original 為完整角色 JSON、decision 為 aggregate，沿用雲端搜尋與來源保護；LOCAL 也用完整本機上下文。對外結果 level／categories／reason_code 是整體判定；spans 只標本輪 message 的碼位，避免 UI 把歷史索引套到本輪。
+- 同一 client 的 ready、來源防護及 no-echo 驗證覆用原入口；接線架構測試禁止 providers／vault_secret 在 egress 之外匯入。
 
-## 風險與未決
+## 備份、刪除與回滾
 
-- 未決、阻塞定稿：Redis／替代案及 AOF 確認策略。傾向本機 Redis＋具名 volume，以實測決定 fsync 與成功回覆的耐久保證；不把正常重啟等同斷電零遺失。
-- 未決、阻塞定稿：原文落盤保護及金鑰管理。傾向加密訊息與自訂標題，備份不含解密金鑰；須完成 ADR 與損毀／金鑰不可用負例後定稿。
-- 未決、阻塞定稿：保留／備份期限、上下文 token／訊息限額與超限提示。傾向只按完整輪次裁剪最舊上下文，明示記憶邊界，舊紀錄仍可檢視。
-- 上述主人均為 @yue083139；成本需測 container 記憶體、磁碟、延遲及分類時間。補齊證據與取捨後再送雙通道提案評審。
+冷備份：停止會話寫入與 Redis，再複製完整 AOF 目錄含 manifest；不只複製單一 incr 檔。備份附版本／digest／UTC 建立時間，無金鑰。建立備份及服務啟動時清理受管目錄中超過 7 天的備份，失敗報錯；主機停機期間不宣稱立即清理。
+
+還原只在服務停止、操作者顯式批准時進行，驗 envelope 與金鑰再開放。還原舊備份可能重現備份時存在但之後刪除的會話，流程須明示並確認，不自動合併回 live store。刪除正常讀寫下立即不可讀取／續聊，backup 殘留最多至下一次成功清理；不宣稱物理抹除。回滾程式不刪 volume，不以不支援 version 靜默重置。
+
+## 契約與規範界線
+
+精確 API／schema 見 contract-delta.md。批准後才改 contracts/openapi.yaml、正式主規格及 apps/web/CLAUDE.md；分頁記憶體只限定原 /v1/chat 流程，會話工作副本也不把訊息存瀏覽器。只保留 #27 的模型 ID 偏好。web-console MODIFIED delta 在本卡統一界線，不覆寫歷史驗收實錄。
+
+## 未決
+
+無技術未決。儲存、金鑰、保留、故障、限額及重試皆已寫死；契約及 ADR 尚待負責人批准，阻塞產品入口落地。
