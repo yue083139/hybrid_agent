@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import re
+import time
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field
 from enum import Enum
@@ -19,6 +20,8 @@ from google.genai import types
 from openai import AsyncOpenAI
 from openai import BadRequestError as OpenAIBadRequest
 from pydantic import BaseModel, SecretStr
+
+from hybrid_gateway.models import CURATED_MODELS
 
 # SDK 診斷可能含請求或回應本體；本產品只保留 gateway 的請求 metadata。
 for _namespace in ("openai", "anthropic", "google_genai"):
@@ -72,11 +75,17 @@ def _client(api_key: SecretStr):
 
 
 async def call_provider(
-    provider: str, model: str, message: str, api_key: SecretStr, *, web_search: bool = False
+    provider: str,
+    model: str,
+    message: str,
+    api_key: SecretStr,
+    *,
+    web_search: bool = False,
+    reasoning_effort: str | None = None,
 ) -> ProviderAnswer:
     try:
         if provider in {"gemini", "anthropic"}:
-            return await _additional_chat(provider, model, message, api_key, web_search)
+            return await _additional_chat(provider, model, message, api_key, web_search, reasoning_effort)
         if provider != "openai":
             raise ValueError()
         async with asyncio.timeout(CHAT_TIMEOUT), _client(api_key) as client:
@@ -92,12 +101,17 @@ async def call_provider(
                         "tool_choice": "required",
                         "include": ["web_search_call.action.sources"],
                     }
-                    if tools else {}
+                    if tools
+                    else {}
                 )
                 return await client.responses.create(
                     model=model,
                     input=message + OPENAI_SOURCE_REQUEST if tools else message,
-                    store=False, stream=False, max_output_tokens=4096, **extra
+                    store=False,
+                    stream=False,
+                    max_output_tokens=4096,
+                    **({"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}),
+                    **extra,
                 )
 
             result, searched = await _with_tool_fallback(send, web_search)
@@ -132,6 +146,97 @@ async def call_provider(
         return ProviderAnswer(text, _sources(pairs, api_key) if searched else [])
     except Exception:
         raise RuntimeError("PROVIDER_ERROR") from None
+
+
+async def probe_provider_capabilities(provider: str, model: str, api_key: SecretStr) -> dict:
+    """送合成搜尋題驗證 medium；只回傳安全 metadata，不回傳回答或上游錯誤。"""
+    started = time.perf_counter()
+    result = {
+        "provider": provider,
+        "model": model,
+        "medium": "failed",
+        "search": "failed",
+        "latency_ms": None,
+        "usage": {},
+        "source_count": 0,
+    }
+    try:
+        if provider == "openai":
+            async with asyncio.timeout(CHAT_TIMEOUT), _client(api_key) as client:
+                response = await client.responses.create(
+                    model=model,
+                    input="請搜尋今天的 UTC 日期，並引用一個官方時間來源。",
+                    reasoning={"effort": "medium"},
+                    tools=OPENAI_SEARCH_TOOLS,
+                    tool_choice="required",
+                    include=["web_search_call.action.sources"],
+                    store=False,
+                    stream=False,
+                    max_output_tokens=4096,
+                )
+            source_count = sum(
+                len(getattr(item.action, "sources", None) or [])
+                for item in response.output
+                if item.type == "web_search_call"
+            )
+            usage = response.usage
+            result["usage"] = {
+                "input_tokens": getattr(usage, "input_tokens", None),
+                "output_tokens": getattr(usage, "output_tokens", None),
+                "total_tokens": getattr(usage, "total_tokens", None),
+            }
+            text_ok = response.status == "completed" and bool(response.output_text.strip())
+        elif provider == "gemini":
+            async with asyncio.timeout(CHAT_TIMEOUT), _additional_client(provider, api_key) as client:
+                response = await client.models.generate_content(
+                    model=model,
+                    contents="請搜尋今天的 UTC 日期，並引用一個官方時間來源。",
+                    config=types.GenerateContentConfig(
+                        max_output_tokens=4096,
+                        thinking_config=types.ThinkingConfig(thinking_level="medium"),
+                        tools=[types.Tool(google_search=types.GoogleSearch())],
+                        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                    ),
+                )
+            text_ok = bool(_gemini_text(response).strip())
+            grounding = response.candidates[0].grounding_metadata
+            source_count = len((grounding.grounding_chunks if grounding else None) or [])
+            usage = response.usage_metadata
+            result["usage"] = {
+                "input_tokens": getattr(usage, "prompt_token_count", None),
+                "output_tokens": getattr(usage, "candidates_token_count", None),
+                "thinking_tokens": getattr(usage, "thoughts_token_count", None),
+                "total_tokens": getattr(usage, "total_token_count", None),
+            }
+        elif provider == "anthropic":
+            async with asyncio.timeout(CHAT_TIMEOUT), _additional_client(provider, api_key) as client:
+                response = await client.messages.create(
+                    model=model,
+                    max_tokens=4096,
+                    stream=False,
+                    messages=[{"role": "user", "content": "請搜尋今天的 UTC 日期，並引用一個官方時間來源。"}],
+                    output_config={"effort": "medium"},
+                    tools=ANTHROPIC_SEARCH_TOOLS,
+                )
+            text, pairs = _anthropic_text(response, searched=True)
+            text_ok = bool(text.strip())
+            source_count = len(pairs)
+            result["usage"] = {
+                "input_tokens": response.usage.input_tokens,
+                "output_tokens": response.usage.output_tokens,
+            }
+        else:
+            raise ValueError()
+        result["medium"] = "passed" if text_ok else "failed"
+        result["search"] = "passed" if source_count else "failed"
+        result["source_count"] = source_count
+    except Exception as error:
+        result["failure"] = {
+            "exception_type": type(error).__name__,
+            "status": getattr(error, "status_code", getattr(error, "code", None)),
+        }
+    result["latency_ms"] = round((time.perf_counter() - started) * 1000)
+    return result
 
 
 async def _with_tool_fallback(send, web_search):
@@ -241,8 +346,7 @@ async def _validate_gemini_model_response(response):
                     or not isinstance(item.get("name"), str)
                     or not isinstance(item.get("supportedGenerationMethods", []), list)
                     or any(
-                        not isinstance(action, str)
-                        for action in item.get("supportedGenerationMethods", [])
+                        not isinstance(action, str) for action in item.get("supportedGenerationMethods", [])
                     )
                 ):
                     raise ValueError()
@@ -381,7 +485,21 @@ async def _additional_model_ids(client, provider, api_key):
     raise ValueError()
 
 
-async def _additional_chat(provider, model, message, api_key, web_search):
+def reasoning_parameters(provider: str, model: str, effort: str | None) -> dict:
+    if effort is None:
+        return {}
+    if CURATED_MODELS.get(provider, {}).get(model) != effort:
+        raise ValueError()
+    if provider == "gemini":
+        return {"thinking_level": effort}
+    if provider == "anthropic":
+        return {"output_config": {"effort": effort}}
+    if provider == "openai":
+        return {"reasoning": {"effort": effort}}
+    raise ValueError()
+
+
+async def _additional_chat(provider, model, message, api_key, web_search, reasoning_effort=None):
     async with asyncio.timeout(CHAT_TIMEOUT), _additional_client(provider, api_key) as client:
         if model not in await _additional_model_ids(client, provider, api_key):
             raise ValueError()
@@ -394,6 +512,15 @@ async def _additional_chat(provider, model, message, api_key, web_search):
                     contents=message,
                     config=types.GenerateContentConfig(
                         max_output_tokens=4096,
+                        **(
+                            {
+                                "thinking_config": types.ThinkingConfig(
+                                    **reasoning_parameters(provider, model, reasoning_effort)
+                                )
+                            }
+                            if reasoning_effort
+                            else {}
+                        ),
                         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
                         **extra,
                     ),
@@ -411,6 +538,7 @@ async def _additional_chat(provider, model, message, api_key, web_search):
 
             async def send(tools):
                 extra = {"tools": ANTHROPIC_SEARCH_TOOLS} if tools else {}
+                extra.update(reasoning_parameters(provider, model, reasoning_effort))
                 return await client.messages.create(
                     model=model,
                     max_tokens=4096,

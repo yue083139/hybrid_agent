@@ -89,7 +89,21 @@ def test_metadata_contract(setup):
     )
     with make() as client:
         for suffix, method, expected in [
-            ("models", "get", {"provider": provider, "models": [{"id": "synthetic-model"}]}),
+            (
+                "models",
+                "get",
+                {
+                    "provider": provider,
+                    "models": [
+                        {
+                            "id": "synthetic-model",
+                            "tier": "other",
+                            "supported_reasoning_efforts": [],
+                            "default_reasoning_effort": None,
+                        }
+                    ],
+                },
+            ),
             ("test", "post", {"provider": provider, "connected": True}),
         ]:
             result = getattr(client, method)(f"/v1/providers/{provider}/{suffix}")

@@ -5,7 +5,7 @@ import App from "./App";
 
 const key = "sk-" + "0".repeat(32);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const models = { provider: "openai", models: [{ id: "synthetic-model" }] };
+const models = { provider: "openai", models: [{ id: "synthetic-model", tier: "primary", supported_reasoning_efforts: [], default_reasoning_effort: null }] };
 const keys = { keys: ["openai", "gemini", "anthropic"].map((provider) => ({ provider, configured: false, last4: null, updated_at: null })) };
 const answer = { answer: "OpenAI 合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: "openai", sources: [] };
 
@@ -24,7 +24,7 @@ test("選OpenAI動態模型，只送當則訊息並呈現回答", async () => {
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   expect(await screen.findByText(answer.answer)).toBeInTheDocument();
   expect(fetch).toHaveBeenLastCalledWith("/v1/chat", expect.objectContaining({ body: JSON.stringify({ message: "合成問題甲", target: { provider: "openai", model: "synthetic-model" } }) }));
-  expect(localStorage.length).toBe(0);
+  expect(Object.entries(localStorage)).toEqual([["hybrid-agent.model.openai", "synthetic-model"]]);
 });
 
 test("未設金鑰提示設定並可重新載入清單", async () => {

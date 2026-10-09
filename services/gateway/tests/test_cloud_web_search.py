@@ -475,7 +475,7 @@ def test_400_without_search_flag_never_resends(monkeypatch, provider):
 def test_egress_enables_search_for_safe_and_sensitive(monkeypatch, text, level):
     calls = []
 
-    async def cloud(provider, model, message, secret, *, web_search=False):
+    async def cloud(provider, model, message, secret, *, web_search=False, reasoning_effort=None):
         calls.append((message, web_search))
         return providers.ProviderAnswer(text=message, sources=[{"url": SRC_A, "title": "〔遮罩_1〕"}])
 

@@ -1,0 +1,17 @@
+指令：
+npm.cmd --prefix apps/web test -- --run ModelSelection.test.tsx
+
+結束碼：1
+
+FAIL  src/ModelSelection.test.tsx > 主力自動選 medium，其他模型預設收合並可由鍵盤展開
+AssertionError: expected element to have value openai-primary
+
+FAIL  src/ModelSelection.test.tsx > 舊廠商延遲清單不得覆蓋新廠商主力
+AssertionError: expected element to have value anthropic-primary
+
+FAIL  src/ModelSelection.test.tsx > 只有封存模型時不自動套 medium 且禁止送出
+TestingLibraryElementError: Unable to find an element with the text: 沒有合格主力模型。
+
+Test Files  1 failed (1)
+Tests  3 failed (3)
+Duration  7.70s

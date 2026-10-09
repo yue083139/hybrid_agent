@@ -1,0 +1,11 @@
+指令：
+npm.cmd --prefix apps/web test -- --run ModelSelection.test.tsx
+
+結束碼：1
+
+FAIL  src/ModelSelection.test.tsx > 重載期間不得以舊選項省略 medium 送出
+Error: expect(element).toBeDisabled()
+Received element is not disabled: <button type="submit" />
+
+Test Files  1 failed (1)
+Tests  1 failed | 3 passed (4)

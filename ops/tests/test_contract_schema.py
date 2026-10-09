@@ -115,7 +115,18 @@ def test_contract_accepts(schema, instance):
 
 @pytest.mark.parametrize("provider", ["openai", "gemini", "anthropic"])
 def test_cloud_metadata_contract_accepts_all_cloud_providers(provider):
-    assert valid("ProviderModels", {"provider": provider, "models": [{"id": "synthetic-model"}]})
+    assert valid(
+        "ProviderModels",
+        {
+            "provider": provider,
+            "models": [{
+                "id": "synthetic-model",
+                "tier": "other",
+                "supported_reasoning_efforts": [],
+                "default_reasoning_effort": None,
+            }],
+        },
+    )
     assert valid("ProviderConnection", {"provider": provider, "connected": True})
 
 

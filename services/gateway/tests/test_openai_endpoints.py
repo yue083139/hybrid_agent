@@ -128,7 +128,17 @@ def test_metadata_contract_and_test_only_models(setup):
         models = client.get("/v1/providers/openai/models")
         connected = client.post("/v1/providers/openai/test")
     assert models.status_code == connected.status_code == 200
-    assert models.json() == {"provider": "openai", "models": [{"id": "synthetic-model"}]}
+    assert models.json() == {
+        "provider": "openai",
+        "models": [
+            {
+                "id": "synthetic-model",
+                "tier": "other",
+                "supported_reasoning_efforts": [],
+                "default_reasoning_effort": None,
+            }
+        ],
+    }
     assert connected.json() == {"provider": "openai", "connected": True}
     assert all(r.method == "GET" and r.url.path == "/v1/models" and not r.content for r in calls)
     contract = yaml.safe_load(

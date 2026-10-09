@@ -1,0 +1,12 @@
+{
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "medium": "passed",
+  "search": "passed",
+  "latency_ms": 7536,
+  "usage": {
+    "input_tokens": 14294,
+    "output_tokens": 583
+  },
+  "source_count": 3
+}

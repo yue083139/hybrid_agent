@@ -1,8 +1,15 @@
 """唯一雲端與金鑰明文咽喉點；判定故障不得走轉接器。"""
 
-from hybrid_gateway.models import ChatResponse, Source, Target
+import json
+
+from hybrid_gateway.models import CURATED_MODELS, ChatResponse, ProviderModel, Source, Target
 from hybrid_gateway.ollama_client import OllamaClient
-from hybrid_gateway.providers import ProviderAnswer, call_provider, list_provider_models
+from hybrid_gateway.providers import (
+    ProviderAnswer,
+    call_provider,
+    list_provider_models,
+    probe_provider_capabilities,
+)
 from hybrid_gateway.risk import Decision
 from hybrid_gateway.rules import restore
 from hybrid_gateway.vault_secret import get_secret
@@ -14,7 +21,7 @@ class DispatchFailure(Exception):
         super().__init__(code)
 
 
-async def provider_metadata(provider: str, *, vault=None) -> list[str]:
+async def provider_metadata(provider: str, *, vault=None) -> list[ProviderModel]:
     """純帳號 metadata 不收使用者內容，與對話共用解密咽喉。"""
     try:
         secret = get_secret(provider, vault=vault)
@@ -23,7 +30,36 @@ async def provider_metadata(provider: str, *, vault=None) -> list[str]:
     if secret is None:
         raise DispatchFailure("KEY_NOT_CONFIGURED", 409)
     try:
-        return await list_provider_models(provider, secret)
+        ids = await list_provider_models(provider, secret)
+        return [
+            ProviderModel(
+                id=model_id,
+                tier="primary" if model_id in CURATED_MODELS[provider] else "other",
+                supported_reasoning_efforts=(
+                    [CURATED_MODELS[provider][model_id]] if model_id in CURATED_MODELS[provider] else []
+                ),
+                default_reasoning_effort=CURATED_MODELS[provider].get(model_id),
+            )
+            for model_id in ids
+        ]
+    except Exception:
+        raise DispatchFailure("PROVIDER_ERROR", 502) from None
+
+
+async def probe_capabilities(provider: str, model: str, *, vault=None) -> dict:
+    """僅供本機 CLI 探針；金鑰不得出現在回傳值或錯誤。"""
+    try:
+        secret = get_secret(provider, vault=vault)
+    except Exception:
+        raise DispatchFailure("VAULT_UNAVAILABLE", 503) from None
+    if secret is None:
+        raise DispatchFailure("KEY_NOT_CONFIGURED", 409)
+    try:
+        result = await probe_provider_capabilities(provider, model, secret)
+        encoded = json.dumps(result, ensure_ascii=False)
+        if secret.get_secret_value() in encoded:
+            raise ValueError()
+        return result
     except Exception:
         raise DispatchFailure("PROVIDER_ERROR", 502) from None
 
@@ -49,7 +85,14 @@ async def dispatch(decision: Decision, original: str, target: Target, client: Ol
             raise DispatchFailure("KEY_NOT_CONFIGURED", 409)
         message = decision.masked if result.level == "SENSITIVE" else original
         try:
-            reply = await call_provider(target.provider, target.model, message, secret, web_search=True)
+            reply = await call_provider(
+                target.provider,
+                target.model,
+                message,
+                secret,
+                web_search=True,
+                reasoning_effort=target.reasoning_effort,
+            )
             if not isinstance(reply, ProviderAnswer) or not isinstance(reply.text, str):
                 raise TypeError()
             # 來源是第三方網址，不做占位符還原；還原只作用於答案。

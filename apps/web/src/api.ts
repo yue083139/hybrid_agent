@@ -26,7 +26,14 @@ export interface ChatResponse {
 }
 export interface Settings { high_risk_action: "LOCAL" | "BLOCK"; classifier_model: string }
 export interface KeyStatus { provider: CloudProvider; configured: boolean; last4: string | null; updated_at: string | null }
-export interface ProviderModels { provider: CloudProvider; models: { id: string }[] }
+export type ReasoningEffort = "low" | "medium" | "high";
+export interface ProviderModel {
+  id: string;
+  tier: "primary" | "other";
+  supported_reasoning_efforts: ReasoningEffort[];
+  default_reasoning_effort: ReasoningEffort | null;
+}
+export interface ProviderModels { provider: CloudProvider; models: ProviderModel[] }
 
 export class ApiError extends Error {}
 const invalid = () => new ApiError("回應格式不符契約，請稍後重試");
@@ -101,8 +108,16 @@ export function parseModels(value: unknown, expected?: CloudProvider): ProviderM
   if ((expected && provider !== expected) || !Array.isArray(v.models)) throw invalid();
   const models = v.models.map((value) => {
     const item = object(value);
+    const fields = ["id", "tier", "supported_reasoning_efforts", "default_reasoning_effort"];
+    if (Object.keys(item).some((key) => !fields.includes(key))) throw invalid();
     if (typeof item.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(item.id)) throw invalid();
-    return { id: item.id };
+    const tier = member(item.tier, ["primary", "other"] as const);
+    if (!Array.isArray(item.supported_reasoning_efforts)) throw invalid();
+    const supported_reasoning_efforts = item.supported_reasoning_efforts.map((effort) => member(effort, ["low", "medium", "high"] as const));
+    if (new Set(supported_reasoning_efforts).size !== supported_reasoning_efforts.length) throw invalid();
+    const default_reasoning_effort = item.default_reasoning_effort === null ? null : member(item.default_reasoning_effort, ["low", "medium", "high"] as const);
+    if (default_reasoning_effort !== null && !supported_reasoning_efforts.includes(default_reasoning_effort)) throw invalid();
+    return { id: item.id, tier, supported_reasoning_efforts, default_reasoning_effort };
   });
   return { provider, models };
 }

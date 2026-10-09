@@ -81,7 +81,7 @@ def test_masked_cloud_restore_and_block_policy(monkeypatch):
 
     calls = []
 
-    async def cloud(provider, model, message, secret, *, web_search=False):
+    async def cloud(provider, model, message, secret, *, web_search=False, reasoning_effort=None):
         calls.append(message)
         return ProviderAnswer(message)
 

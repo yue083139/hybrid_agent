@@ -6,6 +6,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Provider = Literal["openai", "gemini", "anthropic", "ollama"]
 CloudProvider = Literal["openai", "gemini", "anthropic"]
+ReasoningEffort = Literal["low", "medium", "high"]
+ModelTier = Literal["primary", "other"]
+CURATED_MODELS = {
+    "openai": {"gpt-6.1-sol": "medium"},
+    "gemini": {"gemini-3.8-flash": "medium"},
+    "anthropic": {"claude-sonnet-5-5": "medium"},
+}
 Level = Literal["SAFE", "SENSITIVE", "HIGH_RISK"]
 Category = Literal["PII", "CONTRACT", "COMPANY_CONFIDENTIAL", "CREDENTIAL", "NONE"]
 Route = Literal["CLOUD", "CLOUD_MASKED", "LOCAL", "BLOCK"]
@@ -33,6 +40,16 @@ class StrictModel(BaseModel):
 class Target(StrictModel):
     provider: Provider
     model: Annotated[str, Field(pattern=r"^[A-Za-z0-9._:-]{1,128}$")]
+    reasoning_effort: ReasoningEffort | None = None
+
+    @model_validator(mode="after")
+    def supported_reasoning_effort(self):
+        if self.reasoning_effort is None:
+            return self
+        curated_effort = CURATED_MODELS.get(self.provider, {}).get(self.model)
+        if self.provider == "ollama" or curated_effort != self.reasoning_effort:
+            raise ValueError("不支援的推理強度")
+        return self
 
 
 class ChatRequest(StrictModel):
@@ -78,6 +95,20 @@ class ChatResponse(ClassifyResponse):
 
 class ProviderModel(StrictModel):
     id: Annotated[str, Field(pattern=r"^[A-Za-z0-9._:-]{1,128}$")]
+    tier: ModelTier
+    supported_reasoning_efforts: list[ReasoningEffort]
+    default_reasoning_effort: ReasoningEffort | None
+
+    @model_validator(mode="after")
+    def valid_default_reasoning_effort(self):
+        if len(set(self.supported_reasoning_efforts)) != len(self.supported_reasoning_efforts):
+            raise ValueError("推理強度不得重複")
+        if (
+            self.default_reasoning_effort is not None
+            and self.default_reasoning_effort not in self.supported_reasoning_efforts
+        ):
+            raise ValueError("預設推理強度必須在支援集合內")
+        return self
 
 
 class ProviderModels(StrictModel):

@@ -1,0 +1,13 @@
+{
+  "provider": "openai",
+  "model": "gpt-6.1-sol",
+  "medium": "passed",
+  "search": "passed",
+  "latency_ms": 14032,
+  "usage": {
+    "input_tokens": 8655,
+    "output_tokens": 122,
+    "total_tokens": 8777
+  },
+  "source_count": 25
+}
