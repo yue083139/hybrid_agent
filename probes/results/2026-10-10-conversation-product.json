@@ -15,7 +15,7 @@
   },
   "passed": true,
   "classification_calls": 26,
-  "api_scenario_ms": 328,
-  "container_memory": "7.016MiB / 15.44GiB",
+  "api_scenario_ms": 326,
+  "container_memory": "6.07MiB / 15.44GiB",
   "cleanup": "passed"
 }

@@ -296,3 +296,31 @@ Ollama 唯讀診斷原樣：GET /api/tags → 200，模型列表 []。本機缺�
 紅隊實作 CLEARED；架構 NOT CLEARED(0B/2M/0m)。問題：錯金鑰仍可新增混入密文、完成未確認卻直接回放成功。主會話獨立複核，新增永久負例的原樣摘要：3 failed, 14 deselected in 0.49s。
 修復：新增先驗全部既存 envelope；完成回放同密文 CAS＋耐久確認且 revision 不變，失敗不生成。Store 與 API 初次回歸：29 passed in 8.67s；再補兩項 API 入口負例。
 兩評審的 git worktree 清理再次因 Temp ACL 殘留報 Directory not empty，未當作清理成功。紅隊因隔離 Docker 權限拒絕未實跑真棧，主會話的合成專用 Docker 探針已實跑，不以單元測試冒充。
+
+## 最終閉環狀態
+
+紅隊 implementation-dispatch-red.review-red.md：CLEARED。架構原開方 implementation-recheck-arch.review-arch.md：CLEARED，31 passed in 9.45s；回報僅將一處簡體字正規化為繁體，結論與證據未改。
+
+修復後 make gate 原樣摘要：
+
+```text
+489 passed in 39.04s
+98 passed in 5.85s
+Test Files 7 passed (7)
+Tests 60 passed (60)
+gate-zh-hant: 0 處簡體字
+gate-secrets: 0 findings
+Totals: 15 passed, 0 failed (15 items)
+gate-agents: 0 處漂移
+預熱 1: NOT_READY
+預熱 2: NOT_READY
+預熱 3: NOT_READY
+gate-eval: FAIL
+```
+
+修復後產品專用探針：十項 checks=true、passed=true、cleanup=passed，分類 26 次、合成情境 326 ms、Redis 記憶體 6.07 MiB。分類／雲端仍是合成替身，不認真模型延遲或計費。原樣 JSON 已入庫。
+
+評審：提案雙通道綠；實作雙通道及原開方回驗綠。驗證：gate-pr 綠；專用真 Redis 探針綠；負責人桌面及窄版實測綠；gate-eval 紅（dev 基線同病，本機模型列表空）。負責人實作終審未完成，尚未推送或合入；M-073～M-076 不先改 covered，task 3.2 保留未完成。
+不都綠，紅在 gate-eval、歸因本機 Ollama 缺少 qwen3:4b
+
+負責人實測用的合成預覽程序已結束，專用 container／volume 依 prefix 與 label 核對後清理；preview_cleanup=passed。未修改的隔離 dev 基線工作樹已移除。
