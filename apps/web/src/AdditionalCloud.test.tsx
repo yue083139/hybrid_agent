@@ -34,7 +34,7 @@ test.each(["gemini", "anthropic"] as const)("%s選型只送當則", async (provi
     expect(fetch).toHaveBeenLastCalledWith("/v1/chat", expect.objectContaining({ body: JSON.stringify({ message, target: { provider, model: `${provider}-synthetic` } }) }));
   }
   expect(await screen.findAllByText(`${provider} 合成回答`)).toHaveLength(2);
-  expect(localStorage.length).toBe(0);
+  expect(Object.entries(localStorage)).toEqual([[`hybrid-agent.model.${provider}`, `${provider}-synthetic`]]);
 });
 
 test("雲端回答未完成時供應商、模型與送出均禁用", async () => {

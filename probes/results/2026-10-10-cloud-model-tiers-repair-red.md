@@ -1,6 +1,6 @@
 # 修正前負例實錄
 
-日期：2026-10-10（執行機器 UTC 為 2026-10-09）。
+日期：2026-10-10。
 
 指令：services/gateway/.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider services/gateway/tests/test_model_capability_probe_cli.py
 

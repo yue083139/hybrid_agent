@@ -122,3 +122,28 @@ gate-pr：退出碼 0（gateway 434、ops 92、Web 49；繁中、秘密、OpenSp
 修正前永久負例原樣摘要見 probes/results/2026-10-10-cloud-model-tiers-repair-red.md；修正後探針目標測試 6 passed in 9.17s，Web 目標測試 8 passed。完整 gate-pr 與定點回驗結果待追加。
 
 有意不改：proposal-review-red.md 與 proposal-review-arch.md 是歷史提案派單，保留當時「等待重選、不自動加價」斷言；本次主力回退裁定以更新後的 proposal／design／specs 為準。未建立跨會話記憶檔；本工作樹沒有 .env，不讀取其他工作樹的真憑證。
+
+### 返修完成證據
+
+紅隊同通道定點回驗受評 commit dec06bb，結論 CLEARED，原文見 repair-review-red.review-red.md。評審獨立實跑探針 6 passed，追加成功欄位帶失敗資訊負例皆退出 1；Web 原有 8 passed，另加重載失效回退及三家偏好隔離測試後 10 passed。後續僅更新既有 Web 儲存斷言、測試儲存隔離與收尾文件，未改生產程式。
+
+完整 make -f Makefile gate-pr 最終退出碼 0，原樣摘要：
+
+```text
+All checks passed!
+439 passed in 51.36s
+92 passed in 7.46s
+ Test Files  6 passed (6)
+      Tests  54 passed (54)
+gate-zh-hant: 0 處簡體字
+gate-secrets: 0 findings
+Totals: 13 passed, 0 failed (13 items)
+gate-agents: 0 處漂移
+```
+
+前置環境失敗：首輪 ops 的七項鉤子測試誤用 C:/windows/system32/bash.EXE，退出 127 並回報 Windows 路徑不存在；改以 C:/Program Files/Git/bin 優先置入 PATH 後 92 passed，未改鉤子或門檻。次輪 Web 的三個舊「localStorage 全空」斷言與負責人保存模型偏好要求衝突；改為精確只允許各廠商模型 ID 並在每個測試前清儲存後，全 Web 54 passed。App.test.tsx:68 的全空斷言針對本地對話，故有意不改；ModelSelection.test.tsx:77 的單項儲存數量斷言繼續證明只保存模型 ID。
+
+返修 HEAD 包含 origin/dev 3b330af（git merge-base --is-ancestor origin/dev HEAD 退出 0），無額外合流差異；返修 git diff --check 5b8e872 HEAD 無輸出。
+
+評審雙通道既有結論與本次紅隊回驗：綠；gate-pr：綠；全量 gate-eval：既有紅，本次依負責人裁定未重跑且暫不阻塞。task 3.1 手驗與逐筆成本、task 3.2 全量門禁及矩陣收尾仍保留未完成，主人 @yue083139。
+不都綠，紅在既有 gate-eval issue、歸因尚缺同機同模型基線對照。
