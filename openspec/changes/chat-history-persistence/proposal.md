@@ -1,6 +1,6 @@
 # 本機持久化記憶與會話欄
 
-版本：v0.1
+版本：v0.2
 
 檔位：S（資料模型、契約、多輪歷史出境與跨元件架構）；主人：@yue083139；狀態：儲存及加密探針完成，定稿提案待雙通道評審及契約批准。
 評審閉環否：待定稿評審；測試與門禁綠否：見 verification.md。
@@ -34,6 +34,7 @@
 
 ### Modified Capabilities
 
+- cloud-providers：OpenAI 單則與分頁記憶體限制限原入口，新會話歷史依本卡重判與合併遮罩；store=false、stream=false 保持。
 - additional-cloud-providers：既有單則限制只適用 /v1/chat；新會話仍由 egress.dispatch 單一咽喉發送重新判定與遮罩後上下文。
 - web-console：以本卡 MODIFIED delta 將單則前端與新增會話流程界線寫清；訊息及金鑰均不得進瀏覽器持久儲存。
 

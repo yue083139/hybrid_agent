@@ -194,3 +194,48 @@ gate-secrets: 0 findings
 Totals: 13 passed, 0 failed (13 items)
 gate-agents: 0 處漂移
 ```
+
+## v0.2：提案藥方與原通道回驗
+
+自證反例原樣輸出：
+
+```text
+single=SENSITIVE aggregate=SAFE
+single_spans=1 aggregate_spans=0
+aggregate_raw_id=True
+```
+
+訂正：逐則與整體取最高風險，投影合併全部片段再遮罩，不直接信任整體結果；補 cloud-providers MODIFIED delta。位移原型原樣輸出如下，尚未接產品 egress。
+
+```json
+{
+  "synthetic_only": true,
+  "prototype_only": true,
+  "checks": {
+    "projected_ids_masked": true,
+    "risk_not_downgraded": true,
+    "literal_placeholder_preserved": true,
+    "json_framing_preserved": true,
+    "decoded_restoration": true,
+    "original_roundtrip": true
+  },
+  "passed": true
+}
+```
+
+永久負例含「讓 mask 原樣回傳」的變異，探針會退出 1、passed=false。
+
+```text
+All checks passed!
+6 passed in 0.64s
+```
+
+精確契約草案自證（合法 Target 與短訊息先驗成功，長訊息再驗拒絕）：
+
+```text
+schema patch: 10 schemas valid
+draft acceptance: required update, sealed fields, long message rejected
+paths added: 3
+```
+
+歷史 v0.1 派單及回報刻意保留原文；後續回驗只掃藥方落點，不另開整卡輪。

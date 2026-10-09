@@ -1,6 +1,6 @@
 # 設計
 
-版本：v0.1
+版本：v0.2
 
 ## 背景與範圍
 
@@ -16,7 +16,7 @@
 | D4 每會話一個密文 key、revision 與 request_id；CAS 比對原密文後只更新單 key | 屬取捨：避免 Redis Lua 多命令沒有回滾造成部分訊息／索引成功；代價是重寫整份會話與列表解密。 |
 | D5 成功結果保存且耐久確認後才回覆；生成前先耐久保存 reservation 與 started 標記；結果未知不自動重送 | 屬取捨：HTTP／SDK 無法保證外部生成 exactly-once；代價是 crash 後部分請求須人工重試新 request_id。 |
 | D6 只取最近最多 8 個完整 completed 輪次，包含當則與角色 JSON framing 最多 12,000 Unicode 碼位；較舊資料仍可看 | 屬取捨：沿用目前 classify 輸入上限；不以未知 tokenizer 推估 token，也不偷偷摘要。 |
-| D7 每則重新 classify，再 classify 完整原文角色 JSON；全體通過後只經 egress.dispatch 送 aggregate.masked | 屬取捨：兩層檢查增加分類成本；全域映射解決跨輪占位符碰撞，完整上下文再檢查跨則組合風險。任何環節失敗均零出境。 |
+| D7 逐則與完整 JSON 重新 classify，取最高風險並投影合併全部 spans 後建立全域遮罩；只經 egress.dispatch | 屬取捨：兩層檢查增加分類成本；原文到 JSON 的碼位投影保留逐則敏感片段；全域映射解決跨輪占位符碰撞，完整上下文再檢查跨則組合風險。任何環節失敗均零出境。 |
 | D8 live 不設 TTL、手動刪除；上限 128 會話／100 輪／每會話 2 MiB；受管備份 7 天 | 屬取捨：限制容量，避免 noeviction 下默默丟歷史；刪除不等於宿主機／SSD 物理抹除。 |
 | D9 會話側欄、模型設定及草稿按 ID；回答完成只更新原會話；不生成雲端標題 | 屬取捨：多分頁會收到 revision conflict；UI 先重讀再要求重新送出，不覆寫另一會話。 |
 
@@ -43,8 +43,10 @@
 
 - 本輪 message 上限 11,000 碼位；僅當則加角色 JSON framing 已超過 12,000 碼位時回 413 CONTEXT_LIMIT，不生成；歷史只用 completed 的完整使用者／助手對，不用 failed、pending 或未保存內容。從最新完整輪次往前加入；不容納則停止，不切半輪、不跳過高危內容來放行。
 - 角色固定 user／assistant，原文以 ensure_ascii=false 的 JSON 序列化；標題及模型 ID 不進內容。回應 context 明示 included_turns、omitted_turns、input_characters，UI 顯示未納入的較舊輪次。
-- 對送出範圍內每則 classify；任一高危直接合併為高危。若逐則可出境，再對完整原文 JSON classify，使用全域 masked／mapping；所有分類、mapping 或序列化異常均高危零出境。
-- dispatch 的 original 為完整角色 JSON、decision 為 aggregate，沿用雲端搜尋與來源保護；LOCAL 也用完整本機上下文。對外結果 level／categories／reason_code 是整體判定；spans 只標本輪 message 的碼位，避免 UI 把歷史索引套到本輪。
+- 對每則原文與完整原文 JSON classify；SAFE < SENSITIVE < HIGH_RISK 取最高等級，categories 取聯集，不准整體 SAFE 覆蓋逐則 SENSITIVE。任一高危或故障零出境。
+- 以固定 JSON 序列化建立每個 content 的原文碼位到跳脫後 JSON 碼位邊界表；逐則 spans 全數投影，與整體 spans 排序合併重疊區間，再對完整 JSON 一次全域 mask。不得只用 aggregate.masked。每個合併區間須完全位於同一 content，且兩端是完整 JSON escape 單位邊界；跨角色 framing、非法索引、無法投影或敏感結果無可證明遮罩覆蓋均高危零出境。
+- 全域占位符避開全部原文既有字面量，mapping 的 JSON 片段解碼回原文後才用單次 restore；驗遮罩後 JSON 可解析、固定 roles 未變、所有逐則敏感片段均被覆蓋。產品測試永久保留換行身分識別碼／多換行統編／引號／反斜線／emoji／原文占位符及失敗零出境負例。投影探針原型見 conversation_context_probe.py，不宣稱產品已接線。
+- dispatch 的 original 為完整角色 JSON、decision 為上述合併後 Decision，沿用雲端搜尋與來源保護；LOCAL 也用完整本機上下文。對外結果 level／categories／reason_code 是整體判定；spans 只標本輪 message 的碼位，避免 UI 把歷史索引套到本輪。
 - 同一 client 的 ready、來源防護及 no-echo 驗證覆用原入口；接線架構測試禁止 providers／vault_secret 在 egress 之外匯入。
 
 ## 備份、刪除與回滾

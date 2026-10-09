@@ -1,6 +1,6 @@
 # 會話 API 契約增補草案
 
-版本：v0.1
+版本：v0.2
 
 狀態：待負責人批准；本文件與 contract-delta.yaml 是精確增補，正式 contracts/openapi.yaml 未更動。
 
