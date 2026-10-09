@@ -2,7 +2,7 @@
 
 版本：v0.2
 
-狀態：待負責人批准；本文件與 contract-delta.yaml 是精確增補，正式 contracts/openapi.yaml 未更動。
+狀態：負責人 2026-10-10 原文「批准 v0.2 契約草案」；本文件與 contract-delta.yaml 為獲批准增補，已落正式 contracts/openapi.yaml。
 
 ## 相容性與資料範圍
 

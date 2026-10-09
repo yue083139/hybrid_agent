@@ -53,7 +53,15 @@ class Resources:
         return name
 
     def container(
-        self, suffix, image, command, *, volume=None, tmpfs=False, loopback=False
+        self,
+        suffix,
+        image,
+        command,
+        *,
+        volume=None,
+        tmpfs=False,
+        loopback=False,
+        hardened=False,
     ):
         name = self.prefix + "-" + suffix
         args = [
@@ -65,6 +73,17 @@ class Resources:
             "--network",
             "bridge" if loopback else "none",
         ]
+        if hardened:
+            args += [
+                "--user",
+                "redis",
+                "--cap-drop",
+                "ALL",
+                "--security-opt",
+                "no-new-privileges:true",
+                "--label",
+                "hybrid_agent.history=v1",
+            ]
         if loopback:
             args += ["-p", "127.0.0.1::6379"]
         if volume:

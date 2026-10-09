@@ -1,0 +1,21 @@
+{
+  "synthetic_only": true,
+  "cloud": "fake-only",
+  "checks": {
+    "idempotent_no_regeneration": true,
+    "gateway_recreation": true,
+    "assistant_history_remasked": true,
+    "started_unacknowledged_zero_cloud": true,
+    "unknown_not_replayed": true,
+    "normal_restart": true,
+    "sigkill": true,
+    "container_recreation": true,
+    "production_cold_backup": true,
+    "production_backup_restore": true
+  },
+  "passed": true,
+  "classification_calls": 26,
+  "api_scenario_ms": 328,
+  "container_memory": "7.016MiB / 15.44GiB",
+  "cleanup": "passed"
+}

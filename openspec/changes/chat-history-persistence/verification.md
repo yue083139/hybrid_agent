@@ -253,3 +253,37 @@ ops 全量首次選到 Windows WSL bash，pre-push 的 Windows 路徑不相容�
 當前都綠否：提案雙通道綠、儲存／加密／投影探針綠、永久負例與文件門禁綠；負責人契約批准未到，產品測試、真棧、實作雙通道及合併態 make gate 未跑。契約與 ADR v0.2 批准後續做剩餘 10 個任務；正式契約、主規格及產品碼仍未改。
 
 隔離評審收尾：git worktree 已移除四個評審副本；Temp 中各副本的 .tmp/pytest-of-user 因 ACL 拒絕存取仍有殘留，Remove-Item 未完成，不能採信其最後印出的清理完成訊息。沒有清除權限或擴大刪除範圍；殘留為本次合成測試暫存，不影響已保存回報。
+
+## 2026-10-10 負責人批准與驗收先行
+
+負責人原文：「批准 v0.2 契約草案」。此為前一則具體批准請求的回覆，按同版契約與其引用 ADR 設計實作，不新增另一次批准流程。
+
+後端首次紅測試：pytest test_conversations.py test_conversation_egress.py → 2 errors during collection，ModuleNotFoundError: hybrid_gateway.history_errors；產品尚未實作，先保存驗收落點。
+
+介面先行紅測試：vitest Conversations.test.tsx --pool=threads --maxWorkers=1 → Failed to resolve import ./Conversations；新增介面前保存此輸出。預設 fork worker 首次逾時未實跑，改單 threads worker 後才採信紅測試。
+
+## 2026-10-10 實作驗證
+
+負責人桌面／窄版實測回覆原文：「桌面與窄版操作正常」。環境僅用合成資料及假模型，未呼叫真雲端。
+
+全量 make gate 原樣摘要：
+
+```text
+484 passed in 36.89s
+98 passed in 7.56s
+60 passed (7 files)
+gate-zh-hant: 0
+gate-secrets: 0 findings
+Totals: 15 passed, 0 failed (15 items)
+gate-agents: 0
+預熱 1: NOT_READY
+預熱 2: NOT_READY
+預熱 3: NOT_READY
+gate-eval: FAIL
+```
+
+隔離 origin/dev 3eaa062 基線，以 PYTHONPATH 指向基線 gateway 原碼再跑 ops/gate_eval.py，同樣三次 NOT_READY；輸出見 probes/results/2026-10-10-baseline-eval.summary.json。失敗為 incomplete_or_invalid_results、warmup_not_ready，未改分類模型或延伸上一卡豁免；本卡仍不都綠，不合入。
+
+產品探針原樣輸出見 probes/results/2026-10-10-conversation-product.json：idempotent_no_regeneration、gateway_recreation、assistant_history_remasked、started_unacknowledged_zero_cloud、unknown_not_replayed、normal_restart、sigkill、container_recreation、production_cold_backup、production_backup_restore 全 true。分類 26 次、API 合成情境 338 ms、容器 6.82 MiB；此數字不代表真 Ollama 延遲或雲端計費。
+
+最終來源防護優先順序改動的定點 API 驗證：12 passed in 8.76s。實作雙通道評審待回報。

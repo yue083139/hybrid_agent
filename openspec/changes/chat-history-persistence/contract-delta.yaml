@@ -1,4 +1,4 @@
-# 版本：v0.2；待負責人批准，不是正式凍結契約。
+# 版本：v0.2；負責人已批准本草案，增補已落正式 contracts/openapi.yaml。
 paths:
   /v1/conversations:
     get:

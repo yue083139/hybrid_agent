@@ -46,3 +46,16 @@ dl { display: grid; grid-template-columns: 8rem 1fr; }
 dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .app-shell { padding: 1rem; } .keys-grid, .model-controls { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+
+.history-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; margin-top: 1rem; }
+.history-layout[data-sidebar="false"] { grid-template-columns: minmax(0, 1fr); }
+.history-sidebar { align-self: start; max-height: 70vh; overflow-y: auto; }
+.history-sidebar[hidden] { display: none; }
+.history-item { width: 100%; margin-top: .5rem; text-align: left; overflow-wrap: anywhere; }
+.history-item[aria-pressed="true"] { outline: 2px solid var(--accent, #82c7aa); }
+.history-content { min-width: 0; }
+@media (max-width: 700px) {
+ .history-layout { display: block; }
+ .history-sidebar { position: fixed; z-index: 5; left: .5rem; top: 7rem; width: min(17rem, calc(100vw - 2rem)); max-height: calc(100vh - 8rem); box-shadow: 0 0 0 100vmax rgb(0 0 0 / .35); }
+ .history-page > button { position: relative; z-index: 6; }
+}
