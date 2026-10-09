@@ -171,3 +171,38 @@ def test_guards_and_stale_revision(setup):
         assert client.patch(path, json={"expected_revision": 0, "title": "新名稱"}).status_code == 200
         assert client.delete(path, params={"expected_revision": 0}).json() == {"code": "REVISION_CONFLICT"}
         assert calls == []
+
+
+def test_completed_replay_ack_failure_preserves_result_without_regeneration(setup):
+    make, backend, calls = setup
+    with make() as client:
+        row = create(client)
+        path = "/v1/conversations/" + row["id"] + "/chat"
+        body = chat_body(0)
+        backend.unknown_at = backend.writes + 3
+        assert client.post(path, json=body).status_code == 503
+        backend.fail_at = backend.writes + 1
+        retry = client.post(path, json=body)
+        assert retry.status_code == 503 and retry.json() == {"code": "HISTORY_UNAVAILABLE"}
+        assert len(calls) == 1
+        backend.fail_at = None
+        recovered = client.post(path, json=body)
+        assert recovered.status_code == 200 and recovered.json()["turn"]["status"] == "completed"
+        assert len(calls) == 1
+
+
+def test_wrong_key_create_cannot_contaminate_existing_history(setup):
+    make, backend, _ = setup
+    with make() as client:
+        create(client)
+        original = client.app.state.history
+        client.app.state.history = ConversationStore(backend, Fernet.generate_key())
+        before = dict(backend.values)
+        response = client.post(
+            "/v1/conversations", json={"target": {"provider": "ollama", "model": "synthetic"}}
+        )
+        assert response.status_code == 503 and response.json() == {"code": "HISTORY_CORRUPT"}
+        assert backend.values == before
+        client.app.state.history = original
+        restored = client.get("/v1/conversations")
+        assert restored.status_code == 200 and len(restored.json()["conversations"]) == 1

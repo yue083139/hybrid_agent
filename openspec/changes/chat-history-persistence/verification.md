@@ -287,3 +287,12 @@ gate-eval: FAIL
 產品探針原樣輸出見 probes/results/2026-10-10-conversation-product.json：idempotent_no_regeneration、gateway_recreation、assistant_history_remasked、started_unacknowledged_zero_cloud、unknown_not_replayed、normal_restart、sigkill、container_recreation、production_cold_backup、production_backup_restore 全 true。分類 26 次、API 合成情境 338 ms、容器 6.82 MiB；此數字不代表真 Ollama 延遲或雲端計費。
 
 最終來源防護優先順序改動的定點 API 驗證：12 passed in 8.76s。實作雙通道評審待回報。
+
+最終產品探針重跑：passed=true、cleanup=passed；classification_calls=26、api_scenario_ms=328、container_memory=7.016MiB / 15.44GiB，全部十項檢查通過。
+Ollama 唯讀診斷原樣：GET /api/tags → 200，模型列表 []。本機缺少 gate-eval 所需 qwen3:4b，未自動下載或改分類模型。
+
+## 實作評審與修復
+
+紅隊實作 CLEARED；架構 NOT CLEARED(0B/2M/0m)。問題：錯金鑰仍可新增混入密文、完成未確認卻直接回放成功。主會話獨立複核，新增永久負例的原樣摘要：3 failed, 14 deselected in 0.49s。
+修復：新增先驗全部既存 envelope；完成回放同密文 CAS＋耐久確認且 revision 不變，失敗不生成。Store 與 API 初次回歸：29 passed in 8.67s；再補兩項 API 入口負例。
+兩評審的 git worktree 清理再次因 Temp ACL 殘留報 Directory not empty，未當作清理成功。紅隊因隔離 Docker 權限拒絕未實跑真棧，主會話的合成專用 Docker 探針已實跑，不以單元測試冒充。

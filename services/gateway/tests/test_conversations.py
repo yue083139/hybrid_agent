@@ -233,3 +233,46 @@ def test_turn_and_byte_limits_reject_without_mutating_ciphertext():
         assert store.backend.values == before
 
     run(scenario())
+
+
+@pytest.mark.parametrize("damage", ["wrong_key", "tamper"])
+def test_create_refuses_unreadable_existing_store(damage):
+    async def scenario():
+        backend = MemoryBackend()
+        store = ConversationStore(backend, Fernet.generate_key())
+        existing = await store.create(TARGET)
+        if damage == "wrong_key":
+            store = ConversationStore(backend, Fernet.generate_key())
+        else:
+            backend.values[store.key(existing.id)] = b"corrupt"
+        before = dict(backend.values)
+        sequence = backend.sequence
+        with pytest.raises(HistoryError, match="HISTORY_CORRUPT"):
+            await store.create(TARGET)
+        assert backend.values == before and backend.sequence == sequence
+
+    run(scenario())
+
+
+def test_completed_replay_requires_fresh_durability_ack():
+    async def scenario():
+        backend = MemoryBackend()
+        store = ConversationStore(backend, Fernet.generate_key())
+        existing = await store.create(TARGET)
+        request = body()
+        work = await store.reserve(existing.id, request)
+        await store.start(existing.id, work.token)
+        backend.unknown_at = backend.writes + 1
+        with pytest.raises(HistoryError, match="HISTORY_UNAVAILABLE"):
+            await store.complete(existing.id, work.token, answer(), usage())
+        revision = (await store.get(existing.id)).revision
+        backend.fail_at = backend.writes + 1
+        with pytest.raises(HistoryError, match="HISTORY_UNAVAILABLE"):
+            await store.reserve(existing.id, request)
+        backend.fail_at = None
+        replay = await store.reserve(existing.id, request)
+        assert replay.token is None and replay.turn.result.answer == "合成答案"
+        assert replay.conversation.revision == revision
+        assert len((await store.get(existing.id)).turns) == 1
+
+    run(scenario())

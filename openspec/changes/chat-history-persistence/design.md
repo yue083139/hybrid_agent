@@ -24,7 +24,7 @@
 
 - Redis 映像固定 redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499；host gateway 僅連 127.0.0.1:16379；Compose 只發布該迴環埠。容器以 Redis 內建 non-root user 運行、移除能力與 no-new-privileges。
 - 專用 history-data volume；maxmemory 256mb、noeviction、AOF always；不用 Redis 保存 API vault 或密鑰。啟動／ready 驗證上述持久設定；不合預期會話服務回 503。
-- 會話 master 由 HYBRID_HISTORY_MASTER_KEY 或受信任 OS keyring hybrid_agent/history-master-key 取得。初始化 CLI 只在操作者顯式執行且儲存為空時生成；已有紀錄、金鑰缺失或 backend 不可信均拒絕，不更換金鑰、不清空資料。
+- 會話 master 由 HYBRID_HISTORY_MASTER_KEY 或受信任 OS keyring hybrid_agent/history-master-key 取得。新增前驗證全部既存 envelope 可由目前金鑰解密，任一損毀或錯金鑰先拒絕，不混入新密文。初始化 CLI 只在操作者顯式執行且儲存為空時生成；已有紀錄、金鑰缺失或 backend 不可信均拒絕，不更換金鑰、不清空資料。
 - 經 KDF 的 key 與明文僅在 gateway 記憶體；密文 JSON 包含 version=1、conversation_id、revision、title、target、created_at、updated_at、完整 turns 與 request 狀態。讀取驗 schema、version、ID 綁定、順序及唯一 request_id。
 - Redis key history:v1:conversation:<UUID>；其他 key 只放無敏感內容的標題序號。列表 SCAN 已知 prefix、解密最多 128 個 envelope，按 updated_at 排序；不另寫 plaintext title 或訊息索引。建立數量限制在原子 Lua 中核對，預設標題先取序號；序號缺口允許。
 - 一個新增／修改／完成／刪除只對 conversation key 做 CAS SET／DEL；不得在 key 已消失時重新 SET。預期密文或 revision 不符回 409；生成完成依 reservation token 再核對，不能復活已刪 key。
@@ -32,7 +32,7 @@
 
 ## 請求狀態與重試
 
-1. 客戶端產 UUID request_id。先核對既有同 ID 的 message／target 指紋，再檢查 expected_revision；相同 completed 回已存結果，即使 revision 舊也不重送。不同內容 409 REQUEST_CONFLICT。
+1. 客戶端產 UUID request_id。先核對既有同 ID 的 message／target 指紋，再檢查 expected_revision；相同 completed 以原密文條件重寫並取得同連線耐久確認後回已存結果，revision 不變，即使客戶端 revision 舊也不重新生成；再確認失敗仍回固定錯誤。不同內容 409 REQUEST_CONFLICT。
 2. 同會話只一筆 reservation。保存當則與 target、request_id、唯一 reservation token、reserved 階段及 300 秒 lease，耐久確認後才可進行分類。容量或保存失敗先拒絕，不出境。
 3. reserved 階段逾期可由同一 request_id 的相同內容接管；持有者每次先核對 token／lease。另一請求未逾期時 409 CONVERSATION_BUSY。改名／模型更新在 pending 時拒絕，刪除仍允許。
 4. 全部安全判定通過後，在同 reservation 耐久保存 started 標記，再呼叫 dispatch；若 started 保存結果未知，不呼叫雲端。單次工作總 timeout 240 秒，分類階段總 timeout 120 秒；故障仍按高危 LOCAL／BLOCK，不放行。

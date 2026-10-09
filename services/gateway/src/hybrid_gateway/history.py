@@ -128,6 +128,11 @@ class ConversationStore:
             raise HistoryError("REVISION_CONFLICT")
 
     async def create(self, target: Target):
+        keys = await self.backend.keys()
+        if len(keys) > 128:
+            raise HistoryError("HISTORY_CORRUPT")
+        for key in keys:
+            await self.load(key.removeprefix("history:v1:conversation:"))
         ordinal = await self.backend.ordinal()
         c = Conversation(
             id=str(uuid4()),
@@ -192,6 +197,11 @@ class ConversationStore:
             if found.message != body.message or found.target != body.target:
                 raise HistoryError("REQUEST_CONFLICT")
             if found.status == "completed":
+                # 讀得到不代表前次已取得耐久確認；同密文 CAS 再確認且不改 revision。
+                if not await self.backend.write(self.key(cid), old, old):
+                    if await self.backend.read(self.key(cid)) is None:
+                        raise HistoryError("CONVERSATION_NOT_FOUND")
+                    raise HistoryError("REVISION_CONFLICT")
                 return Work(c, found)
             if found.status in {"failed", "unknown"}:
                 raise HistoryError(found.error_code)

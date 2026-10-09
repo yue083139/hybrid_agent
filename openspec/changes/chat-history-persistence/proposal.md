@@ -3,7 +3,7 @@
 版本：v0.2
 
 檔位：S（資料模型、契約、多輪歷史出境與跨元件架構）；主人：@yue083139；狀態：儲存及加密探針完成，定稿提案雙通道已閉環，契約草案 v0.2 已批准，按其引用 ADR 方案實作，待實作評審及負責人終審。
-評審閉環否：提案紅隊＋架構均 CLEARED；產品實作評審未跑；測試與門禁綠否：見 verification.md。
+評審閉環否：提案紅隊＋架構均 CLEARED；產品實作紅隊 CLEARED，架構兩項修復待原通道回驗；測試與門禁綠否：見 verification.md。
 矩陣落點：eval/acceptance/matrix.yaml 的 M-073～M-076；探針完成不等於產品 covered。
 
 1. 選 Redis 7.4.11、具名 volume、AOF always 與同連線 WAITAOF／代價：新增容器與維運，合成單筆實測 6.863 MiB／可被已確認寫入在 SIGKILL 或重建後消失證偽。
