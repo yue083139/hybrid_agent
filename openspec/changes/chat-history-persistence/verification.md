@@ -239,3 +239,15 @@ paths added: 3
 ```
 
 歷史 v0.1 派單及回報刻意保留原文；後續回驗只掃藥方落點，不另開整卡輪。
+
+### v0.2 提案閉環
+
+原紅隊回驗 proposal-recheck-red.review-red.md：CLEARED。原架構回驗 proposal-recheck-arch.review-arch.md：CLEARED。只認提案／原型，不代替產品評審。
+
+ops 全量首次選到 Windows WSL bash，pre-push 的 Windows 路徑不相容，7 failed、91 passed；改以 Git Bash 優先的 PATH 重跑原樣輸出：
+
+```text
+98 passed in 7.33s
+```
+
+當前都綠否：提案雙通道綠、儲存／加密／投影探針綠、永久負例與文件門禁綠；負責人契約批准未到，產品測試、真棧、實作雙通道及合併態 make gate 未跑。契約與 ADR v0.2 批准後續做剩餘 10 個任務；正式契約、主規格及產品碼仍未改。
