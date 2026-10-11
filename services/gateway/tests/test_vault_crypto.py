@@ -30,9 +30,8 @@ def test_wrong_master_and_deleted_secret(tmp_path):
 
     first = Vault(tmp_path / "vault.db", MASTER)
     first.put("openai", SecretStr(KEY))
-    wrong = Vault(first.path, base64.urlsafe_b64encode(b"1" * 32))
     with pytest.raises(VaultUnavailable):
-        get_secret("openai", vault=wrong)
+        Vault(first.path, base64.urlsafe_b64encode(b"1" * 32))
     assert get_secret("openai", vault=first).get_secret_value() == KEY
     first.delete("openai")
     assert get_secret("openai", vault=first) is None

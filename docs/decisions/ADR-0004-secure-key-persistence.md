@@ -1,7 +1,7 @@
 # ADR-0004：固定資料根與安全金鑰生命週期
 
 版本：v0.2
-狀態：提案，待負責人批准；卡 secure-key-persistence，S 檔，主人 @yue083139。
+狀態：已批准，2026-10-11 負責人指示「開始實做」；卡 secure-key-persistence，S 檔，主人 @yue083139。
 
 ## 背景
 

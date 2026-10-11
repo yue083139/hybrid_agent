@@ -32,6 +32,8 @@ from hybrid_gateway.models import (
 )
 from hybrid_gateway.ollama_client import OllamaClient
 from hybrid_gateway.risk import classify
+from hybrid_gateway.storage_lock import LifecycleLock
+from hybrid_gateway.storage_paths import secure_directory
 from hybrid_gateway.vault import Vault
 
 # src/hybrid_gateway/app.py → 倉根 apps/web/dist（npm run build 產出）
@@ -51,26 +53,42 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app):
+        lock = LifecycleLock()
         try:
-            prune_backups(settings.history_backups_path)
-        except HistoryError:
-            app.state.history_backup_error = True
-        if app.state.vault is None:
+            lock.acquire()
+            paths = settings.storage_paths
+            secure_directory(paths.root)
+            secure_directory(paths.vault.parent)
+            secure_directory(paths.backups)
+            if paths.vault.with_name(paths.vault.name + ".migration-incomplete").exists():
+                raise VaultUnavailable()
+            prune_backups(paths.backups)
+        except (VaultUnavailable, HistoryError):
+            app.state.storage_available = False
+            app.state.vault = None
+        if app.state.vault is None and app.state.storage_available:
             try:
+                if not settings.vault_path.is_file():
+                    raise VaultUnavailable()
                 app.state.vault = Vault(settings.vault_path, acquire_master_key(settings.master_key))
             except VaultUnavailable:
                 app.state.vault = None
         warmup = asyncio.create_task(ollama.warmup())
         # 先啟動 HTTP；預熱中 readyz 為 503，不阻塞行程存活端點。
         await asyncio.sleep(0)
-        yield
-        warmup.cancel()
-        with suppress(asyncio.CancelledError):
-            await warmup
-        await ollama.client.aclose()
-        await app.state.history_backend.close()
-        if app.state.history is not None:
-            await app.state.history.backend.close()
+        try:
+            yield
+        finally:
+            warmup.cancel()
+            with suppress(asyncio.CancelledError):
+                await warmup
+            try:
+                await ollama.client.aclose()
+                await app.state.history_backend.close()
+                if app.state.history is not None:
+                    await app.state.history.backend.close()
+            finally:
+                lock.release()
 
     app = FastAPI(title="hybrid_agent gateway", version=__version__, lifespan=lifespan)
     app.state.ollama = ollama
@@ -78,6 +96,7 @@ def create_app(
     app.state.vault = vault
     app.state.history = history
     app.state.history_backup_error = False
+    app.state.storage_available = True
     app.state.history_backend = RedisBackend(settings.history_redis_port)
     app.add_middleware(KeyMediaGuard)
     app.add_middleware(OriginGuard, settings=settings)
@@ -92,7 +111,9 @@ def create_app(
 
     @app.exception_handler(VaultUnavailable)
     async def vault_unavailable(request, error):
-        return JSONResponse({"code": "VAULT_UNAVAILABLE"}, status_code=503)
+        return JSONResponse(
+            {"code": "VAULT_UNAVAILABLE"}, status_code=503, headers={"Cache-Control": "no-store"}
+        )
 
     @app.exception_handler(DispatchFailure)
     async def dispatch_failure(request, error):

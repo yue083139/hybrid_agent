@@ -70,3 +70,23 @@ Progress: 4/4 artifacts complete
 ## 實作授權與依賴
 
 2026-10-11 負責人明確指示「開始實做」，採用 v0.2 與 ADR-0004。本卡從 origin/dev 3eaa062 開分支，整合會話功能分支 bacd6e0 作開發依賴；未合入或推送 dev。舊提案派單中的「待批准」保留為歷史實錄。
+
+### 驗收先紅
+
+2026-10-11 指令：services/gateway/.venv/Scripts/python.exe -m pytest services/gateway/tests/test_storage_paths.py services/gateway/tests/test_storage_bootstrap.py services/gateway/tests/test_vault_persistence.py -q
+
+原樣結論：3 errors in 0.76s；尚無 hybrid_gateway.storage_paths / storage_ops，exit=1。
+
+前端先紅原樣結論：StorageSetup.test.tsx，Tests 1 failed (1)，Unable to find an element with the text: /先停止所有本機 gateway/；exit=1。
+
+## 實作驗證
+
+make gate 原樣摘要：gateway 512 passed, 1 skipped in 55.99s；ops 98 passed in 10.45s；web Tests 61 passed (61)；ruff／ESLint／typecheck 通過；gate-zh-hant 0、gate-secrets 0、OpenSpec 17 passed 0 failed、gate-agents 0。gate-eval: FAIL，warmup_not_ready / incomplete_or_invalid_results，qwen3:4b 尚未就緒。
+
+真產品合成實錄：probes/results/2026-10-11-secure-storage-product.json，six checks=true、passed=true、cloud_calls=0、cleanup=passed，47128 ms、vault 12288 bytes。正常 HTTP 停止及 gateway／Redis kill 後重新解析 Docker 動態本機埠；跨 cwd、同 OS 主密鑰原值與會話輪次完整。探針以獨立 OS namespace、profile 與 Redis 隔離正式服務，初始化時只在 probe 替換舊服務停寫檢查；正式程式的跨埠拒絕有 test_running_legacy_gateway_on_other_port_refused。Windows 使用者 temp 清理第一版失敗，已修正先終止探針子程序再刪專用合成目錄；不宣稱舊失敗目錄已完全清理。
+
+Windows 建立 symlink 無權限一項 skip；另有不跳過的 reparse attribute 負例。Linux 原生真棧尚未實跑；不冒稱 CI 已綠。合併態全 gate、負責人本卡介面實測與終審仍待完成，M-077～M-080 保持 uncovered。
+
+末次邊界修正後定點驗收：test_storage_bootstrap.py＋test_vault_persistence.py，20 passed in 15.41s；涵蓋空 schema 初始化及額外 trigger 拒絕。
+
+擴充真棧原樣結論：nine checks=true、passed=true、cloud_calls=0、cleanup=passed；47975 ms，移轉 1296 ms，vault_bytes=12288。舊來源 bytes 原樣；存在目的地拒絕；os.link 發佈故障留下未完成標記且原庫可解密，回滾原路徑成功。

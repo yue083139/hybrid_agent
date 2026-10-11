@@ -29,22 +29,3 @@ def acquire_history_key(secret=None):
         return key
     except Exception:
         raise HistoryError("HISTORY_KEY_UNAVAILABLE") from None
-
-
-async def initialize_history_key(backend, secret=None):
-    try:
-        if await backend.keys():
-            raise HistoryError("HISTORY_KEY_UNAVAILABLE")
-        if secret is not None:
-            return acquire_history_key(secret)
-        vault = trusted_backend()
-        existing = vault.get_password("hybrid_agent", "history-master-key")
-        if existing is not None:
-            return acquire_history_key()
-        key = Fernet.generate_key()
-        vault.set_password("hybrid_agent", "history-master-key", key.decode("ascii"))
-        return acquire_history_key()
-    except HistoryError:
-        raise
-    except Exception:
-        raise HistoryError("HISTORY_KEY_UNAVAILABLE") from None

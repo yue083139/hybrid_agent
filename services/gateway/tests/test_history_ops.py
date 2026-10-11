@@ -1,6 +1,5 @@
 """只清理有受管 metadata 的過期備份；金鑰缺失不能重建。"""
 
-import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -62,32 +61,6 @@ def test_key_missing_never_calls_set_password(monkeypatch):
     monkeypatch.setattr(history_key, "trusted_backend", lambda: Backend())
     with pytest.raises(HistoryError, match="HISTORY_KEY_UNAVAILABLE"):
         history_key.acquire_history_key()
-
-
-@pytest.mark.parametrize("nonempty", [True, False])
-def test_explicit_init_checks_store_first(monkeypatch, nonempty):
-    stored = []
-
-    class Backend:
-        async def keys(self):
-            return ["synthetic"] if nonempty else []
-
-    class Keyring:
-        def get_password(self, *args):
-            return stored[0] if stored else None
-
-        def set_password(self, service, name, value):
-            stored.append(value)
-
-    monkeypatch.setattr(history_key, "trusted_backend", lambda: Keyring())
-    if nonempty:
-        with pytest.raises(HistoryError):
-            asyncio.run(history_key.initialize_history_key(Backend()))
-        assert stored == []
-    else:
-        key = asyncio.run(history_key.initialize_history_key(Backend()))
-        assert key == stored[0].encode() and len(stored) == 1
-        assert asyncio.run(history_key.initialize_history_key(Backend())) == key and len(stored) == 1
 
 
 def test_env_key_invalid_is_fixed():

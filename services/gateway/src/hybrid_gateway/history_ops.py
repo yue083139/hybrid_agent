@@ -3,7 +3,6 @@
 import argparse
 import asyncio
 import json
-import os
 import re
 import shutil
 import socket
@@ -14,8 +13,6 @@ from uuid import uuid4
 
 from hybrid_gateway.config import get_settings
 from hybrid_gateway.history_errors import HistoryError
-from hybrid_gateway.history_key import initialize_history_key
-from hybrid_gateway.history_redis import RedisBackend
 
 IMAGE = "redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499"
 CONTAINER = "hybrid-agent-history"
@@ -106,24 +103,10 @@ def cold_backup(root, port):
 
 
 async def init(settings):
-    gateway_stopped(settings.gateway_port)
-    root = managed_root(settings.history_backups_path.parent)
-    root.mkdir(parents=True, exist_ok=True)
-    lock = root / ".history-key-init.lock"
-    backend = RedisBackend(settings.history_redis_port)
-    descriptor = None
-    try:
-        descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        await initialize_history_key(backend, settings.history_master_key)
-    except HistoryError:
-        raise
-    except Exception:
-        raise HistoryError("HISTORY_KEY_UNAVAILABLE") from None
-    finally:
-        await backend.close()
-        if descriptor is not None:
-            os.close(descriptor)
-            lock.unlink()
+    # 舊命令亦走使用者全域鎖，不得保留另一條可替換 key 的入口。
+    from hybrid_gateway.storage_ops import initialize
+
+    await initialize(settings)
 
 
 def main(argv=None):

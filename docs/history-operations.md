@@ -5,7 +5,7 @@
 ## 啟用
 
 1. 執行 docker compose -f ops/history-compose.yaml up -d。固定映像、Redis 非 root、移除 capabilities、具名 history-data volume。
-2. 停止 gateway 後執行 uv run --project services/gateway python -m hybrid_gateway.history_ops init-key。只在空儲存顯式初始化受信任 OS keyring 的獨立會話主密鑰；已有金鑰只讀取，不換新。也可由操作者安全配置 HYBRID_HISTORY_MASTER_KEY，勿將值放命令列、備份或入庫。
+2. 停止所有 gateway 後執行 uv run --project services/gateway python -m hybrid_gateway.storage_ops init。以固定使用者生命週期鎖初始化兩把獨立主密鑰，逐份驗證既有資料，保留原金鑰；舊 history_ops init-key 亦委派相同流程。詳見 docs/secure-storage-operations.md。也可由操作者安全配置 HYBRID_HISTORY_MASTER_KEY，勿將值放命令列、備份或入庫。
 3. make dev，開啟「會話」頁。原「對話」仍是單則分頁流程。改模型後按「儲存模型」，或在送出時保存當次模型設定。
 
 最多 128 會話，每份 100 輪及 2 MiB 解密 envelope；Redis maxmemory 256 MiB、noeviction，不能保證同時達滿所有限額。標題、模型、訊息、風險與請求狀態整份加密，金鑰不在 volume。缺失／錯金鑰或未知版本固定拒絕，不能重新初始化修復已有資料。
@@ -14,7 +14,7 @@
 
 停止 gateway 後執行 uv run --project services/gateway python -m hybrid_gateway.history_ops backup。核對容器 label，停止 Redis 後複製整份 AOF 含 manifest，記錄映像及 UTC 時間，完成後恢復 Redis；不備份金鑰。失敗備份標示 complete=false，不能用於還原。
 
-預設受管目錄 data/history-backups。備份及 gateway 啟動時清理超過 7 天、有有效 metadata 的 backup-UUID 目錄。拒絕符號連結與未知 metadata，不刪其他目錄；失敗回報，會話服務停止開放。可執行 uv run --project services/gateway python -m hybrid_gateway.history_ops prune 重試，清理成功後重新啟動 gateway 才恢復會話服務。主機停機時不宣稱即時清理，SSD、宿主機快照或操作者另存副本不在物理抹除承諾內。
+預設受管目錄為 OS 使用者本機資料根的 hybrid_agent/history-backups，不隨工作樹切換。備份及 gateway 啟動時清理超過 7 天、有有效 metadata 的 backup-UUID 目錄。拒絕符號連結與未知 metadata，不刪其他目錄；失敗回報，會話服務停止開放。可執行 uv run --project services/gateway python -m hybrid_gateway.history_ops prune 重試，清理成功後重新啟動 gateway 才恢復會話服務。主機停機時不宣稱即時清理，SSD、宿主機快照或操作者另存副本不在物理抹除承諾內。
 
 ## 還原與回滾
 

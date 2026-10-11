@@ -1,7 +1,7 @@
 # 安全金鑰持久化與固定本機資料位置
 
 版本：v0.2
-檔位：S（主密鑰保管、API 憑證與跨元件儲存）；主人：@yue083139；狀態：提案，未批准產品實作。
+檔位：S（主密鑰保管、API 憑證與跨元件儲存）；主人：@yue083139；狀態：實作中，2026-10-11 負責人指示「開始實做」。
 評審閉環否：提案紅隊與架構 v0.2 定點回驗均 CLEARED；測試與門禁綠否：合成 OS 探針通過，產品驗收未跑。
 矩陣落點：eval/acceptance/matrix.yaml 新增 M-077～M-080，均 uncovered；不改既有覆蓋聲明。
 
@@ -36,7 +36,7 @@
 ## Impact
 
 config、master_key、vault、history_key／history_ops、Makefile 本機維運入口、設定頁與維運文件，新增 platformdirs==4.4.0；無 HTTP 契約或 SQLite schema 變更，contracts/ 與 migration 不改。
-依賴 chat-history-persistence 分支 bacd6e0，須其合入後再從最新 dev 實作，不能把尚未合入的會話程式假裝已在 dev。新增 ADR-0004 草案，批准後才轉為正式決策。
+依賴 chat-history-persistence 分支 bacd6e0，以功能分支堆疊整合供開發，兩張卡分別驗收合入 dev，未宣稱依賴已在 dev。ADR-0004 已由負責人於 2026-10-11 指示「開始實做」批准。
 
 ## 驗收
 

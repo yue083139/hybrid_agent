@@ -1,0 +1,21 @@
+{
+  "synthetic_only": true,
+  "checks": {
+    "two_domains_initialized_readback": true,
+    "stop_then_other_cwd_recovers_api_and_history": true,
+    "kill_gateway_and_redis_recovers": true,
+    "api_value_decrypts_same_after_kill": true,
+    "master_keys_unchanged": true,
+    "no_plaintext_api_on_disk": true,
+    "migration_existing_target_refused": true,
+    "migration_interrupt_rollback_original_preserved": true,
+    "readonly_source_migration_recovers_same_key": true
+  },
+  "passed": true,
+  "cloud_calls": 0,
+  "redis_host_port_reallocated": true,
+  "migration_ms": 1296,
+  "vault_bytes": 12288,
+  "cleanup": "passed",
+  "elapsed_ms": 47975
+}

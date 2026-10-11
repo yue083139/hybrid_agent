@@ -4,8 +4,21 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def isolated_master_key(monkeypatch):
-    from hybrid_gateway import master_key
+def isolated_master_key(monkeypatch, tmp_path, request):
+    from hybrid_gateway import master_key, storage_lock, storage_paths
+
+    # 權限真棧由 storage 測試覆蓋；其他單元測試不逐次啟動系統工具。
+    if request.node.path.name not in {
+        "test_storage_paths.py",
+        "test_storage_bootstrap.py",
+        "test_vault_persistence.py",
+    }:
+        monkeypatch.setattr(storage_paths, "directory_acl", lambda *args, **kwargs: None)
+    profile = tmp_path / "isolated-profile"
+    monkeypatch.setattr(storage_paths, "profile_root", lambda: profile)
+    monkeypatch.setattr(storage_lock, "profile_root", lambda: profile)
+    monkeypatch.setenv("HYBRID_DATA_DIR", str(tmp_path / "isolated-data"))
+    monkeypatch.delenv("HYBRID_HISTORY_MASTER_KEY", raising=False)
 
     monkeypatch.delenv("HYBRID_MASTER_KEY", raising=False)
     monkeypatch.setattr(master_key.keyring, "get_keyring", lambda: None)

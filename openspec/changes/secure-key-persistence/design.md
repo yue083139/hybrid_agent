@@ -4,7 +4,7 @@
 
 ## Context
 
-見 proposal.md「Why」及 verification.md 原樣診斷。現有 API 密文已在 SQLite、OS API 主密鑰仍在；會話主密鑰尚無紀錄。repo 相對預設路徑使工作樹各自讀不同金鑰庫。依賴上一卡 chat-history-persistence bacd6e0，實作須等待其合入。
+見 proposal.md「Why」及 verification.md 原樣診斷。現有 API 密文已在 SQLite、OS API 主密鑰仍在；會話主密鑰尚無紀錄。repo 相對預設路徑使工作樹各自讀不同金鑰庫。依賴上一卡 chat-history-persistence bacd6e0，已在本卡功能分支堆疊整合供開發，兩張卡分別驗收合入 dev。
 
 ## Goals / Non-Goals
 
@@ -33,8 +33,8 @@
 
 ## Migration Plan
 
-批准後實作；先合入 chat-history-persistence，再依其最新版回驗會話相關介面。本卡只做主密鑰及 API 庫的顯式採用／移轉，Redis live volume 不變。停服務、備份原密文但不備份主密鑰、顯式指定一份來源、核對 OS 來源可解密所有供應商、移轉與驗證後啟動；回滾明確指定原 vault path 及原備份路徑，保留原 OS 金鑰和 Redis volume。任何失敗不以空 store 假裝成功。
+負責人已指示「開始實做」；以 chat-history-persistence bacd6e0 作堆疊開發依賴，依其最新版回驗會話相關介面。本卡只做主密鑰及 API 庫的顯式採用／移轉，Redis live volume 不變。停服務、備份原密文但不備份主密鑰、顯式指定一份來源、核對 OS 來源可解密所有供應商、移轉與驗證後啟動；回滾明確指定原 vault path 及原備份路徑，保留原 OS 金鑰和 Redis volume。任何失敗不以空 store 假裝成功。
 
 ## Open Questions
 
-無技術未決。方案已寫死；負責人批准及上一卡合入前阻塞產品實作。知識時點 2026-10-11，Windows OS 主密鑰／路徑／ACL 探針是已驗證，真產品停止重開、資料移轉與 Linux 真棧仍待實作驗收。
+無技術未決。方案已寫死；負責人於 2026-10-11 批准實作；上一卡尚未合入 dev，維持兩張卡各自驗收合入。知識時點 2026-10-11，Windows OS 主密鑰／路徑／ACL 探針是已驗證，真產品停止重開、資料移轉與 Linux 真棧仍待實作驗收。
