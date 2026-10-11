@@ -264,3 +264,13 @@ rows:
     守門: 規劃 test_vault_persistence.py、設定頁驗收及無金鑰真棧移轉
     狀態: uncovered
     卡: secure-key-persistence
+  - id: M-081
+    聲明: make dev 一起啟動最新前端與後端，修改原碼後自動刷新並驗證代理及會話
+    守門: ops/tests/test_dev.py；probes/results/dev-fullstack-runtime.json
+    狀態: uncovered
+    卡: dev-fullstack-refresh
+  - id: M-082
+    聲明: 全棧建置及依賴故障不報就緒，任一程序退出清理本次開發程序並保留持久資料
+    守門: ops/tests/test_dev.py；ops/tests/test_process_group.py
+    狀態: uncovered
+    卡: dev-fullstack-refresh
