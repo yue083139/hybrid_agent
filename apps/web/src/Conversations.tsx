@@ -1,0 +1,116 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError,errorText,jsonBody,parseModels,PROVIDERS,PROVIDER_NAMES,request,type ProviderModel } from './api';
+import { parseConversation,parseConversationReply,parseConversations,type Conversation,type Summary,type Target } from './conversationApi';
+import ChatResult from './ChatResult';
+
+export default function Conversations(){
+ const [rows,setRows]=useState<Summary[]>([]);const [selected,setSelected]=useState('');
+ const [records,setRecords]=useState<Record<string,Conversation>>({});const [drafts,setDrafts]=useState<Record<string,string>>({});
+ const [targets,setTargets]=useState<Record<string,Target>>({});const [busy,setBusy]=useState<Record<string,boolean>>({});
+ const [errors,setErrors]=useState<Record<string,string>>({});const [globalError,setGlobalError]=useState('');
+ const [models,setModels]=useState<Record<string,ProviderModel[]>>({});
+ const [open,setOpen]=useState(true);const [rename,setRename]=useState(false);const [name,setName]=useState('');const [deleting,setDeleting]=useState(false);
+ const alive=useRef(true);const deleted=useRef(new Set<string>());const inflight=useRef(new Set<string>());
+ const pendingIDs=useRef(new Set<string>());const versions=useRef<Record<string,number>>({});
+ const retries=useRef<Record<string,{request_id:string;message:string;target:Target}>>({});
+ const current=records[selected];const target=targets[selected]??current?.target;
+ const modelKey=target?selected+'/'+target.provider:'';const options=models[modelKey];
+ const remember=useCallback((row:Conversation)=>{
+  if(!alive.current||deleted.current.has(row.id))return;
+  if((versions.current[row.id]??-1)>row.revision)return;versions.current[row.id]=row.revision;
+  if(row.pending_request_id)pendingIDs.current.add(row.id);else pendingIDs.current.delete(row.id);
+  setRecords(previous=>!previous[row.id]||previous[row.id].revision<=row.revision?{...previous,[row.id]:row}:previous);
+  setTargets(previous=>previous[row.id]?previous:{...previous,[row.id]:row.target});
+ },[]);
+ const load=useCallback(async(cid:string)=>{const row=parseConversation(await request('/v1/conversations/'+cid));if(row.id!==cid)throw new Error();remember(row);return row;},[remember]);
+ const refresh=useCallback(async()=>{const list=parseConversations(await request('/v1/conversations'));if(alive.current)setRows(list.filter(row=>!deleted.current.has(row.id)));return list;},[]);
+ useEffect(()=>{alive.current=true;void refresh().then(list=>{if(alive.current)setSelected(previous=>previous||list[0]?.id||'');}).catch(e=>{if(alive.current)setGlobalError(errorText(e));});return()=>{alive.current=false;};},[refresh]);
+ useEffect(()=>{
+  if(!selected)return;let active=true;
+  const read=()=>{void load(selected).catch(e=>{if(active)setErrors(previous=>({...previous,[selected]:errorText(e)}));});};
+  read();const timer=setInterval(()=>{if(active&&pendingIDs.current.has(selected))read();},3000);
+  return()=>{active=false;clearInterval(timer);};
+ },[selected,load]);
+ useEffect(()=>{
+  if(!target||target.provider==='ollama'||models[modelKey])return;
+  let active=true;const provider=target.provider;const cid=selected;
+  void request('/v1/providers/'+provider+'/models').then(value=>parseModels(value,provider)).then(result=>{
+   if(!active)return;setModels(previous=>({...previous,[modelKey]:result.models}));
+   setTargets(previous=>{
+    const old=previous[cid];if(!old||old.provider!==provider)return previous;
+    const chosen=result.models.find(item=>item.id===old.model)??result.models.find(item=>item.tier==='primary');
+    return chosen?{...previous,[cid]:{provider,model:chosen.id,reasoning_effort:chosen.default_reasoning_effort}}:previous;
+   });
+  }).catch(e=>{if(active)setErrors(previous=>({...previous,[cid]:errorText(e)}));});
+  return()=>{active=false;};
+ },[selected,target,modelKey,models]);
+ async function create(){
+  try{setGlobalError('');const row=parseConversation(await request('/v1/conversations',jsonBody('POST',{target:{provider:'ollama',model:'qwen3:4b'}})));remember(row);setSelected(row.id);await refresh();}
+  catch(e){setGlobalError(errorText(e));}
+ }
+ async function update(fields:{title?:string;target?:Target}){
+  if(!current)return;const cid=current.id;
+  try{const row=parseConversation(await request('/v1/conversations/'+cid,jsonBody('PATCH',{expected_revision:current.revision,...fields})));remember(row);setTargets(previous=>({...previous,[cid]:row.target}));setRename(false);setErrors(previous=>({...previous,[cid]:''}));await refresh();}
+  catch(e){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}
+ }
+ async function remove(){
+  if(!current)return;const cid=current.id;
+  try{await request('/v1/conversations/'+cid+'?expected_revision='+current.revision,{method:'DELETE'});deleted.current.add(cid);setDeleting(false);const list=await refresh();setSelected(list.find(row=>row.id!==cid)?.id??'');}
+  catch(e){setErrors(previous=>({...previous,[cid]:errorText(e)}));setDeleting(false);await load(cid).catch(()=>{});}
+ }
+ async function send(confirmPending=false,fresh=false){
+  if(!current||!target||inflight.current.has(current.id))return;
+  const cid=current.id;const pending=confirmPending?current.turns.find(turn=>turn.request_id===current.pending_request_id):undefined;
+  const failed=[...current.turns].reverse().find(turn=>turn.status==='failed'||turn.status==='unknown');
+  const text=pending?.message??((drafts[cid]??'')||(fresh?failed?.message??'':''));const selectedTarget=pending?.target??target;
+  if(!text.trim()||Array.from(text).length>11000||(!pending&&selectedTarget.provider!=='ollama'&&!options?.some(item=>item.id===selectedTarget.model)))return;
+  if(fresh)delete retries.current[cid];
+  const old=retries.current[cid];const operation=pending?{request_id:pending.request_id,message:text,target:selectedTarget}:old&&old.message===text&&JSON.stringify(old.target)===JSON.stringify(selectedTarget)?old:{request_id:crypto.randomUUID(),message:text,target:selectedTarget};
+  retries.current[cid]=operation;inflight.current.add(cid);setBusy(previous=>({...previous,[cid]:true}));setErrors(previous=>({...previous,[cid]:''}));
+  try{
+   const reply=parseConversationReply(await request('/v1/conversations/'+cid+'/chat',jsonBody('POST',{...operation,expected_revision:current.revision})),cid);
+   if(reply.turn.request_id!==operation.request_id||reply.turn.message!==operation.message||reply.turn.status!=='completed')throw new ApiError('回應與本輪請求不符，未確認保存');
+   delete retries.current[cid];if(alive.current&&!deleted.current.has(cid)){setDrafts(previous=>({...previous,[cid]:''}));await load(cid);await refresh();}
+  }catch(e){if(alive.current&&!deleted.current.has(cid)){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}}
+  finally{inflight.current.delete(cid);if(alive.current)setBusy(previous=>({...previous,[cid]:false}));}
+ }
+ const selectionReady=target&&(target.provider==='ollama'?Boolean(target.model):Boolean(options?.some(item=>item.id===target.model)));
+ return <section className="history-page">
+  <p className="muted">會話加密保存在本機。重開可續聊；最近完整輪次會在每次送出前重新判定。</p>
+  <button type="button" className="secondary" aria-expanded={open} aria-controls="history-sidebar" onClick={()=>setOpen(value=>!value)}>會話欄</button>
+  {globalError&&<p role="alert">{globalError}<button type="button" onClick={()=>{setGlobalError('');void refresh().catch(e=>setGlobalError(errorText(e)));}}>重新載入會話</button></p>}
+  <div className="history-layout" data-sidebar={open}>
+   <aside id="history-sidebar" className="history-sidebar panel" hidden={!open} aria-label="會話列表">
+    <button type="button" onClick={()=>void create()}>新增會話</button>
+    {rows.map(row=><button className="history-item secondary" type="button" aria-pressed={selected===row.id} key={row.id} onClick={()=>{setSelected(row.id);setRename(false);setDeleting(false);}}>{row.title}</button>)}
+    {rows.length===0&&<p>尚無保存的會話。</p>}
+   </aside>
+   <div className="history-content">
+    {!selected&&<p>新增或選取會話開始。</p>}
+    {selected&&!current&&<p role="status">正在讀取會話…</p>}
+    {errors[selected]&&<p role="alert">{errors[selected]}</p>}
+    {current&&target&&<>
+     <div className="actions"><h2>{current.title}</h2><button type="button" className="secondary" disabled={Boolean(current.pending_request_id)} onClick={()=>{setName(current.title);setRename(true);}}>改名會話</button><button type="button" className="secondary" onClick={()=>setDeleting(true)}>刪除會話</button></div>
+     {rename&&<form onSubmit={e=>{e.preventDefault();void update({title:name});}}><label>會話名稱<input value={name} onChange={e=>setName(e.target.value)} maxLength={80} required/></label><button type="submit">儲存名稱</button><button type="button" onClick={()=>setRename(false)}>取消改名</button></form>}
+     {deleting&&<div role="dialog" aria-modal="true" aria-label="刪除會話確認" className="panel"><p>刪除後不能續聊此會話。受管冷備份可能保留至下一次成功清理；已送出的生成不能撤回。</p><button type="button" onClick={()=>void remove()}>確認刪除</button><button type="button" onClick={()=>setDeleting(false)}>取消刪除</button></div>}
+     <div className="conversation" aria-label="持久會話紀錄" aria-live="polite">
+      {current.turns.map(turn=><article className="panel" key={turn.request_id}>
+       {turn.result?<ChatResult message={turn.message} result={turn.result}/>:<><p className="message">{turn.message}</p><p>{turn.status==='pending'?'正在處理，結果尚未確認保存。':turn.status==='unknown'?'生成結果未知，不會自動再送出。':'此輪未完成，未納入後續上下文。'}</p></>}
+       {turn.context&&<p className="muted">本輪納入 {turn.context.included_turns} 輪；省略 {turn.context.omitted_turns} 個較舊輪次。</p>}
+      </article>)}
+     </div>
+     {current.pending_request_id&&<button type="button" disabled={busy[selected]} onClick={()=>void send(true)}>重新確認請求</button>}
+     {!current.pending_request_id&&current.turns.some(turn=>turn.status==='failed'||turn.status==='unknown')&&<button type="button" className="secondary" disabled={busy[selected]||!selectionReady} onClick={()=>void send(false,true)}>以新請求重試</button>}
+     <form className="composer panel" onSubmit={e=>{e.preventDefault();void send();}}>
+      <div className="model-controls"><label>會話供應商<select value={target.provider} disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{provider:e.target.value as Target['provider'],model:e.target.value==='ollama'?'qwen3:4b':''}}))}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map(provider=><option key={provider} value={provider}>{PROVIDER_NAMES[provider]}</option>)}</select></label>
+      {target.provider==='ollama'?<label>會話模型 ID<input value={target.model} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{...target,model:e.target.value}}))}/></label>:<label>會話雲端模型<select value={target.model} disabled={!options?.length||busy[selected]||Boolean(current.pending_request_id)} required onChange={e=>{const model=options?.find(item=>item.id===e.target.value);if(model)setTargets(previous=>({...previous,[selected]:{provider:target.provider,model:model.id,reasoning_effort:model.default_reasoning_effort}}));}}><option value="">選擇模型</option>{options?.map(model=><option value={model.id} key={model.id}>{model.id}{model.tier==='primary'?'（主力）':''}</option>)}</select></label>}
+      <button type="button" className="secondary" disabled={!selectionReady||busy[selected]||Boolean(current.pending_request_id)} onClick={()=>void update({target})}>儲存模型</button></div>
+      <label>會話訊息<textarea rows={4} value={drafts[selected]??''} maxLength={22000} required disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setDrafts(previous=>({...previous,[selected]:e.target.value}))}/></label>
+      {Array.from(drafts[selected]??'').length>11000&&<p role="alert">訊息超過 11,000 碼位，請縮短後送出。</p>}
+      <button type="submit" disabled={!selectionReady||busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'').trim()||Array.from(drafts[selected]??'').length>11000}>送出會話訊息</button>
+     </form>
+    </>}
+   </div>
+  </div>
+ </section>;
+}

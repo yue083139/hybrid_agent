@@ -8,7 +8,7 @@
 
 ### Requirement: 第一階段OpenAI文字對話
 
-gateway MUST 支援OpenAI與既有Ollama；雲端文字MUST只經egress.dispatch的既有分類與遮罩鏈，只有當則message出境，Responses請求MUST store=false、stream=false。Gemini／Claude 已由 additional-cloud-providers 補齊；搜尋附句與工具依 cloud-web-search，原文或遮罩內容只來自當則 message，不帶歷史。
+gateway MUST 支援OpenAI與既有Ollama；雲端文字MUST只經egress.dispatch的既有分類與遮罩鏈，原 /v1/chat 只有當則 message 出境，Responses請求MUST store=false、stream=false。Gemini／Claude 已由 additional-cloud-providers 補齊；搜尋附句與工具依 cloud-web-search，原 /v1/chat 的原文或遮罩內容只來自當則 message，不帶歷史。經批准的會話入口 SHALL 使用本機歷史，依 persistent-conversations 每次逐則及整體重新判定、保留最高風險與完整遮罩；任何判定或投影失敗雲端零呼叫。
 
 #### Scenario: 遮罩後送雲端
 
@@ -45,7 +45,7 @@ gateway MUST 支援OpenAI與既有Ollama；雲端文字MUST只經egress.dispatch
 
 ### Requirement: 使用者可完成網頁設定與OpenAI問答
 
-前端 MUST 保留金鑰立即清空、分頁記憶體對話，MUST讀gateway模型清單、不寫死雲端模型ID；未設金鑰、錯誤重試與過期回應須正確處理。
+前端 MUST 保留金鑰立即清空；分頁記憶體對話限制適用原單則入口，新增會話由本機後端持久保存且訊息不得寫瀏覽器持久儲存。前端 MUST 讀 gateway模型清單、不寫死雲端模型ID；未設金鑰、錯誤重試與過期回應須正確處理。
 
 #### Scenario: 先存金鑰再問
 

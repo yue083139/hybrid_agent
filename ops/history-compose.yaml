@@ -1,0 +1,16 @@
+name: hybrid-history
+services:
+  history:
+    image: redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
+    container_name: hybrid-agent-history
+    user: redis
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    labels:
+      hybrid_agent.history: "v1"
+    command: [redis-server, --appendonly, "yes", --appendfsync, always, --maxmemory, 256mb, --maxmemory-policy, noeviction, --aof-load-truncated, "no", --save, ""]
+    ports: ["127.0.0.1:16379:6379"]
+    volumes: [history-data:/data]
+    restart: unless-stopped
+volumes:
+  history-data:

@@ -4,7 +4,7 @@
 
 - [x] 0.1 複核 localhost 固定錯誤、OS 主密鑰存在性及舊／新 API 庫計數；原樣無憑證輸出見 verification.md。
 - [x] 0.2 探針驗雙 OS 主密鑰、API 密文跨程序、固定路徑、ACL 與損毀負例；probes/results 原樣報告及負例 exit=1 已保存。
-- [ ] 0.3 S 檔提案紅隊＋架構全卡一輪閉環，ADR-0004 與方案呈負責人批准；兩通道末行已 CLEARED，仍待負責人批准，未批准不改產品。
+- [x] 0.3 S 檔提案紅隊＋架構全卡一輪閉環，ADR-0004 與方案呈負責人批准；兩通道末行已 CLEARED，負責人於 2026-10-11 明確指示「開始實做」，批准 v0.2 與 ADR-0004。
 
 ## 1. 先寫驗收
 
@@ -15,7 +15,7 @@
 
 ## 2. 實作（前置：上一卡合入與本卡批准）
 
-- [ ] 2.1 從最新 origin/dev 更新隔離分支，確認 chat-history-persistence 已合入；platformdirs 固定依賴、data root 與 ACL 實作使 test_storage_paths.py 全綠。
+- [ ] 2.1 從最新 origin/dev 更新隔離分支，以 feat/chat-history-persistence 的 bacd6e0 作堆疊開發依賴，兩張卡分別合入 dev；platformdirs 固定依賴、data root 與 ACL 實作使 test_storage_paths.py 全綠。
 - [ ] 2.2 兩把主密鑰只讀來源與顯式 storage_ops init、lock／read-back／既有密文檢查，使 test_storage_bootstrap.py 全綠，不自動替換 key。
 - [ ] 2.3 API 寫入耐久確認與顯式 migrate-vault，來源只讀、目的地排他及完整驗證／未完成標記；test_vault_persistence.py 全綠，SQLite schema 不變。
 - [ ] 2.4 移轉維運、回滾、環境 precedence 與首次設定文件；設定頁驗收全綠，必要規範改 CLAUDE.md 後 make sync-agents。
