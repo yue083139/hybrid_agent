@@ -206,3 +206,18 @@ def test_wrong_key_create_cannot_contaminate_existing_history(setup):
         client.app.state.history = original
         restored = client.get("/v1/conversations")
         assert restored.status_code == 200 and len(restored.json()["conversations"]) == 1
+
+
+def test_create_reuses_deleted_smallest_title_without_cloud(setup):
+    make, _, calls = setup
+    with make() as client:
+        rows = [create(client) for _ in range(3)]
+        deleted = rows[1]
+        assert client.delete(
+            "/v1/conversations/" + deleted["id"],
+            params={"expected_revision": deleted["revision"]},
+        ).status_code == 204
+        replacement = create(client)
+        assert replacement["title"] == "新對話 2"
+        assert replacement["id"] != deleted["id"]
+        assert calls == []

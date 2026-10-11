@@ -1,0 +1,114 @@
+cd services/gateway && uv run ruff check .
+All checks passed!
+uv run --project services/gateway ruff check ops
+All checks passed!
+npm --prefix apps/web run lint
+
+> hybrid-agent-web@0.1.0 lint
+> eslint .
+
+npm --prefix apps/web run typecheck
+
+> hybrid-agent-web@0.1.0 typecheck
+> tsc -b --noEmit
+
+cd services/gateway && uv run pytest -q -m "not live"
+........................................................................ [ 13%]
+........................................................................ [ 26%]
+........................................................................ [ 40%]
+........................................................................ [ 53%]
+........................................................................ [ 67%]
+........................................................................ [ 80%]
+.................................................................s...... [ 93%]
+.................................                                        [100%]
+536 passed, 1 skipped in 286.08s (0:04:46)
+uv run --project services/gateway pytest -q ops/tests
+........................................................................ [ 52%]
+........................................................s........        [100%]
+136 passed, 1 skipped in 14.36s
+npm --prefix apps/web test
+
+> hybrid-agent-web@0.1.0 test
+> vitest run
+
+
+ RUN  v5.0.3 C:/workspace/hybrid_agent/.tmp/conversation-smallest-number/apps/web
+
+ ✓ src/api.test.ts (1 test) 4ms
+ ✓ src/StorageSetup.test.tsx (1 test) 247ms
+ ✓ src/WebSearch.test.tsx (15 tests) 918ms
+   ✓ 雲端來源以新分頁外連與純文字標題呈現 819ms
+ ✓ src/OpenAI.test.tsx (4 tests) 3421ms
+   ✓ 選OpenAI動態模型，只送當則訊息並呈現回答 1493ms
+   ✓ 未設金鑰提示設定並可重新載入清單 459ms
+   ✓ OpenAI連線測試只送空POST，不攜金鑰或對話 1194ms
+ ✓ src/Conversations.test.tsx (6 tests) 4536ms
+   ✓ 恢復會話、模型及草稿按 ID 隔離，內容不寫瀏覽器儲存 1538ms
+   ✓ 新增、改名、確認刪除與收合會話欄 1222ms
+   ✓ 甲的延遲回答只更新甲，重新掛載後從 API 恢復 615ms
+   ✓ 保存失敗保留草稿並明示未確認保存 333ms
+   ✓ 儲存模型後重新掛載仍使用該會話模型 649ms
+ ✓ src/ModelSelection.test.tsx (8 tests) 5360ms
+   ✓ 主力自動選 medium，其他模型預設收合並可由鍵盤展開 1688ms
+   ✓ 重載期間不得以舊選項省略 medium 送出 596ms
+   ✓ 手選模型跨重新掛載與廠商切換保留，只保存模型 ID 1180ms
+   ✓ 保存模型失效時允許主力回退並送出 medium 521ms
+   ✓ 保存模型失效且沒有主力時仍等待手選 305ms
+   ✓ 瀏覽器儲存不可用時仍可手選並送訊息 568ms
+ ✓ src/AdditionalCloud.test.tsx (10 tests) 7083ms
+   ✓ gemini選型只送當則 2034ms
+   ✓ anthropic選型只送當則 922ms
+   ✓ 雲端回答未完成時供應商、模型與送出均禁用 638ms
+   ✓ 跨家舊清單不覆寫，切換立即清空選型 350ms
+   ✓ gemini未設金鑰可重新載入模型 388ms
+   ✓ anthropic未設金鑰可重新載入模型 310ms
+   ✓ gemini金鑰清空與空body連線測試 1002ms
+   ✓ anthropic金鑰清空與空body連線測試 912ms
+   ✓ 離開設定頁後舊連線不影響新的金鑰表單 516ms
+ ✓ src/App.test.tsx (16 tests) 8423ms
+   ✓ 預設顯示對話頁，可切換到設定頁 1259ms
+   ✓ 呈現 gateway 的 SAFE 與路由 NONE 382ms
+   ✓ 呈現 gateway 的 SENSITIVE 與路由 PII 308ms
+   ✓ 呈現 gateway 的 HIGH_RISK 與路由 CONTRACT 301ms
+   ✓ 只送當則訊息、保留切頁紀錄，重新掛載清空 885ms
+   ✓ 片段使用 Unicode 碼位並合併重疊位置，回答當純文字呈現 382ms
+   ✓ 送出中不可連點重送 343ms
+   ✓ 金鑰等待中立即清空且 200 後不恢復，不回顯錯誤原文 755ms
+   ✓ 金鑰等待中立即清空且 503 後不恢復，不回顯錯誤原文 767ms
+   ✓ 畸形末四碼不得回顯金鑰；可刪除已設定金鑰 354ms
+   ✓ 非 JSON 與連線失敗顯示固定錯誤，不假裝已判定 374ms
+   ✓ 金鑰欄位切頁即清空，未知回應欄位不進 DOM 858ms
+   ✓ 拒絕把金鑰全文塞入更新時間的回應 682ms
+
+ Test Files  8 passed (8)
+      Tests  61 passed (61)
+   Start at  23:35:21
+   Duration  41.75s (environment 72%, setup 11%, tests 11%, import 5%, transform 1%, worker 1%)
+
+uv run --project services/gateway python ops/gate_zh_hant.py .
+gate-zh-hant: 0 處簡體字
+uv run --project services/gateway python ops/gate_secrets.py .
+gate-secrets: 0 findings
+openspec validate --all --strict --no-interactive
+✓ spec/additional-cloud-providers
+✓ spec/anthropic-text-extraction
+✓ change/chat-history-persistence
+✓ change/classifier-model-size
+✓ change/classifier-semantic-crosscheck
+✓ change/cloud-model-tiers
+✓ spec/cloud-providers
+✓ spec/cloud-web-search
+✓ change/conversation-smallest-number
+✓ spec/credential-vault
+✓ change/dev-fullstack-refresh
+✓ spec/egress-routing
+✓ spec/persistent-conversations
+✓ spec/risk-classification
+✓ change/risk-gate-mvp
+✓ spec/secure-key-persistence
+✓ change/secure-key-persistence
+✓ spec/web-console
+✓ change/web-console
+Totals: 19 passed, 0 failed (19 items)
+uv run --project services/gateway python ops/sync_agents.py --check .
+gate-agents: 0 處漂移

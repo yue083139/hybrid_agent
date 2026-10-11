@@ -12,7 +12,14 @@ CAS = """
 local old=redis.call('GET',KEYS[1])
 if ARGV[1]=='create' then
   if old then return 0 end
-  if #redis.call('KEYS','history:v1:conversation:*')>=128 then return -2 end
+  local current=redis.call('KEYS','history:v1:conversation:*')
+  if #current>=128 then return -2 end
+  if ARGV[4]=='snapshot' then
+    if #current~=#KEYS-1 then return 0 end
+    for i=2,#KEYS do
+      if redis.call('GET',KEYS[i])~=ARGV[i+3] then return 0 end
+    end
+  end
 else
   if not old or old~=ARGV[2] then return 0 end
 end
@@ -79,26 +86,17 @@ class RedisBackend:
         except Exception:
             raise HistoryError() from None
 
-    async def ordinal(self):
-        try:
-            async with self.client.client() as connection:
-                await self.check(connection)
-                value = await connection.incr("history:v1:ordinal")
-                await self.acknowledged(connection)
-                return value
-        except OutOfMemoryError:
-            raise HistoryError("HISTORY_LIMIT") from None
-        except HistoryError:
-            raise
-        except Exception:
-            raise HistoryError() from None
-
-    async def write(self, key, value, expected):
+    async def write(self, key, value, expected, *, snapshot=None):
         try:
             async with self.client.client() as connection:
                 await self.check(connection)
                 mode = "create" if expected is None else "delete" if value is None else "update"
-                result = await connection.eval(CAS, 1, key, mode, expected or b"", value or b"")
+                keys = [key]
+                args = [mode, expected or b"", value or b"", "snapshot" if snapshot is not None else ""]
+                if snapshot is not None:
+                    keys.extend(snapshot)
+                    args.extend(snapshot.values())
+                result = await connection.eval(CAS, len(keys), *keys, *args)
                 if result == -2:
                     raise HistoryError("HISTORY_LIMIT")
                 if result == 0:

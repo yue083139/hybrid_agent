@@ -246,10 +246,9 @@ def test_create_refuses_unreadable_existing_store(damage):
         else:
             backend.values[store.key(existing.id)] = b"corrupt"
         before = dict(backend.values)
-        sequence = backend.sequence
         with pytest.raises(HistoryError, match="HISTORY_CORRUPT"):
             await store.create(TARGET)
-        assert backend.values == before and backend.sequence == sequence
+        assert backend.values == before
 
     run(scenario())
 
