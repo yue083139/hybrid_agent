@@ -325,6 +325,55 @@ def check_local_routes(client):
             raise DevFailure("本機 API 尚未就緒，未確認全棧啟動完成。")
 
 
+def source_state():
+    state = {}
+    for path in (ROOT / "services/gateway/src").rglob("*.py"):
+        try:
+            state[str(path)] = path.stat().st_mtime_ns
+        except FileNotFoundError:
+            # 編輯器的原子替換可能剛移除舊檔；下一次輪詢會看見新檔。
+            continue
+    return state
+
+
+class GatewayReloader:
+    """完整關閉原生命週期後重開，避免 Windows console 訊號重載卡住。"""
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.state = source_state()
+        self.command = [
+            sys.executable, "-m", "uvicorn", "hybrid_gateway.app:app",
+            "--host", "127.0.0.1", "--port", str(settings.gateway_port),
+        ]
+        self.process = self.start()
+
+    def start(self):
+        return spawn_owned(
+            self.command, cwd=ROOT / "services/gateway", env=development_env(self.settings)
+        )
+
+    def poll(self):
+        code = self.process.poll()
+        if code is not None:
+            return code
+        current = source_state()
+        if current != self.state:
+            print("後端原碼已更新，重啟本次 gateway…", flush=True)
+            self.state = current
+            self.process.close()
+            self.process = self.start()
+            base = f"http://127.0.0.1:{self.settings.gateway_port}"
+            wait_http(self.process, base + "/readyz")
+            with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
+                check_local_routes(client)
+            print("後端已重載，安全儲存及會話已就緒。", flush=True)
+        return self.process.poll()
+
+    def close(self):
+        self.process.close()
+
+
 def supervise(gateway, frontend):
     while True:
         for name, process in (("gateway", gateway), ("前端", frontend)):
@@ -346,21 +395,7 @@ def main():
         ensure_history(settings)
         boot = Bootstrap(settings)
         boot.prepare()
-        gateway = spawn_owned(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "hybrid_gateway.app:app",
-                "--reload",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                str(settings.gateway_port),
-            ],
-            cwd=ROOT / "services/gateway",
-            env=development_env(settings),
-        )
+        gateway = GatewayReloader(settings)
         wait_http(gateway, f"http://127.0.0.1:{settings.gateway_port}/readyz")
         frontend = spawn_owned(frontend_command(), cwd=ROOT / "apps/web", env=development_env(settings))
         wait_http(frontend, "http://127.0.0.1:5173/", peer=gateway, timeout=30)

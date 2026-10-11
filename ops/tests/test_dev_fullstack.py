@@ -146,3 +146,40 @@ def test_main_build_failure_never_prepares_model_or_starts_servers(monkeypatch):
     assert dev.main() == 1
     boot.assert_not_called()
     spawn.assert_not_called()
+
+
+def test_backend_change_closes_old_tree_before_new_server(monkeypatch):
+    states = iter([{"synthetic.py": 1}, {"synthetic.py": 2}])
+    monkeypatch.setattr(dev, "source_state", lambda: next(states))
+    old, new = Mock(), Mock()
+    old.poll.return_value = new.poll.return_value = None
+    calls = []
+    old.close.side_effect = lambda: calls.append("old_closed")
+
+    def spawn(*args, **kwargs):
+        calls.append("spawn")
+        return old if len(calls) == 1 else new
+
+    monkeypatch.setattr(dev, "spawn_owned", spawn)
+    monkeypatch.setattr(dev, "wait_http", Mock())
+    monkeypatch.setattr(dev, "check_local_routes", Mock())
+    gateway = dev.GatewayReloader(config())
+    assert gateway.poll() is None
+    assert calls == ["spawn", "old_closed", "spawn"]
+    gateway.close()
+    new.close.assert_called_once()
+
+
+def test_failed_reloaded_gateway_is_not_reported_ready(monkeypatch):
+    states = iter([{"synthetic.py": 1}, {}])
+    monkeypatch.setattr(dev, "source_state", lambda: next(states))
+    old, new = Mock(), Mock()
+    old.poll.return_value = None
+    monkeypatch.setattr(dev, "spawn_owned", Mock(side_effect=[old, new]))
+    monkeypatch.setattr(dev, "wait_http", Mock(side_effect=dev.DevFailure("合成重載失敗")))
+    gateway = dev.GatewayReloader(config())
+    with pytest.raises(dev.DevFailure):
+        gateway.poll()
+    gateway.close()
+    old.close.assert_called_once()
+    new.close.assert_called_once()

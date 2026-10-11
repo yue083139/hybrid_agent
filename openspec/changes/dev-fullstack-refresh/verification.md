@@ -37,3 +37,12 @@ node probes/dev_fullstack_hmr.mjs：原 CSS 逐位元還原。
 {"css_hmr_event":true,"css_http":200}
 ```
 可用瀏覽器清單為空，未完成真人畫面操作；WebSocket 事件驗收不冒充視覺驗收。
+
+## 真棧訂正：Windows 後端重載
+
+原 --reload 方案實測被證偽，首版探針原樣：
+```json
+{"backend_worker_changed":false,"ready_http":200,"conversation_after_reload_http":200,"cleanup_http":204}
+```
+程序輸出有 StatReload detected changes，但 worker 仍為原 PID。本機 uvicorn/supervisors/basereload.py 的 Windows restart 使用 CTRL_C_EVENT 後無期限 join；此啟動環境不能以該訊號完成重啟。design D1 回稿改為開發主程序輪詢 src、先關閉原 owned 程序樹、再重開與驗就緒。實測失敗不當作通過，不修改第三方套件。
+修復定點測試：37 passed, 1 skipped in 7.08s；後端新建／移除及重載失敗均由 snapshot 差異及負例守住。

@@ -15,7 +15,7 @@ Host 改寫不會改 Origin，必須在 gateway 程序環境加入固定本機 V
 
 ## Decisions
 
-D1：啟動前重建 dist，另起 Vite 5173 供 HMR；後端沿用 --reload。屬取捨：多一程序及建置成本，8000 僅保證每次啟動的最新快照，5173 為持續熱更新入口；僅 build --watch 不能提供完整 HMR。
+D1：啟動前重建 dist，另起 Vite 5173 供 HMR；後端由開發主程序每 250 ms 比較 src 的 Python 檔案時間及新增／移除，變動時先關閉整個原 gateway 程序樹再起新程序，重新檢查就緒及安全儲存。屬取捨：輪詢成本與重啟短暫斷線；8000 僅保證啟動時最新快照，5173 為持續熱更新入口。Uvicorn --reload 在實測 Windows owned process 中偵測改檔後仍未替換 worker，不能採用其 console Ctrl+C 重啟；不修改第三方套件。
 D2：直接以 Node 執行已安裝 Vite CLI，建置前確認依賴；不自動 npm install。屬取捨：缺依賴提示 make web-install，不讓啟動偷偷改 lockfile。
 D3：先檢查兩個服務埠，拒絕借用別人的 gateway／Vite；以 spawn_owned 管理 build、gateway、Vite，任一退出停止其餘本次程序。屬取捨：避免跨工作樹生命週期鎖與誤用舊服務；既有 Ollama 不清理。
 D4：Redis 連線不存在且使用預設 16379 時執行既有 compose up -d，再以 RedisBackend 檢查；非預設埠需操作者準備。屬取捨：持久 Docker 服務保留，不執行 down 或刪 volume；不相容既有服務直接失敗。
