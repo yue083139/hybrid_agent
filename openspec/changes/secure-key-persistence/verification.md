@@ -1,6 +1,6 @@
 # 提案驗證
 
-版本：v0.1；知識時點：2026-10-11。
+版本：v0.2；知識時點：2026-10-11。
 
 ## 本機診斷（只輸出存在性與筆數，不輸出金鑰）
 
@@ -43,3 +43,9 @@ ACL：執行 probes/secure_key_directory_acl_probe.ps1，原樣 JSON protected_a
 四件套、ADR 草案與 M-077～M-080 同批；正式規格、contracts/、migration、產品原碼、真實 .env、記憶檔與既有憑證有意不改。後續實作不能私自沿用前卡 gate-eval 放行。提案雙通道與負責人批准待完成；本輪不是部署修復。
 
 移轉探針補驗：sqlite_backup_integrity=true、atomic_publish_preserves_ciphertext=true、existing_destination_not_overwritten=true；合成九項 checks=true、passed=true、cleanup=passed。SQLite 初次探針未明確關閉來源連線，Windows TemporaryDirectory 清理報 PermissionError，當次 passed=false；改用 closing 關閉兩連線後重跑通過。先前失敗的專用 Temp 密文殘留未宣稱已刪除，OS 合成憑證已刪除且不含正式資料。
+
+v0.2 自檢補正：不同資料根仍共用 OS key 名稱，鎖必須固定在 OS 使用者 profile，而非可覆寫資料根；新版 gateway 也持有相同生命週期鎖，杜絕檢查停寫後又啟動的競態。key_lifecycle_lock_probe.py 兩程序不同 cwd 共用鎖，原樣 other_data_root_cannot_initialize_concurrently=true、kill_releases_lock=true、passed=true、cleanup=passed。原 v0.1 派單及受評 commit 34c273b 保留快照。
+
+提案 v0.1 評審：紅隊 CLEARED；架構 NOT CLEARED(1B/0M/0m)，阻斷在可覆寫資料根的鎖無法保護共用 OS 金鑰。v0.2 已明定固定 profile lifecycle lock，維運與正常 gateway 共用，並補跨根／kill 探針和永久驗收任務；待原通道定點回驗。紅隊隔離登入無 Credential Manager session，OS 正／負探針皆在 CredWrite 提前失敗（WinError 1312），未冒認其 OS 探針通過；主會話實跑九項正例與損毀負例仍有效。紅隊另驗 18 passed in 46.86s、故障零出境 36 passed in 13.77s；主會話既有 crypto／master 11 passed in 0.67s。紅隊 Temp worktree 清理報 Directory not empty，未宣稱完全清理。
+
+鎖範圍永久原型負例：key_lifecycle_lock_probe.py --split-lock → other_data_root_cannot_initialize_concurrently=false、passed=false、cleanup=passed，split_lock_negative_exit=1 (expected)。正確共享鎖的同次正例兩項 true、passed=true。原型不冒稱產品已有 lifecycle lock。

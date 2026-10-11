@@ -1,4 +1,4 @@
-版本：v0.1
+版本：v0.2
 
 ## 0. 提案
 
@@ -9,7 +9,7 @@
 ## 1. 先寫驗收
 
 - [ ] 1.1 新增 test_storage_paths.py，覆蓋多 cwd／工作樹同根、顯式絕對 override、路徑缺失／相對／UNC／連結／reparse／ACL 故障固定拒絕；留紅測試原樣輸出。
-- [ ] 1.2 新增 test_storage_bootstrap.py，覆蓋同金鑰 read-back、獨立 domains、已有資料缺失／錯金鑰不生成、兩階段中斷保留 key、維運 lock／活躍 gateway 拒絕與環境來源優先；留紅測試。
+- [ ] 1.2 新增 test_storage_bootstrap.py，覆蓋同金鑰 read-back、獨立 domains、已有資料缺失／錯金鑰不生成、兩階段中斷保留 key、固定 OS 使用者跨根共用生命週期 lock／活躍 gateway 拒絕與 kill 後釋鎖與環境來源優先；留紅測試。
 - [ ] 1.3 新增 test_vault_persistence.py，覆蓋 SQLite commit／close 故障不回成功、API 合成值經正常停止／kill／重開仍相同；加 migrate 目標存在／壞來源／read-only／中斷／回滾不破壞負例。
 - [ ] 1.4 新增設定頁故障與操作說明測試，永不把憑證放瀏覽器、DOM／日誌／錯誤不回顯；驗新視圖不把 unavailable 冒充 setup 已成功。
 
