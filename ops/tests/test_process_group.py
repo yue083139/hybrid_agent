@@ -1,11 +1,14 @@
 """父程序退出後仍須關閉本次子服務，不能以父程序狀態冒認已清理。"""
 
 import importlib.util
+import os
 import socket
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("process_group", ROOT / "ops/process_group.py")
@@ -21,11 +24,17 @@ def listening(port):
         return False
 
 
-def test_parent_exit_still_closes_child_service():
+@pytest.mark.parametrize(
+    "ignore_term",
+    [False, pytest.param(True, marks=pytest.mark.skipif(os.name == "nt", reason="POSIX 訊號探針"))],
+)
+def test_parent_exit_still_closes_child_service(ignore_term):
     inner = (
         'import socket,time; s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(); '
         "print(s.getsockname()[1],flush=True); time.sleep(60)"
     )
+    if ignore_term:
+        inner = "import signal; signal.signal(signal.SIGTERM,signal.SIG_IGN); " + inner
     parent = (
         'import subprocess,sys; p=subprocess.Popen([sys.executable,"-B","-u","-c",'
         + repr(inner)

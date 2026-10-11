@@ -161,11 +161,16 @@ class OwnedProcess:
         try:
             self.wait(timeout=15)
         except subprocess.TimeoutExpired:
-            if self.job is None:
-                os.killpg(self.pid, signal.SIGKILL)
-            else:
+            if self.job is not None:
                 self.process.kill()
-            self.wait(timeout=10)
+        finally:
+            if self.job is None:
+                # 父程序退出不代表群組內拒絕終止的子服務已結束。
+                try:
+                    os.killpg(self.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+        self.wait(timeout=10)
         if self.process.stdout is not None:
             self.process.stdout.close()
         if self.process.stderr is not None:
