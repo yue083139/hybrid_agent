@@ -1,5 +1,5 @@
 檔位：C（本機維運入口；分類模型、提示詞、閾值、出境與憑證保管均不改）
-評審閉環否：原對抗評審 1M／1m 已修，等待原通道定點回驗。
+評審閉環否：原對抗評審 1M／1m 與 POSIX 藥方補正均經原通道定點回驗，末行 CLEARED。
 測試與門禁綠否：定點 19 passed；修正前 gate-pr 全綠，修正後合併候選 make gate 待跑。
 
 # dev-ollama-startup：make dev 一起啟動 Ollama 與預載分類模型
@@ -53,3 +53,5 @@
 程序容器對標：[Microsoft Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)，使用非繼承控制代碼及 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE，保留沿用服務不受本次容器清理影響。
 
 原回驗仍 NOT CLEARED(0B/1M/0m)：POSIX 父程序先退出、子程序忽略 SIGTERM 時，單等父程序造成假清理。無網路 python:3.12 Linux 容器獨立複核原樣：parent_exit=0、child_alive_before_cleanup=true、child_alive_after_cleanup=true、marked_closed=true，exit=1。修正為一般終止後不論父程序狀態皆清理剩餘程序群組；同探針修正後 child_alive_after_cleanup=false，exit=0。Windows 定點 19 passed, 1 skipped in 5.84s；略過項為 POSIX 訊號案例，由真 Linux 探針實跑補足，沒有冒認跨平台全套測試。
+
+原通道最終回驗 CLEARED：獨立 Windows 定點 19 passed, 1 skipped in 5.87s；原碼前後反例 before_red_after_green=true，父逾時、群組已消失及重複清理亦通過。評審副本 Docker 權限拒絕，未實跑 Linux；作者已在無網路 Linux 容器真跑先紅後綠，兩者分開記錄。
