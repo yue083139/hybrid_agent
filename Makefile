@@ -14,10 +14,10 @@ hooks: ## 安裝本機 git 鉤子（pre-push 拒推 main／dev）；clone 後執
 	git config core.hooksPath .githooks
 	@echo "core.hooksPath=$$(git config core.hooksPath)"
 
-dev: ## 啟動本機 Ollama、下載並預載分類模型，再起 gateway（預設 http://127.0.0.1:8000）
+dev: ## 重建前端、備妥 Redis／Ollama，再起全棧熱更新（http://127.0.0.1:5173）
 	cd services/gateway && uv run python ../../ops/dev.py
 
-dev-web: ## 起前端開發伺服器（Vite 代理 /v1 到 gateway，需先 make dev）
+dev-web: ## 單獨起 Vite（供手動啟動 gateway 使用；make dev 已包含）
 	$(WEB) run dev
 
 web-install: ## 依 package-lock.json 安裝前端依賴（clone 後與 CI 執行）
