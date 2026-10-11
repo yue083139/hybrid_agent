@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { errorText, jsonBody, parseChat, parseModels, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider, type ProviderModel } from "./api";
 import ChatResult from "./ChatResult";
+import Conversations from "./Conversations";
 import SettingsPage from "./SettingsPage";
 import { savedModel, saveModel } from "./modelPreferences";
 import "./App.css";
 
-type Page = "chat" | "settings";
+type Page = "chat" | "settings" | "conversations";
 
 const PAGES: { id: Page; label: string }[] = [
   { id: "chat", label: "對話" },
+  { id: "conversations", label: "會話" },
   { id: "settings", label: "設定" },
 ];
 
@@ -91,7 +93,7 @@ export default function App() {
       </nav>
       <main>
         <h1>{PAGES.find((p) => p.id === page)!.label}</h1>
-        {page === "settings" ? <SettingsPage /> : <>
+        {page === "settings" ? <SettingsPage /> : page === "conversations" ? <Conversations /> : <>
           <p className="muted">對話只留在這個分頁，重新整理即清空。</p>
           <div className="conversation" aria-label="對話紀錄" aria-live="polite">
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}

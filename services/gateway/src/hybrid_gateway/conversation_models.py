@@ -1,0 +1,119 @@
+"""批准的會話契約；內部 lease 與密文不進公開回應。"""
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import Field, field_validator, model_validator
+
+from hybrid_gateway.models import ChatResponse, StrictModel, Target
+
+UUIDText = Annotated[
+    str, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+]
+Revision = Annotated[int, Field(ge=0, strict=True)]
+ErrorCode = Literal[
+    "ORIGIN_REJECTED",
+    "UNSUPPORTED_MEDIA_TYPE",
+    "VAULT_UNAVAILABLE",
+    "KEY_NOT_CONFIGURED",
+    "PROVIDER_ERROR",
+    "NOT_READY",
+    "CONVERSATION_NOT_FOUND",
+    "REVISION_CONFLICT",
+    "CONVERSATION_BUSY",
+    "REQUEST_CONFLICT",
+    "REQUEST_OUTCOME_UNKNOWN",
+    "CONTEXT_LIMIT",
+    "HISTORY_LIMIT",
+    "HISTORY_UNAVAILABLE",
+    "HISTORY_KEY_UNAVAILABLE",
+    "HISTORY_CORRUPT",
+]
+
+
+class ContextUsage(StrictModel):
+    included_turns: Annotated[int, Field(ge=0, le=8, strict=True)]
+    omitted_turns: Annotated[int, Field(ge=0, strict=True)]
+    input_characters: Annotated[int, Field(ge=0, le=12000, strict=True)]
+
+
+class ConversationCreate(StrictModel):
+    target: Target
+
+
+class ConversationUpdate(StrictModel):
+    expected_revision: Revision
+    title: Annotated[str, Field(min_length=1, max_length=80)] | None = None
+    target: Target | None = None
+
+    @field_validator("title")
+    @classmethod
+    def trim_title(cls, value):
+        if value is None:
+            raise ValueError("名稱不得為空")
+        value = value.strip()
+        if not value:
+            raise ValueError("名稱不得為空")
+        return value
+
+    @model_validator(mode="after")
+    def nonempty(self):
+        if not {"title", "target"} & self.model_fields_set or (
+            "target" in self.model_fields_set and self.target is None
+        ):
+            raise ValueError("缺少更新欄位")
+        return self
+
+
+class ConversationChat(StrictModel):
+    request_id: UUIDText
+    expected_revision: Revision
+    message: Annotated[str, Field(min_length=1, max_length=11000)]
+    target: Target
+
+
+class ConversationTurn(StrictModel):
+    request_id: UUIDText
+    message: Annotated[str, Field(min_length=1, max_length=11000)]
+    target: Target
+    status: Literal["pending", "completed", "failed", "unknown"]
+    result: ChatResponse | None
+    context: ContextUsage | None
+    error_code: ErrorCode | None
+    created_at: datetime
+
+    @model_validator(mode="after")
+    def valid_state(self):
+        if self.status == "completed" and (
+            self.result is None or self.context is None or self.error_code is not None
+        ):
+            raise ValueError("完成狀態不符")
+        if self.status == "pending" and (self.result is not None or self.error_code is not None):
+            raise ValueError("處理狀態不符")
+        if self.status in {"failed", "unknown"} and (self.result is not None or self.error_code is None):
+            raise ValueError("失敗狀態不符")
+        return self
+
+
+class ConversationSummary(StrictModel):
+    id: UUIDText
+    title: Annotated[str, Field(min_length=1, max_length=80)]
+    target: Target
+    revision: Revision
+    created_at: datetime
+    updated_at: datetime
+    pending_request_id: UUIDText | None
+
+
+class Conversation(ConversationSummary):
+    turns: Annotated[list[ConversationTurn], Field(max_length=100)]
+
+
+class ConversationList(StrictModel):
+    conversations: Annotated[list[ConversationSummary], Field(max_length=128)]
+
+
+class ConversationChatResponse(StrictModel):
+    conversation_id: UUIDText
+    revision: Revision
+    turn: ConversationTurn

@@ -1,0 +1,8 @@
+{
+  "synthetic_only": true,
+  "backend": "keyring.backends.Windows.WinVaultKeyring",
+  "checks": {},
+  "passed": false,
+  "failure_type": "CalledProcessError",
+  "cleanup": "passed"
+}

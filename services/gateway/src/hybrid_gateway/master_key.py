@@ -28,10 +28,8 @@ def acquire_master_key(secret: SecretStr | None, *, get_backend=None) -> bytes:
                 raise VaultUnavailable()
             stored = backend.get_password("hybrid_agent", "master-key")
             if stored is None:
-                value = Fernet.generate_key()
-                backend.set_password("hybrid_agent", "master-key", value.decode("ascii"))
-            else:
-                value = stored.encode("ascii")
+                raise VaultUnavailable()
+            value = stored.encode("ascii")
         Fernet(value)
         return value
     except Exception:

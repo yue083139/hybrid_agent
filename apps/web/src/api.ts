@@ -144,6 +144,8 @@ export async function request(path: string, init?: RequestInit): Promise<unknown
     };
     let code: unknown;
     try { code = object(await res.json()).code; } catch { /* 不呈現無法解析的回應。 */ }
+    const historyMessages: Record<string,string> = { CONVERSATION_NOT_FOUND: "會話已刪除或不存在，請重新載入", REVISION_CONFLICT: "會話已被更新，已重新讀取；請確認後再送出", CONVERSATION_BUSY: "此會話仍在處理其他請求，請稍後確認", REQUEST_CONFLICT: "相同請求識別碼的內容不同，請重新載入", REQUEST_OUTCOME_UNKNOWN: "生成結果未知；不會自動重送，請明確以新請求重試", CONTEXT_LIMIT: "完整訊息超過上下文限額，請縮短後重試", HISTORY_LIMIT: "會話儲存限額已滿，請刪除不需要的會話或檢查容量", HISTORY_UNAVAILABLE: "未確認保存，會話儲存目前無法使用；請恢復後重新確認", HISTORY_KEY_UNAVAILABLE: "會話金鑰不可用，未確認保存；請檢查本機金鑰設定", HISTORY_CORRUPT: "會話資料無法驗證，已停止讀寫；請檢查備份" };
+    if (typeof code === "string" && historyMessages[code]) throw new ApiError(historyMessages[code]);
     throw new ApiError(code === "VAULT_UNAVAILABLE" ? "金鑰庫目前無法使用，請稍後重試" : messages[res.status] ?? "請求未完成，請稍後重試");
   }
   if (res.status === 204) return null;

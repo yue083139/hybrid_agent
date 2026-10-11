@@ -1,0 +1,12 @@
+{
+  "synthetic_only": true,
+  "checks": {
+    "roundtrip": true,
+    "plaintext_absent": true,
+    "other_domain_rejected": true,
+    "wrong_key_rejected": true,
+    "tamper_rejected": true,
+    "id_swap_rejected": true
+  },
+  "passed": true
+}
