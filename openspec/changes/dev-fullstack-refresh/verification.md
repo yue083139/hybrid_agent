@@ -82,3 +82,24 @@ assert 'old' == 'new'
 ```
 修復採每次啟動 -B 與新的 UUID pycache_prefix；-B 不寫入且新位置不讀舊快取，不實際產生需要刪除的快取目錄。保留歷史紅實錄，原對抗開方通道再定點回驗。
 修復後定點輸出：38 passed, 1 skipped in 8.61s。
+
+## 最終狀態
+
+提案架構與 D1 原通道回驗皆 CLEARED；實作對抗與位元碼原開方回驗 bytecode-recheck-red.review-red.md 皆 CLEARED。原開方另獨立實跑兩次不同快取位置，均讀 new，位置未建立且位元碼數不增加。
+最終 make gate-pr，退出碼 0，原樣摘要：
+```text
+All checks passed!
+521 passed, 1 skipped in 83.40s (0:01:23)
+136 passed, 1 skipped in 14.64s
+Test Files 8 passed (8)
+Tests 61 passed (61)
+gate-zh-hant: 0 處簡體字
+gate-secrets: 0 findings
+Totals: 18 passed, 0 failed (18 items)
+gate-agents: 0 處漂移
+```
+兩個 skip 皆為非 Windows 專用驗收，不列為已跑。全量分類品質 gate-eval 非本 B 檔門禁，本卡未重跑，不沿用他卡結果認綠。
+最終真 make dev：5173 前端 HMR、8000 gateway、16379 Redis、11434 本機 Ollama 均在 loopback；再觸發 app.py 時間變動仍 backend_worker_changed=true、ready_http=200、conversation_after_reload_http=200、cleanup_http=204。
+可用 UI 瀏覽器清單為空，未宣稱人工畫面驗收；有 API、Vite WebSocket 與 Python 真程序證據。修改留在 feat/dev-fullstack-refresh，未推送、未合併；本次開發服務仍運行於 5173。
+逐項狀態：提案評審綠；實作評審及開方回驗綠；gate-pr 綠；前後端重載及本機核心端點綠；Ollama／OpenAI／Anthropic 單輪及多輪綠；Gemini 模型清單與連線綠、生成紅（上游 429，具體額度／速率原因未辨識）；視覺 UI 未跑。
+不都綠，紅在 Gemini 真生成、歸因上游 HTTP 429
