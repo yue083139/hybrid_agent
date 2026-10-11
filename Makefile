@@ -14,8 +14,8 @@ hooks: ## 安裝本機 git 鉤子（pre-push 拒推 main／dev）；clone 後執
 	git config core.hooksPath .githooks
 	@echo "core.hooksPath=$$(git config core.hooksPath)"
 
-dev: ## 起 gateway（http://127.0.0.1:8000）
-	cd services/gateway && uv run uvicorn hybrid_gateway.app:app --reload --host 127.0.0.1 --port 8000
+dev: ## 啟動本機 Ollama、下載並預載分類模型，再起 gateway（預設 http://127.0.0.1:8000）
+	cd services/gateway && uv run python ../../ops/dev.py
 
 dev-web: ## 起前端開發伺服器（Vite 代理 /v1 到 gateway，需先 make dev）
 	$(WEB) run dev

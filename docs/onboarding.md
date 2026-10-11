@@ -62,7 +62,9 @@ claude doctor        # 唯讀檢查安裝與設定
 
 第一次執行 `claude` 會開瀏覽器登入你的 Claude 帳號。Windows 上若裝了 Git for Windows，Claude Code 會用 Git Bash 執行指令；找不到時依官方文件在 `settings.json` 設 `CLAUDE_CODE_GIT_BASH_PATH`。
 
-### 下載本地模型
+### 準備本地模型（make dev 會自動處理）
+
+可先手動下載；略過時 make dev 會在缺少模型時下載：
 
 ```bash
 ollama pull qwen3:4b       # 約 2.5 GB，分類器預設模型
@@ -70,6 +72,8 @@ ollama list                # 應看到 qwen3:4b
 ```
 
 4B 的固定調參探針三輪 27/27，完整鏈 P95 3.33 秒；完整安全驗收另見 `classifier-model-size`，調參結果不能當作出境驗收。
+
+make dev 新建的 Ollama 服務會自動停用雲端；既有服務不合格時須先退出 Ollama 應用程式再重試。Ctrl+C 關閉本次建立的服務，沿用的 Ollama 不關閉；首次模型下載會保留，下次略過下載。
 
 Ollama 服務必須停用雲端功能。若使用 Git Bash 啟動獨立服務，先設定 `OLLAMA_NO_CLOUD=1` 再執行 `ollama serve`；已啟動的服務不會因另一個 shell 設定而改變。`/api/status` 的 `cloud.disabled` 必須為 `true`，否則 gateway 會阻擋分類及本地生成。保持 `num_ctx=16384`，使用 f16 快取；不以縮小上下文換速度。
 
@@ -98,7 +102,8 @@ uv sync --project services/gateway
 ```bash
 make help        # 列出所有目標
 make gate-pr     # PR 門禁：lint＋單元測試＋繁體檢查＋金鑰檢查＋openspec 驗證
-make dev         # 起 gateway，另開終端機：curl http://127.0.0.1:8000/healthz
+make dev         # 起 Ollama、補下載並預載模型，再起 gateway
+# 另開終端機確認模型就緒：curl http://127.0.0.1:8000/readyz
 ```
 
 `make gate-pr` 的認綠方式：pytest 末行是 `N passed`、兩支門禁印 `0 處簡體字`、`0 findings`、make 退出碼 0。**不要數 ✅，要讀這幾行。**

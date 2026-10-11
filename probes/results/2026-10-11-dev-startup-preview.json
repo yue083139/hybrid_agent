@@ -1,0 +1,8 @@
+{
+  "synthetic_only": true,
+  "readyz_http": 200,
+  "page_http": 200,
+  "cloud_disabled": true,
+  "model": "qwen3:4b",
+  "startup_seconds": 33.64
+}
