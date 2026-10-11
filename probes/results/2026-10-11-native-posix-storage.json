@@ -1,0 +1,10 @@
+{
+  "native_posix": true,
+  "directory_0700": true,
+  "wide_existing_refused": true,
+  "cross_root_exclusive": true,
+  "kill_releases_lock": true,
+  "lock_file_0600": true,
+  "dependency_scope": "platformdirs path and master exception stubbed; actual storage modules executed",
+  "passed": true
+}

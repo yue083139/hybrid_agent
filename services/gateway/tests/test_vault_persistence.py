@@ -136,3 +136,67 @@ def test_unexpected_trigger_schema_refused(tmp_path):
         )
     with pytest.raises(VaultUnavailable):
         Vault.validate_existing(path, master)
+
+
+def test_extra_unique_index_rejected_before_migration(tmp_path):
+    master = Fernet.generate_key()
+    source = tmp_path / "source/vault.db"
+    original = Vault(source, master)
+    original.put("openai", SecretStr(SECRET))
+    with closing(sqlite3.connect(source)) as conn, conn:
+        conn.execute("CREATE UNIQUE INDEX extra_last4_unique ON api_keys(last4)")
+    before = source.read_bytes()
+    target = tmp_path / "destination/vault.db"
+    with pytest.raises(VaultUnavailable):
+        migrate_vault(source, target, master)
+    assert not target.exists()
+    assert source.read_bytes() == before
+
+
+def test_valid_migration_preserves_two_providers_same_last4(tmp_path):
+    master = Fernet.generate_key()
+    source = tmp_path / "source/vault.db"
+    Vault(source, master).put("openai", SecretStr(SECRET))
+    target = tmp_path / "destination/vault.db"
+    migrate_vault(source, target, master)
+    result = Vault(target, master)
+    result.put("gemini", SecretStr(SECRET))
+    assert [row.provider for row in result.list() if row.configured] == ["openai", "gemini"]
+
+
+def widen_file(path):
+    import os
+    import subprocess
+
+    if os.name == "nt":
+        script = "$a=Get-Acl -LiteralPath $env:PROBE_FILE; "
+        script += "$sid=[Security.Principal.SecurityIdentifier]::new('S-1-1-0'); "
+        script += "$r=[Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','Allow'); "
+        script += "$a.AddAccessRule($r); [IO.File]::SetAccessControl($env:PROBE_FILE,$a)"
+        subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+            env={**os.environ, "PROBE_FILE": str(path)},
+            check=True,
+            capture_output=True,
+        )
+    else:
+        path.chmod(0o666)
+
+
+def test_wide_file_rejects_reopen_and_deleted_key_replay(tmp_path):
+    master = Fernet.generate_key()
+    path = tmp_path / "private/vault.db"
+    vault = Vault(path, master)
+    vault.put("openai", SecretStr(SECRET))
+    with closing(sqlite3.connect(path)) as conn:
+        saved = conn.execute("SELECT * FROM api_keys").fetchone()
+    vault.delete("openai")
+    widen_file(path)
+    with closing(sqlite3.connect(path)) as conn, conn:
+        conn.execute("INSERT INTO api_keys VALUES (?,?,?,?)", saved)
+    with pytest.raises(VaultUnavailable):
+        Vault(path, master)
+    with pytest.raises(VaultUnavailable):
+        vault.list()
+    with pytest.raises(VaultUnavailable):
+        vault.put("gemini", SecretStr(SECRET))

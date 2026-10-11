@@ -59,37 +59,51 @@ $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
 $allowed=@($sid.Value,'S-1-5-18','S-1-5-32-544')
 $a=Get-Acl -LiteralPath $p
 if($env:HYBRID_ACL_CREATE -ne '1'){
- if($a.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value){exit 2}
+ $owner=$a.GetOwner([Security.Principal.SecurityIdentifier]).Value
+ if($env:HYBRID_ACL_KIND -eq 'file'){
+  if($owner -notin $allowed){exit 2}
+ } elseif($owner -ne $sid.Value){exit 2}
 }
 if($env:HYBRID_ACL_CREATE -eq '1'){
  $a.SetOwner($sid)
  $a.SetAccessRuleProtection($true,$false)
  foreach($r in @($a.Access)){ $a.RemoveAccessRuleSpecific($r) }
  foreach($id in $allowed){
-  $r=[Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new($id),'FullControl','ContainerInherit,ObjectInherit','None','Allow')
+  if($env:HYBRID_ACL_KIND -eq 'file'){
+   $r=[Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new($id),'FullControl','Allow')
+  } else {
+   $r=[Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new($id),'FullControl','ContainerInherit,ObjectInherit','None','Allow')
+  }
   $a.AddAccessRule($r)
  }
- [IO.Directory]::SetAccessControl($p,$a)
+ if($env:HYBRID_ACL_KIND -eq 'file'){ [IO.File]::SetAccessControl($p,$a) }
+ else { [IO.Directory]::SetAccessControl($p,$a) }
  $a=Get-Acl -LiteralPath $p
 }
-if(-not $a.AreAccessRulesProtected){exit 3}
+if($env:HYBRID_ACL_KIND -ne 'file' -and -not $a.AreAccessRulesProtected){exit 3}
 $rules=@($a.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
 if($rules.Count -ne 3){exit 4}
 foreach($r in $rules){
  if($r.IdentityReference.Value -notin $allowed -or $r.AccessControlType -ne 'Allow'){exit 5}
- if($r.FileSystemRights -ne 'FullControl' -or $r.IsInherited){exit 5}
+ if($r.FileSystemRights -ne 'FullControl'){exit 5}
+ if($env:HYBRID_ACL_KIND -ne 'file' -and $r.IsInherited){exit 5}
 }
 exit 0
 """
 
 
-def directory_acl(path, *, created=False):
+def access_acl(path, *, created=False, kind="directory"):
     if os.name == "nt":
         executable = (
             Path(os.environ.get("SystemRoot", "C:/Windows"))
             / "System32/WindowsPowerShell/v1.0/powershell.exe"
         )
-        env = {**os.environ, "HYBRID_ACL_TARGET": str(path), "HYBRID_ACL_CREATE": "1" if created else "0"}
+        env = {
+            **os.environ,
+            "HYBRID_ACL_TARGET": str(path),
+            "HYBRID_ACL_CREATE": "1" if created else "0",
+            "HYBRID_ACL_KIND": kind,
+        }
         result = subprocess.run(  # noqa: S603
             [str(executable), "-NoProfile", "-NonInteractive", "-Command", ACL_SCRIPT],
             env=env,
@@ -104,9 +118,24 @@ def directory_acl(path, *, created=False):
         if info.st_uid != os.getuid():
             raise VaultUnavailable()
         if created:
-            path.chmod(0o700)
-        if stat.S_IMODE(path.stat().st_mode) != 0o700:
+            path.chmod(0o600 if kind == "file" else 0o700)
+        if stat.S_IMODE(path.stat().st_mode) != (0o600 if kind == "file" else 0o700):
             raise VaultUnavailable()
+
+
+def directory_acl(path, *, created=False):
+    access_acl(path, created=created)
+
+
+def secure_file(path, *, created=False):
+    try:
+        path = checked_path(path)
+        if not path.is_file() or not stat.S_ISREG(path.stat().st_mode):
+            raise ValueError()
+        access_acl(path, created=created, kind="file")
+        return path
+    except Exception:
+        raise VaultUnavailable() from None
 
 
 def secure_directory(path):

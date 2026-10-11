@@ -14,8 +14,8 @@
   "passed": true,
   "cloud_calls": 0,
   "redis_host_port_reallocated": true,
-  "migration_ms": 1296,
+  "migration_ms": 5813,
   "vault_bytes": 12288,
   "cleanup": "passed",
-  "elapsed_ms": 47975
+  "elapsed_ms": 62798
 }

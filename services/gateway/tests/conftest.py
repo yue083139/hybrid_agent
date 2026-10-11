@@ -13,7 +13,9 @@ def isolated_master_key(monkeypatch, tmp_path, request):
         "test_storage_bootstrap.py",
         "test_vault_persistence.py",
     }:
-        monkeypatch.setattr(storage_paths, "directory_acl", lambda *args, **kwargs: None)
+        monkeypatch.setattr(storage_paths, "access_acl", lambda *args, **kwargs: None)
+    else:
+        storage_paths.directory_acl(tmp_path, created=True)
     profile = tmp_path / "isolated-profile"
     monkeypatch.setattr(storage_paths, "profile_root", lambda: profile)
     monkeypatch.setattr(storage_lock, "profile_root", lambda: profile)

@@ -38,3 +38,11 @@
 ## Open Questions
 
 無技術未決。方案已寫死；負責人於 2026-10-11 批准實作；上一卡尚未合入 dev，維持兩張卡各自驗收合入。知識時點 2026-10-11，Windows OS 主密鑰／路徑／ACL 探針是已驗證，真產品停止重開、資料移轉與 Linux 真棧仍待實作驗收。
+
+## 實作評審訂正
+
+D4：金鑰庫檔案與 SQLite sidecar 每次開啟重新核對擁有者及權限，既有寬鬆檔案拒絕，不只核對父目錄；新檔明確限制讀者。冷備份採同一 checked_path／ACL 路徑，新建副本的所有子目錄與檔案限制權限，完成前拒絕任何連結或不安全節點。POSIX 原生容器已驗 0700／鎖檔 0600／跨根排他與 kill 釋鎖，完整 Linux gateway CI 仍未實跑。證偽：test_wide_file_rejects_reopen_and_deleted_key_replay、test_cold_backup_rejects_wide_directory_before_docker、test_cold_backup_secures_copied_tree。
+
+D5：即使 Redis 為空，只要管理備份根尚有任何資料且會話主密鑰缺失，初始化拒絕所有主密鑰寫入，保留復原可能。備份 metadata 錯誤沿用 HISTORY_UNAVAILABLE，只停用會話，不使 API 金鑰庫故障。證偽：test_backup_without_history_key_blocks_all_key_writes、test_backup_metadata_failure_preserves_api_vault。
+
+D7：既有 schema 必須只有 provider 主鍵自動索引，額外索引或外鍵拒絕；避免 INSERT OR REPLACE 因額外唯一限制刪除另一供應商。證偽：test_extra_unique_index_rejected_before_migration、test_valid_migration_preserves_two_providers_same_last4。

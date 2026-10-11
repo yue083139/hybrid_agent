@@ -75,3 +75,56 @@ def test_wide_existing_directory_refused(tmp_path):
         target.chmod(0o755)
     with pytest.raises(VaultUnavailable):
         secure_directory(target)
+
+
+def test_cold_backup_rejects_wide_directory_before_docker(tmp_path, monkeypatch):
+    from hybrid_gateway import history_ops
+
+    target = tmp_path / "wide-backup"
+    target.mkdir()
+    if __import__("os").name != "nt":
+        target.chmod(0o755)
+    monkeypatch.setattr(history_ops, "gateway_stopped", lambda port: None)
+    called = []
+    monkeypatch.setattr(history_ops, "docker", lambda *args: called.append(args))
+    with pytest.raises(
+        (
+            VaultUnavailable,
+            __import__("hybrid_gateway.history_errors", fromlist=["HistoryError"]).HistoryError,
+        )
+    ):
+        history_ops.cold_backup(target, 18424)
+    assert called == []
+
+
+def test_cold_backup_secures_copied_tree(tmp_path, monkeypatch):
+    import json
+
+    from hybrid_gateway import history_ops
+    from hybrid_gateway.storage_paths import directory_acl, secure_file
+
+    monkeypatch.setattr(history_ops, "gateway_stopped", lambda port: None)
+
+    def docker(*args):
+        if args[0] == "inspect":
+            if "Labels" in args[2]:
+                return b'{"hybrid_agent.history":"v1"}'
+            return history_ops.IMAGE.encode()
+        if args[0] == "cp":
+            folder = Path(args[2])
+            folder.mkdir()
+            (folder / "appendonly.aof.manifest").write_text("synthetic manifest")
+            (folder / "synthetic.aof").write_bytes(b"synthetic ciphertext")
+        return b""
+
+    monkeypatch.setattr(history_ops, "docker", docker)
+    root = tmp_path / "backups"
+    history_ops.cold_backup(root, 18424)
+    folder = next(root.iterdir())
+    assert json.loads((folder / "metadata.json").read_text())["complete"] is True
+    directory_acl(root)
+    directory_acl(folder)
+    directory_acl(folder / "aof")
+    for path in folder.rglob("*"):
+        if path.is_file():
+            secure_file(path)

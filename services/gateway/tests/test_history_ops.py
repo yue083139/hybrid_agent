@@ -67,3 +67,28 @@ def test_env_key_invalid_is_fixed():
     with pytest.raises(HistoryError, match="HISTORY_KEY_UNAVAILABLE"):
         history_key.acquire_history_key(SecretStr("invalid"))
     assert history_key.acquire_history_key(SecretStr(Fernet.generate_key().decode()))
+
+
+def test_backup_metadata_failure_preserves_api_vault(tmp_path, monkeypatch):
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from hybrid_gateway import app as app_module
+    from hybrid_gateway.config import Settings
+    from hybrid_gateway.vault import Vault
+
+    vault = Vault(tmp_path / "vault.db", Fernet.generate_key())
+    vault.put("openai", SecretStr("sk-" + "0" * 24))
+    monkeypatch.setattr(
+        app_module,
+        "prune_backups",
+        lambda root: (_ for _ in ()).throw(HistoryError()),
+    )
+    app = app_module.create_app(
+        settings=Settings(_env_file=None),
+        vault=vault,
+        ollama_transport=httpx.MockTransport(lambda request: httpx.Response(503)),
+    )
+    with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 1)) as client:
+        assert client.get("/v1/keys").status_code == 200
+        assert client.get("/v1/conversations").json() == {"code": "HISTORY_UNAVAILABLE"}

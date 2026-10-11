@@ -164,9 +164,31 @@ def test_empty_existing_schema_can_initialize_without_replacing_data(tmp_path, m
     backend, values = fake_backend()
     path = tmp_path / "data/vault.db"
     Vault(path, Fernet.generate_key())
+    (tmp_path / "data/history-backups").mkdir()
     settings = Settings(_env_file=None, data_dir=tmp_path / "data")
     monkeypatch.setattr(storage_ops, "legacy_gateway_stopped", lambda port: None)
     monkeypatch.setattr(storage_ops, "secure_directory", lambda path: path)
     asyncio.run(storage_ops.initialize(settings, MemoryBackend(), backend))
     assert set(values) == {"master-key", "history-master-key"}
     Vault.validate_existing(path, values["master-key"].encode())
+
+
+def test_backup_without_history_key_blocks_all_key_writes(tmp_path, monkeypatch):
+    import asyncio
+
+    from history_helpers import MemoryBackend
+
+    from hybrid_gateway import storage_ops
+    from hybrid_gateway.config import Settings
+
+    backend, values = fake_backend()
+    settings = Settings(_env_file=None, data_dir=tmp_path / "data")
+    backup = settings.history_backups_path
+    backup.mkdir(parents=True)
+    (backup / "synthetic-backup").write_bytes(b"synthetic ciphertext")
+    monkeypatch.setattr(storage_ops, "legacy_gateway_stopped", lambda port: None)
+    monkeypatch.setattr(storage_ops, "secure_directory", lambda path: path)
+    with pytest.raises(VaultUnavailable):
+        asyncio.run(storage_ops.initialize(settings, MemoryBackend(), backend))
+    backend.set_password.assert_not_called()
+    assert values == {}

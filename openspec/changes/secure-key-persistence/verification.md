@@ -90,3 +90,19 @@ Windows 建立 symlink 無權限一項 skip；另有不跳過的 reparse attribu
 末次邊界修正後定點驗收：test_storage_bootstrap.py＋test_vault_persistence.py，20 passed in 15.41s；涵蓋空 schema 初始化及額外 trigger 拒絕。
 
 擴充真棧原樣結論：nine checks=true、passed=true、cloud_calls=0、cleanup=passed；47975 ms，移轉 1296 ms，vault_bytes=12288。舊來源 bytes 原樣；存在目的地拒絕；os.link 發佈故障留下未完成標記且原庫可解密，回滾原路徑成功。
+
+## 實作評審藥方先紅
+
+2026-10-11 永久負例原樣結果：3 failed, 16 passed, 1 skipped in 14.73s，exit=1。額外 unique index 被採用；檔案 Everyone ACL 被接受；寬鬆冷備份根在拒絕前已呼叫 Docker。兩通道完整掃描已達上限，修正後只派原通道定點回驗。
+
+## 負責人介面實測
+
+2026-10-11 負責人於對話明確回報「沒問題全部過」。合成預覽 http://127.0.0.1:18424 的桌面與窄版設定操作、假 API 金鑰儲存與重新整理、gateway 重開後末四碼仍在，以及不可用狀態與操作指引均通過。預覽上游阻斷，未輸入正式憑證。本項通過不代表評審回驗、合併態門禁或終審已完成。
+
+## 評審修正回歸
+
+定點首次修正結果：31 passed, 1 skipped in 49.30s。新增備份主密鑰缺失及備份 metadata 故障的永久負例後，全 gateway 結果：520 passed, 1 skipped in 95.84s。產品真棧重跑：nine checks=true、passed=true、cloud_calls=0、cleanup=passed、62798 ms、migration_ms=5813、vault_bytes=12288。檔案開啟新增 Windows ACL 檢查有額外程序成本，移轉耗時較原樣 1296 ms 增至 5813 ms；不冒稱無效能代價。
+
+原生 POSIX 合成容器實錄 probes/results/2026-10-11-native-posix-storage.json：directory_0700=true、wide_existing_refused=true、cross_root_exclusive=true、kill_releases_lock=true、lock_file_0600=true、passed=true；執行本卡實際 storage 模組，只替代 platformdirs 路徑與固定例外型別，並非完整 Linux gateway CI。
+
+最終藥方定點：38 passed, 1 skipped in 55.41s；包含新冷備份副本權限、備份缺 key 與 metadata 故障。新增冷備份驗收後完整 gateway：521 passed, 1 skipped in 95.41s。

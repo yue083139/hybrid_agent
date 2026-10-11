@@ -1,6 +1,7 @@
 """金鑰庫只提供加密寫入、刪除與遮罩狀態；解密位於獨立模組。"""
 
 import json
+import os
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -10,7 +11,7 @@ from cryptography.fernet import Fernet
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from hybrid_gateway.master_key import VaultUnavailable
-from hybrid_gateway.storage_paths import checked_path
+from hybrid_gateway.storage_paths import checked_path, secure_directory, secure_file
 
 PROVIDERS = ("openai", "gemini", "anthropic")
 
@@ -30,7 +31,9 @@ class Vault:
         try:
             Fernet(master)
             checked_path(self.path)
+            secure_directory(self.path.parent)
             if self.path.exists():
+                secure_file(self.path)
                 self.validate_existing(self.path, master)
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with closing(self.connect()) as conn, conn:
@@ -43,11 +46,19 @@ class Vault:
 
     def connect(self):
         checked_path(self.path)
+        if not self.path.exists():
+            descriptor = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+            os.close(descriptor)
+            secure_file(self.path, created=True)
+        else:
+            secure_file(self.path)
+        for suffix in ("-journal", "-wal", "-shm"):
+            sidecar = self.path.with_name(self.path.name + suffix)
+            if sidecar.exists() or sidecar.is_symlink():
+                secure_file(sidecar)
         conn = sqlite3.connect(self.path)
         try:
             conn.execute("PRAGMA synchronous=FULL")
-            if __import__("os").name != "nt":
-                self.path.chmod(0o600)
             return conn
         except Exception:
             conn.close()
@@ -77,6 +88,17 @@ class Vault:
                 ).fetchall():
                     raise ValueError()
                 if any(c[4] is not None or c[6] != 0 for c in columns):
+                    raise ValueError()
+                indexes = conn.execute("PRAGMA index_list(api_keys)").fetchall()
+                if [(i[1], i[2], i[3], i[4]) for i in indexes] != [
+                    ("sqlite_autoindex_api_keys_1", 1, "pk", 0)
+                ]:
+                    raise ValueError()
+                if conn.execute("PRAGMA index_info(sqlite_autoindex_api_keys_1)").fetchall() != [
+                    (0, 0, "provider")
+                ]:
+                    raise ValueError()
+                if conn.execute("PRAGMA foreign_key_list(api_keys)").fetchall():
                     raise ValueError()
                 cipher = Fernet(master)
                 for provider, encrypted, last4, stamp in conn.execute("SELECT * FROM api_keys"):

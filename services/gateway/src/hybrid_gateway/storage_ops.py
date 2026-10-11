@@ -20,7 +20,7 @@ from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_redis import RedisBackend
 from hybrid_gateway.master_key import TRUSTED_BACKENDS, VaultUnavailable, acquire_master_key
 from hybrid_gateway.storage_lock import LifecycleLock
-from hybrid_gateway.storage_paths import checked_path, secure_directory
+from hybrid_gateway.storage_paths import checked_path, secure_directory, secure_file
 from hybrid_gateway.vault import Vault
 
 
@@ -133,13 +133,21 @@ async def initialize(settings, history_backend=None, backend=None):
                 if settings.history_master_key
                 else backend.get_password("hybrid_agent", "history-master-key")
             )
+            backup_present = any(paths.backups.iterdir())
+            if (history_keys or backup_present) and history_value is None:
+                raise VaultUnavailable()
+            if history_value is not None:
+                Fernet(history_value.encode("ascii"))
             if history_keys:
                 if history_value is None:
                     raise VaultUnavailable()
                 await ConversationStore(history_backend, history_value.encode("ascii")).list()
             api = ensure_key(backend, "master-key", has_data=api_has_data, secret=settings.master_key)
             history = ensure_key(
-                backend, "history-master-key", has_data=bool(history_keys), secret=settings.history_master_key
+                backend,
+                "history-master-key",
+                has_data=bool(history_keys) or backup_present,
+                secret=settings.history_master_key,
             )
             # 第二個 username 寫入後再次驗回兩個 domain，保留前半段成功的 key。
             if backend.get_password("hybrid_agent", "master-key") != api.decode(
@@ -192,6 +200,7 @@ def migrate_vault(source, destination, master):
                 old.backup(new)
         if os.name != "nt":
             temporary.chmod(0o600)
+        secure_file(temporary, created=True)
         Vault.validate_existing(temporary, master)
         with temporary.open("r+b") as stream:
             os.fsync(stream.fileno())

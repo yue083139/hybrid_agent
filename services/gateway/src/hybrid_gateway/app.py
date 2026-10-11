@@ -62,8 +62,11 @@ def create_app(
             secure_directory(paths.backups)
             if paths.vault.with_name(paths.vault.name + ".migration-incomplete").exists():
                 raise VaultUnavailable()
-            prune_backups(paths.backups)
-        except (VaultUnavailable, HistoryError):
+            try:
+                prune_backups(paths.backups)
+            except HistoryError:
+                app.state.history_backup_error = True
+        except VaultUnavailable:
             app.state.storage_available = False
             app.state.vault = None
         if app.state.vault is None and app.state.storage_available:
