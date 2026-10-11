@@ -128,26 +128,34 @@ class ConversationStore:
             raise HistoryError("REVISION_CONFLICT")
 
     async def create(self, target: Target):
-        keys = await self.backend.keys()
-        if len(keys) > 128:
-            raise HistoryError("HISTORY_CORRUPT")
-        for key in keys:
-            await self.load(key.removeprefix("history:v1:conversation:"))
-        ordinal = await self.backend.ordinal()
-        c = Conversation(
-            id=str(uuid4()),
-            title=f"新對話 {ordinal}",
-            target=target,
-            revision=0,
-            created_at=self.now(),
-            updated_at=self.now(),
-            pending_request_id=None,
-            turns=[],
-        )
-        e = Envelope(conversation_id=c.id, conversation=c)
-        if not await self.backend.write(self.key(c.id), self.encode(e), None):
-            raise HistoryError("REVISION_CONFLICT")
-        return c
+        for _ in range(8):
+            keys = await self.backend.keys()
+            if len(keys) > 128:
+                raise HistoryError("HISTORY_CORRUPT")
+            snapshot = {}
+            titles = set()
+            for key in keys:
+                envelope, value = await self.load(key.removeprefix("history:v1:conversation:"))
+                snapshot[key] = value
+                titles.add(envelope.conversation.title)
+            ordinal = 1
+            while f"新對話 {ordinal}" in titles:
+                ordinal += 1
+            c = Conversation(
+                id=str(uuid4()),
+                title=f"新對話 {ordinal}",
+                target=target,
+                revision=0,
+                created_at=self.now(),
+                updated_at=self.now(),
+                pending_request_id=None,
+                turns=[],
+            )
+            e = Envelope(conversation_id=c.id, conversation=c)
+            # 名稱集合與建立必須同一快照，避免另一請求建立或改名後重名。
+            if await self.backend.write(self.key(c.id), self.encode(e), None, snapshot=snapshot):
+                return c
+        raise HistoryError("REVISION_CONFLICT")
 
     async def get(self, cid):
         e, old = await self.load(cid)

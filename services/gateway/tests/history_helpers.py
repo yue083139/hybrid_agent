@@ -6,7 +6,6 @@ from hybrid_gateway.history_errors import HistoryError
 class MemoryBackend:
     def __init__(self):
         self.values = {}
-        self.sequence = 0
         self.writes = 0
         self.fail_at = None
         self.unknown_at = None
@@ -17,14 +16,12 @@ class MemoryBackend:
     async def read(self, key):
         return self.values.get(key)
 
-    async def ordinal(self):
-        self.sequence += 1
-        return self.sequence
-
-    async def write(self, key, value, expected):
+    async def write(self, key, value, expected, *, snapshot=None):
         self.writes += 1
         if self.writes == self.fail_at:
             raise HistoryError("HISTORY_UNAVAILABLE")
+        if snapshot is not None and self.values != snapshot:
+            return False
         if self.values.get(key) != expected:
             return False
         if expected is None and value is not None and len(self.values) >= 128:

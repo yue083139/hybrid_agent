@@ -1,0 +1,5 @@
+empty snapshot + WAITAOF: PASS
+renamed ciphertext rejected: PASS
+deleted snapshot rejected: PASS
+concurrent insertion rejected: PASS
+current snapshot + WAITAOF: PASS

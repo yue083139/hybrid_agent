@@ -274,3 +274,9 @@ rows:
     守門: ops/tests/test_dev.py；ops/tests/test_process_group.py
     狀態: covered
     卡: dev-fullstack-refresh
+
+  - id: M-083
+    聲明: 新增會話以現存完整名稱找最小可用正整數，刪除改名釋放，同時建立不重名
+    守門: services/gateway/tests/test_conversation_numbering.py；services/gateway/tests/test_conversation_api.py；probes/conversation_number_probe.py
+    狀態: covered
+    卡: conversation-smallest-number

@@ -48,3 +48,52 @@ def test_fixed_sdk_config_strings_accepted():
 def test_unsafe_persistence_refused(change):
     with pytest.raises(HistoryError, match="HISTORY_UNAVAILABLE"):
         asyncio.run(RedisBackend().check(Connection(change)))
+
+
+@pytest.mark.parametrize("outcome", [1, 0, "ack_failure"])
+def test_snapshot_arguments_and_acknowledgement(outcome):
+    class SnapshotConnection(Connection):
+        acknowledged = False
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def eval(self, script, count, *args):
+            assert count == 2
+            assert args == (
+                "history:v1:conversation:new",
+                "history:v1:conversation:old",
+                "create",
+                b"",
+                b"synthetic-new",
+                "snapshot",
+                b"synthetic-old",
+            )
+            return 0 if outcome == 0 else 1
+
+        async def execute_command(self, *args):
+            self.acknowledged = True
+            return [0, 0] if outcome == "ack_failure" else [1, 0]
+
+    class Client:
+        def client(self):
+            return connection
+
+    connection = SnapshotConnection()
+    backend = RedisBackend()
+    backend.client = Client()
+    operation = backend.write(
+        "history:v1:conversation:new",
+        b"synthetic-new",
+        None,
+        snapshot={"history:v1:conversation:old": b"synthetic-old"},
+    )
+    if outcome == "ack_failure":
+        with pytest.raises(HistoryError, match="HISTORY_UNAVAILABLE"):
+            asyncio.run(operation)
+    else:
+        assert asyncio.run(operation) == bool(outcome)
+    assert connection.acknowledged == (outcome != 0)
