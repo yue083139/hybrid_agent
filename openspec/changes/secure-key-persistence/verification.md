@@ -106,3 +106,13 @@ Windows 建立 symlink 無權限一項 skip；另有不跳過的 reparse attribu
 原生 POSIX 合成容器實錄 probes/results/2026-10-11-native-posix-storage.json：directory_0700=true、wide_existing_refused=true、cross_root_exclusive=true、kill_releases_lock=true、lock_file_0600=true、passed=true；執行本卡實際 storage 模組，只替代 platformdirs 路徑與固定例外型別，並非完整 Linux gateway CI。
 
 最終藥方定點：38 passed, 1 skipped in 55.41s；包含新冷備份副本權限、備份缺 key 與 metadata 故障。新增冷備份驗收後完整 gateway：521 passed, 1 skipped in 95.41s。
+
+修正後 make gate 原樣摘要：gateway 521 passed, 1 skipped in 95.41s；ops 98 passed in 10.20s；web 61 passed；lint／typecheck、gate-zh-hant 0、gate-secrets 0、OpenSpec 17 passed、gate-agents 0。gate-pr 綠。gate-eval: FAIL，incomplete_or_invalid_results／warmup_not_ready，qwen3:4b；完整 make gate exit=1。這是功能分支結果，未宣稱合併態已驗。
+
+## 原通道回驗閉環
+
+受評 fd0d186：紅隊 recheck-implementation-red.review-red.md 末行 CLEARED，定點 38 passed, 1 skipped in 168.55s；另故障零出境 36 passed in 11.10s，解密回填／寬鬆 journal、wal、shm 全 REFUSED。架構 recheck-implementation-arch.review-arch.md 末行 CLEARED，明確指定隔離副本 PYTHONPATH 後定點 38 passed, 1 skipped in 172.24s；額外普通／部分唯一索引 REFUSED。兩通道沒有淨回歸或原修復失效。首次誤匯入原工作樹的測試不認列。
+
+review-codex 兩次退出碼 0、預檢通過，但一次性副本刪除顯示 Directory not empty；未宣稱清理完成。這與合成產品探針 cleanup=passed 為不同資源。
+
+收尾文件 make gate-docs 綠：繁體中文 0、secrets 0、OpenSpec 17 passed、AGENTS 0。仍未推送、建立 PR 或合入 dev，M-077～M-080 不冒稱 covered；待負責人終審及合併態門禁。

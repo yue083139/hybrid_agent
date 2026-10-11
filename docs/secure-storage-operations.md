@@ -39,3 +39,9 @@ uv run --project services/gateway python -m hybrid_gateway.storage_ops migrate-v
 有 vault.db.migration-incomplete 時服務停用，不能直接刪標記假裝成功。先保持停寫並由操作者回滾：明確設定 HYBRID_VAULT_PATH 為原庫的絕對路徑，HYBRID_HISTORY_BACKUPS_PATH 為原專用備份路徑；原目錄須符合專用權限要求。保留未完成目標供診斷，不自動清空它。需要重新移轉時改用另一個全新的專用 HYBRID_DATA_DIR，仍保留原庫與 key。
 
 每次 API 寫入／刪除以 synchronous=FULL transaction、commit 及 close 後才回成功，會話仍以原 WAITAOF 確認；未獲成功回覆的操作不宣稱已保存。
+
+## 檔案權限與備份故障
+
+金鑰庫檔案及 SQLite 附屬檔案每次開啟均驗擁有者與權限；既有寬鬆檔案拒絕使用，不自動修正。Windows 只允許本使用者、SYSTEM 與 Administrators；POSIX 目錄 0700、檔案 0600。冷備份入口與複製後的專用副本樹採相同權限檢查，驗證完成才標示 complete。
+
+Redis 為空但備份根尚有資料時，缺失會話主密鑰仍拒絕初始化，不生成替代金鑰。備份 metadata 不可驗證會使會話回 HISTORY_UNAVAILABLE；正常的 API 金鑰庫仍可使用。保留備份與既有 OS 金鑰，再按固定錯誤排查。
