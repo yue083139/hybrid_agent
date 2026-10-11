@@ -1,0 +1,799 @@
+# 版本：v0.2；負責人已批准本草案，增補已落正式 contracts/openapi.yaml。
+paths:
+  /v1/conversations:
+    get:
+      summary: 列出本機會話
+      responses:
+        '200':
+          description: ConversationList
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationList'
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: ValidationErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorBody'
+        '503':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+    post:
+      summary: 建立本機會話
+      responses:
+        '201':
+          description: Conversation
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '415':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: ValidationErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorBody'
+        '429':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '503':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationCreate'
+  /v1/conversations/{conversation_id}:
+    parameters:
+    - name: conversation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    get:
+      summary: 讀取本機會話
+      responses:
+        '200':
+          description: Conversation
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: ValidationErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorBody'
+        '503':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+    patch:
+      summary: 修改標題或模型設定
+      responses:
+        '200':
+          description: Conversation
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '415':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: ValidationErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorBody'
+        '503':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationUpdate'
+    delete:
+      summary: 以 revision 刪除會話
+      responses:
+        '204':
+          description: 已刪除
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: ValidationErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorBody'
+        '503':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+      parameters:
+      - name: expected_revision
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 0
+  /v1/conversations/{conversation_id}/chat:
+    parameters:
+    - name: conversation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    post:
+      summary: 保存並判定會話當則，安全使用本機歷史
+      responses:
+        '200':
+          description: ConversationChatResponse
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationChatResponse'
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '413':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '415':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: ValidationErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorBody'
+        '429':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '503':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationChat'
+components:
+  schemas:
+    ContextUsage:
+      type: object
+      additionalProperties: false
+      required:
+      - included_turns
+      - omitted_turns
+      - input_characters
+      properties:
+        included_turns:
+          type: integer
+          minimum: 0
+          maximum: 8
+        omitted_turns:
+          type: integer
+          minimum: 0
+        input_characters:
+          type: integer
+          minimum: 1
+          maximum: 12000
+    ConversationCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - target
+      properties:
+        target:
+          $ref: '#/components/schemas/Target'
+    ConversationUpdate:
+      type: object
+      additionalProperties: false
+      required:
+      - expected_revision
+      properties:
+        expected_revision:
+          type: integer
+          minimum: 0
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: 以 Unicode 碼位計；去首尾空白後必須非空。
+        target:
+          $ref: '#/components/schemas/Target'
+      anyOf:
+      - required:
+        - title
+      - required:
+        - target
+    ConversationChat:
+      type: object
+      additionalProperties: false
+      required:
+      - request_id
+      - expected_revision
+      - message
+      - target
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        expected_revision:
+          type: integer
+          minimum: 0
+        message:
+          type: string
+          minLength: 1
+          maxLength: 11000
+        target:
+          $ref: '#/components/schemas/Target'
+    ErrorBody:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      properties:
+        code:
+          type: string
+          enum:
+          - ORIGIN_REJECTED
+          - UNSUPPORTED_MEDIA_TYPE
+          - VAULT_UNAVAILABLE
+          - KEY_NOT_CONFIGURED
+          - PROVIDER_ERROR
+          - NOT_READY
+          - CONVERSATION_NOT_FOUND
+          - REVISION_CONFLICT
+          - CONVERSATION_BUSY
+          - REQUEST_CONFLICT
+          - REQUEST_OUTCOME_UNKNOWN
+          - CONTEXT_LIMIT
+          - HISTORY_LIMIT
+          - HISTORY_UNAVAILABLE
+          - HISTORY_KEY_UNAVAILABLE
+          - HISTORY_CORRUPT
+    ConversationTurn:
+      type: object
+      additionalProperties: false
+      required:
+      - request_id
+      - message
+      - target
+      - status
+      - result
+      - context
+      - error_code
+      - created_at
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        message:
+          type: string
+          minLength: 1
+          maxLength: 11000
+        target:
+          $ref: '#/components/schemas/Target'
+        status:
+          type: string
+          enum:
+          - pending
+          - completed
+          - failed
+          - unknown
+        result:
+          anyOf:
+          - $ref: '#/components/schemas/ChatResponse'
+          - type: 'null'
+        context:
+          anyOf:
+          - $ref: '#/components/schemas/ContextUsage'
+          - type: 'null'
+        error_code:
+          anyOf:
+          - type: string
+            enum:
+            - ORIGIN_REJECTED
+            - UNSUPPORTED_MEDIA_TYPE
+            - VAULT_UNAVAILABLE
+            - KEY_NOT_CONFIGURED
+            - PROVIDER_ERROR
+            - NOT_READY
+            - CONVERSATION_NOT_FOUND
+            - REVISION_CONFLICT
+            - CONVERSATION_BUSY
+            - REQUEST_CONFLICT
+            - REQUEST_OUTCOME_UNKNOWN
+            - CONTEXT_LIMIT
+            - HISTORY_LIMIT
+            - HISTORY_UNAVAILABLE
+            - HISTORY_KEY_UNAVAILABLE
+            - HISTORY_CORRUPT
+          - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+      allOf:
+      - if:
+          properties:
+            status:
+              const: completed
+        then:
+          properties:
+            result:
+              $ref: '#/components/schemas/ChatResponse'
+            error_code:
+              type: 'null'
+            context:
+              $ref: '#/components/schemas/ContextUsage'
+      - if:
+          properties:
+            status:
+              const: pending
+        then:
+          properties:
+            result:
+              type: 'null'
+            error_code:
+              type: 'null'
+      - if:
+          properties:
+            status:
+              enum:
+              - failed
+              - unknown
+        then:
+          properties:
+            result:
+              type: 'null'
+            error_code:
+              type: string
+              enum:
+              - ORIGIN_REJECTED
+              - UNSUPPORTED_MEDIA_TYPE
+              - VAULT_UNAVAILABLE
+              - KEY_NOT_CONFIGURED
+              - PROVIDER_ERROR
+              - NOT_READY
+              - CONVERSATION_NOT_FOUND
+              - REVISION_CONFLICT
+              - CONVERSATION_BUSY
+              - REQUEST_CONFLICT
+              - REQUEST_OUTCOME_UNKNOWN
+              - CONTEXT_LIMIT
+              - HISTORY_LIMIT
+              - HISTORY_UNAVAILABLE
+              - HISTORY_KEY_UNAVAILABLE
+              - HISTORY_CORRUPT
+    ConversationSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - target
+      - revision
+      - created_at
+      - updated_at
+      - pending_request_id
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: 以 Unicode 碼位計；去首尾空白後必須非空。
+        target:
+          $ref: '#/components/schemas/Target'
+        revision:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        pending_request_id:
+          anyOf:
+          - type: string
+            format: uuid
+            pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+          - type: 'null'
+    Conversation:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - target
+      - revision
+      - created_at
+      - updated_at
+      - pending_request_id
+      - turns
+      properties:
+        id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: 以 Unicode 碼位計；去首尾空白後必須非空。
+        target:
+          $ref: '#/components/schemas/Target'
+        revision:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        pending_request_id:
+          anyOf:
+          - type: string
+            format: uuid
+            pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+          - type: 'null'
+        turns:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ConversationTurn'
+    ConversationList:
+      type: object
+      additionalProperties: false
+      required:
+      - conversations
+      properties:
+        conversations:
+          type: array
+          maxItems: 128
+          items:
+            $ref: '#/components/schemas/ConversationSummary'
+    ConversationChatResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - conversation_id
+      - revision
+      - turn
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        revision:
+          type: integer
+          minimum: 0
+        turn:
+          $ref: '#/components/schemas/ConversationTurn'

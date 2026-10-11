@@ -1,0 +1,13 @@
+{
+  "synthetic_only": true,
+  "prototype_only": true,
+  "checks": {
+    "projected_ids_masked": true,
+    "risk_not_downgraded": true,
+    "literal_placeholder_preserved": true,
+    "json_framing_preserved": true,
+    "decoded_restoration": true,
+    "original_roundtrip": true
+  },
+  "passed": true
+}

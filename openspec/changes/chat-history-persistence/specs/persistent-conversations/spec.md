@@ -1,3 +1,5 @@
+版本：v0.2
+
 ## Purpose
 
 讓本機混合代理的會話及訊息可在重新整理和重啟後恢復，透過會話欄管理彼此隔離的多輪對話，並確保儲存故障不假裝成功、所有重新使用的歷史上下文仍受本機風險判定與遮罩保護。
@@ -49,3 +51,35 @@
 #### Scenario: 刪除尚未完成的會話
 - **WHEN** 使用者確認刪除一個仍有進行中回答的會話
 - **THEN** 回答完成後會話不重新出現在列表，既有 ID 不能讀取或續聊
+
+### Requirement: 加密、限額與不確定結果
+
+系統 MUST 依 design 的獨立會話金鑰及 envelope v1 保存加密標題、模型設定與訊息。密鑰不可用、錯密鑰、ID 綁定不符、密文損毀或未知資料版本 MUST 固定拒絕，不清空資料或自動換金鑰。live 紀錄 SHALL 保留至手動刪除；受管備份 SHALL 依 7 天政策在備份或啟動時清理，清理失敗 MUST 明示。
+
+#### Scenario: 讀取損毀或金鑰不可用
+- **WHEN** 任一資料驗證或金鑰取得失敗
+- **THEN** 回固定 503，會話內容不得呈現或用於生成，原密文保持
+
+#### Scenario: 未確認寫入不得生成
+- **WHEN** reservation 或 started 的 Redis 寫入／同連線 WAITAOF 失敗
+- **THEN** 固定回錯誤，不呼叫雲端或假裝保存成功
+
+#### Scenario: 已開始生成而結果未知
+- **WHEN** 相同 request_id 已 started 但 lease 逾期且未保存完成結果
+- **THEN** 明示 REQUEST_OUTCOME_UNKNOWN，不以相同 ID 自動再生成或重複新增使用者訊息
+
+### Requirement: 上下文範圍與重新判定
+
+系統 SHALL 只取最近最多 8 個 completed 完整輪次，連同當則及固定角色 JSON framing 共最多 12,000 Unicode 碼位；不得拆輪或默默摘要。當則最多 11,000 碼位，framing 後仍無法容納 MUST 回 CONTEXT_LIMIT 且零生成。回應 SHALL 明示 included_turns、omitted_turns、input_characters；每則及完整 JSON MUST 重新判定，不用舊 SAFE 結論或逐則局部遮罩映射直接拼接。
+
+#### Scenario: 跨輪遮罩與組合風險
+- **WHEN** 不同輪次有相同局部占位符或合併後形成風險的內容
+- **THEN** 取全部逐則與整體判定最高風險，投影合併所有敏感片段後建立全域映射；JSON 跳脫不得遺失逐則片段，無法證明完整覆蓋時高危零出境；任何風險或判定故障都不得因局部結果為 SAFE 而放行
+
+#### Scenario: 歷史超過限額
+- **WHEN** 加入較舊完整輪次會超過限額
+- **THEN** 該輪及更舊輪次不納入並明示省略數；仍可檢視完整保存歷史
+
+#### Scenario: 跳脫後整體漏判
+- **WHEN** 換行後的身分識別碼逐則為 SENSITIVE、完整 JSON 被判 SAFE
+- **THEN** 整體風險仍為 SENSITIVE，投影片段遮罩後才經 egress 發送；任何投影或覆蓋驗證失敗雲端零呼叫

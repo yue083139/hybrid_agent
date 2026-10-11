@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     gateway_port: int = 8000
     allowed_origins: str = ""
     master_key: SecretStr | None = None
+    history_master_key: SecretStr | None = None
+    history_backups_path: Path = Path(__file__).resolve().parents[4] / "data" / "history-backups"
+    history_redis_port: int = Field(default=16379, ge=1024, le=65535)
     vault_path: Path = Path(__file__).resolve().parents[4] / "data" / "vault.db"
 
     @field_validator("high_risk_action")

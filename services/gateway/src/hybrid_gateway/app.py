@@ -10,11 +10,16 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from hybrid_gateway import __version__
+from hybrid_gateway.api.conversations import HistoryGuard
+from hybrid_gateway.api.conversations import router as conversations_router
 from hybrid_gateway.api.keys import KeyMediaGuard
 from hybrid_gateway.api.keys import router as keys_router
 from hybrid_gateway.api_guard import OriginGuard, validation_no_echo
 from hybrid_gateway.config import Settings, get_settings
 from hybrid_gateway.egress import DispatchFailure, dispatch, provider_metadata
+from hybrid_gateway.history_errors import HistoryError
+from hybrid_gateway.history_ops import prune_backups
+from hybrid_gateway.history_redis import RedisBackend
 from hybrid_gateway.master_key import VaultUnavailable, acquire_master_key
 from hybrid_gateway.models import (
     ChatRequest,
@@ -39,12 +44,17 @@ def create_app(
     settings: Settings | None = None,
     ollama_transport=None,
     vault: Vault | None = None,
+    history=None,
 ) -> FastAPI:
     settings = settings or get_settings()
     ollama = OllamaClient(settings.ollama_base_url, settings.ollama_classifier_model, ollama_transport)
 
     @asynccontextmanager
     async def lifespan(app):
+        try:
+            prune_backups(settings.history_backups_path)
+        except HistoryError:
+            app.state.history_backup_error = True
         if app.state.vault is None:
             try:
                 app.state.vault = Vault(settings.vault_path, acquire_master_key(settings.master_key))
@@ -58,15 +68,27 @@ def create_app(
         with suppress(asyncio.CancelledError):
             await warmup
         await ollama.client.aclose()
+        await app.state.history_backend.close()
+        if app.state.history is not None:
+            await app.state.history.backend.close()
 
     app = FastAPI(title="hybrid_agent gateway", version=__version__, lifespan=lifespan)
     app.state.ollama = ollama
     app.state.settings = settings
     app.state.vault = vault
+    app.state.history = history
+    app.state.history_backup_error = False
+    app.state.history_backend = RedisBackend(settings.history_redis_port)
     app.add_middleware(KeyMediaGuard)
     app.add_middleware(OriginGuard, settings=settings)
+    app.add_middleware(HistoryGuard, settings=settings)
     app.add_exception_handler(RequestValidationError, validation_no_echo)
     app.include_router(keys_router)
+    app.include_router(conversations_router)
+
+    @app.exception_handler(HistoryError)
+    async def history_error(request, error):
+        return JSONResponse({"code": error.code}, status_code=error.status)
 
     @app.exception_handler(VaultUnavailable)
     async def vault_unavailable(request, error):

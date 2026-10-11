@@ -1,0 +1,13 @@
+{
+  "synthetic_only": true,
+  "redis_py": "6.4.0",
+  "passed": true,
+  "checks": {
+    "same_connection_waitaof": true,
+    "cas_conflict_rejected": true,
+    "delete_not_resurrected": true,
+    "retries": 0
+  },
+  "loopback_only": true,
+  "cleanup": "passed"
+}

@@ -4,7 +4,7 @@
 - **介面不含任何判定邏輯**（ADR-0001 決策 2）：只呈現 gateway 回傳的欄位；`apps/web/src` 內不得出現憑證形狀、Luhn、身分證格式等判定字樣（web-console 驗收 #3）。
 - **欄位一律照 `contracts/openapi.yaml`**：不自行命名請求或回應欄位；契約未定義的欄位不得使用。契約落地前，依賴欄位的頁面只放殼層。
 - **金鑰欄位送出後立即清空，只顯示 gateway 回傳的末四碼**；金鑰全文不得進 state 以外的任何地方（localStorage、日誌、URL）。
-- **對話紀錄只存在分頁記憶體**，不寫 localStorage／IndexedDB（持久化屬 S 檔卡 `chat-history-persistence`）。
+- **原單則對話紀錄只存在分頁記憶體**；已批准 `chat-history-persistence` 的會話訊息由本機 gateway 加密持久保存，瀏覽器僅持有工作副本，不寫 localStorage／IndexedDB。模型 ID 偏好依 `cloud-model-tiers` 保留。
 - gateway 只供應 `dist/index.html`（於 `/`）與 `dist/assets/*`；**不要放 `public/` 根目錄檔**（如 favicon），放了不會被供應——改放 `src` 由 Vite 打包進 `assets/`。
 - 開發時經 Vite 代理 `/v1` 到 gateway，`changeOrigin: true` 不可拿掉（risk-gate-mvp D11 的 Host 白名單）。
 - 介面文案全繁體中文（`make gate-zh-hant`）。
