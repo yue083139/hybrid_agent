@@ -7,9 +7,11 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import httpx
 from hybrid_gateway.config import get_settings
@@ -349,8 +351,11 @@ class GatewayReloader:
         self.process = self.start()
 
     def start(self):
+        # -B 只禁止寫入、不禁止讀舊 .pyc；獨立空位置才能避開同秒等長快取。
+        cache = Path(tempfile.gettempdir()) / ("hybrid-dev-bytecode-" + uuid4().hex)
+        command = [self.command[0], "-B", "-X", f"pycache_prefix={cache}", *self.command[1:]]
         return spawn_owned(
-            self.command, cwd=ROOT / "services/gateway", env=development_env(self.settings)
+            command, cwd=ROOT / "services/gateway", env=development_env(self.settings)
         )
 
     def poll(self):

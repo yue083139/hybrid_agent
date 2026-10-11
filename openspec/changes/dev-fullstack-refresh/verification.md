@@ -46,3 +46,39 @@ node probes/dev_fullstack_hmr.mjs：原 CSS 逐位元還原。
 ```
 程序輸出有 StatReload detected changes，但 worker 仍為原 PID。本機 uvicorn/supervisors/basereload.py 的 Windows restart 使用 CTRL_C_EVENT 後無期限 join；此啟動環境不能以該訊號完成重啟。design D1 回稿改為開發主程序輪詢 src、先關閉原 owned 程序樹、再重開與驗就緒。實測失敗不當作通過，不修改第三方套件。
 修復定點測試：37 passed, 1 skipped in 7.08s；後端新建／移除及重載失敗均由 snapshot 差異及負例守住。
+
+修復後真 make dev 再次啟動成功；最終重載原樣輸出：
+```json
+{"backend_worker_changed":true,"ready_http":200,"conversation_after_reload_http":200,"cleanup_http":204}
+```
+中間探針第一次未處理重啟期間暫時無監聽，回 CalledProcessError；改成正常輪詢空窗後成功。留下的唯一合成會話已以其 ID 與當前 revision 清理，previous_synthetic_cleanup_http=204；不刪既有會話。
+
+## 真供應商通路
+
+原樣結果：probes/results/dev-fullstack-runtime.json。僅使用合成算術與水果故事，不讀既有對話，不保存回答原文或金鑰。所有本次新建會話 cleanup_http=204。
+
+| 通路 | 模型清單／連線 | 單輪 | 兩輪會話及讀回 |
+|---|---|---|---|
+| Ollama qwen3:4b | 本機 readyz 200 | 200 LOCAL | completed LOCAL，讀回 2 輪 |
+| OpenAI gpt-6.1-sol | 200／200 | 200 CLOUD | completed CLOUD，讀回 2 輪 |
+| Anthropic claude-sonnet-5-5 | 200／200 | 200 CLOUD | completed CLOUD，讀回 2 輪 |
+| Gemini gemini-3.8-flash | 200／200 | 502 PROVIDER_ERROR | 第一輪 502，保存 failed 狀態並清理 |
+
+第二輪 included_turns=1，證明前輪納入上下文；未用 LOCAL 降級冒充雲端成功。單輪 answer_present 為 true；會話結果外層不含 answer，原 JSON 外層 answer_present=false 不代表 completed turn 無回答。
+
+Gemini 唯讀診斷仍經正式 classify 與 egress，以 read-only SQLite 連線取得既有加密庫，不更改資料。SDK generate_content 僅觀察數字 code／錯誤類型，不輸出原上游錯誤；原樣見 dev-fullstack-gemini-diagnostic.json：
+```json
+{"risk_level":"SAFE","sdk_error_type":"ClientError","sdk_http_code":429,"sdk_status":null,"gateway_code":"PROVIDER_ERROR"}
+```
+故障歸於上游拒絕（429），尚未辨識具體配額或速率限制；不宣稱換 key 可修復，不更改分類、憑證或 API 固定錯誤。
+外部來源真 Vite 代理驗收 foreign_origin=403；正常 Origin 的金鑰、設定與會話皆 200。
+
+## 原通道回驗的位元碼修復
+
+架構 reload-recheck-arch.review-arch.md：CLEARED。對抗 reload-recheck-red.review-red.md：NOT CLEARED(0B/1M/0m)，指出同秒等長改檔仍讀舊 .pyc。主會話先新增永久負例並獨立複核：
+```text
+assert 'old' == 'new'
+1 failed, 18 deselected in 0.84s
+```
+修復採每次啟動 -B 與新的 UUID pycache_prefix；-B 不寫入且新位置不讀舊快取，不實際產生需要刪除的快取目錄。保留歷史紅實錄，原對抗開方通道再定點回驗。
+修復後定點輸出：38 passed, 1 skipped in 8.61s。

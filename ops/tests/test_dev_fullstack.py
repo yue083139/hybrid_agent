@@ -1,8 +1,10 @@
 """全棧啟動失敗須清理自建程序，來源不得擴大到非本機。"""
 
 import importlib.util
+import os
 import socket
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -183,3 +185,28 @@ def test_failed_reloaded_gateway_is_not_reported_ready(monkeypatch):
     gateway.close()
     old.close.assert_called_once()
     new.close.assert_called_once()
+
+
+def test_same_second_same_size_edit_does_not_load_stale_bytecode(monkeypatch, tmp_path):
+    module = tmp_path / "synthetic_cached.py"
+    module.write_text("value = 'old'\n", encoding="utf-8")
+    timestamp = 1700000000100000000
+    os.utime(module, ns=(timestamp, timestamp))
+    command = [sys.executable, "-c", "import synthetic_cached; print(synthetic_cached.value)"]
+    assert subprocess.check_output(command, cwd=tmp_path, text=True).strip() == "old"
+    module.write_text("value = 'new'\n", encoding="utf-8")
+    os.utime(module, ns=(timestamp + 500000000, timestamp + 500000000))
+    states = iter([{"synthetic.py": 1}, {"synthetic.py": 2}])
+    monkeypatch.setattr(dev, "source_state", lambda: next(states))
+    old, new = Mock(), Mock()
+    old.poll.return_value = new.poll.return_value = None
+    spawn = Mock(side_effect=[old, new])
+    monkeypatch.setattr(dev, "spawn_owned", spawn)
+    monkeypatch.setattr(dev, "wait_http", Mock())
+    monkeypatch.setattr(dev, "check_local_routes", Mock())
+    gateway = dev.GatewayReloader(config())
+    gateway.poll()
+    args = spawn.call_args.args[0]
+    reader = args[:args.index("-m")] + command[1:]
+    assert subprocess.check_output(reader, cwd=tmp_path, text=True).strip() == "new"
+    gateway.close()

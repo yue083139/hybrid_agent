@@ -1,5 +1,5 @@
 {
-  "backend_worker_changed": false,
+  "backend_worker_changed": true,
   "ready_http": 200,
   "conversation_after_reload_http": 200,
   "cleanup_http": 204

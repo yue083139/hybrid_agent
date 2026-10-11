@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def server_pid():
     script = (
-        "Get-NetTCPConnection -State Listen -LocalPort 8000 | Select-Object -First 1 -ExpandProperty OwningProcess"
+        "Get-NetTCPConnection -State Listen -LocalPort 8000 -ErrorAction SilentlyContinue "
+        "| Select-Object -First 1 -ExpandProperty OwningProcess; exit 0"
     )
     output = subprocess.check_output(["powershell.exe", "-NoProfile", "-Command", script], text=True)
     return output.strip()
@@ -43,8 +44,14 @@ def main():
             result = {"backend_worker_changed": changed, "ready_http": client.get("/readyz").status_code, "conversation_after_reload_http": read.status_code}
             read.raise_for_status()
         finally:
-            cleanup = client.delete(f"/v1/conversations/{conversation['id']}", params={"expected_revision": conversation["revision"]})
-            cleanup.raise_for_status()
+            deadline = time.monotonic() + 60
+            while True:
+                cleanup = client.delete(f"/v1/conversations/{conversation['id']}", params={"expected_revision": conversation["revision"]})
+                if cleanup.status_code == 204:
+                    break
+                if time.monotonic() >= deadline:
+                    cleanup.raise_for_status()
+                time.sleep(1)
         result["cleanup_http"] = cleanup.status_code
         (ROOT / "probes/results/dev-fullstack-reload.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(result), flush=True)
