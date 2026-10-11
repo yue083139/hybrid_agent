@@ -77,6 +77,7 @@ export default function SettingsPage() {
     <section aria-label="供應商金鑰">
       <h2>供應商金鑰</h2>
       <p className="muted">金鑰送出後立即清空；只顯示 gateway 回傳的末四碼。</p>
+      <details><summary>本機安全儲存設定</summary><p>API 金鑰以密文保存在本機，主密鑰由作業系統保管；服務重開後沿用原資料。</p><p>首次設定請先停止所有本機 gateway，確認會話 Redis 已啟動，再於專案目錄執行：</p><pre>uv run --project services/gateway python -m hybrid_gateway.storage_ops init</pre><p>已有舊金鑰庫時，先依 docs/secure-storage-operations.md 顯式移轉。金鑰不可用時保留原資料，不要刪除 OS 憑證或改存瀏覽器。</p></details>
       {!keys && !keysError && <p role="status">正在載入金鑰狀態…</p>}
       {keysError && <><p role="alert">{keysError}</p><button type="button" onClick={() => setReloadKeys((n) => n + 1)}>重新載入金鑰狀態</button></>}
       <div className="keys-grid">{keys && PROVIDERS.map((p) => <KeyForm key={`${reloadKeys}-${p}`} status={keys.find((k) => k.provider === p)!} />)}</div>

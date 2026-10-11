@@ -243,3 +243,24 @@ rows:
     守門: make gate-zh-hant
     狀態: covered
     卡: web-console
+
+  - id: M-077
+    聲明: 新版工作樹與重啟使用同一 OS 使用者持久資料根及獨立主密鑰
+    守門: 規劃 test_storage_paths.py、test_storage_bootstrap.py 與專用 OS 真棧；提案探針通過不等於產品驗收
+    狀態: uncovered
+    卡: secure-key-persistence
+  - id: M-078
+    聲明: API 金鑰已成功保存後正常停止與強制終止重開仍可解密，耐久確認故障不回成功
+    守門: 規劃 test_vault_persistence.py 與合成 subprocess kill API 真棧
+    狀態: uncovered
+    卡: secure-key-persistence
+  - id: M-079
+    聲明: 有密文但缺失或錯主密鑰不重建，顯式初始化中斷保留已有 key
+    守門: 規劃 test_storage_bootstrap.py；會話負例依賴 chat-history-persistence
+    狀態: uncovered
+    卡: secure-key-persistence
+  - id: M-080
+    聲明: 顯式 API 舊庫移轉、失敗及回滾不覆寫原資料，不輸出憑證或改用明文
+    守門: 規劃 test_vault_persistence.py、設定頁驗收及無金鑰真棧移轉
+    狀態: uncovered
+    卡: secure-key-persistence

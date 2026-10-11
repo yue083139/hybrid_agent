@@ -3,7 +3,6 @@
 import argparse
 import asyncio
 import json
-import os
 import re
 import shutil
 import socket
@@ -14,8 +13,7 @@ from uuid import uuid4
 
 from hybrid_gateway.config import get_settings
 from hybrid_gateway.history_errors import HistoryError
-from hybrid_gateway.history_key import initialize_history_key
-from hybrid_gateway.history_redis import RedisBackend
+from hybrid_gateway.storage_paths import checked_path, directory_acl, secure_directory, secure_file
 
 IMAGE = "redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499"
 CONTAINER = "hybrid-agent-history"
@@ -82,22 +80,28 @@ def gateway_stopped(port):
 
 def cold_backup(root, port):
     gateway_stopped(port)
-    root = managed_root(root)
-    root.mkdir(parents=True, exist_ok=True)
+    root = secure_directory(checked_path(root))
     prune_backups(root)
     labels = json.loads(docker("inspect", "--format", "{{json .Config.Labels}}", CONTAINER))
     image = docker("inspect", "--format", "{{.Config.Image}}", CONTAINER).decode().strip()
     if labels.get("hybrid_agent.history") != "v1" or image != IMAGE:
         raise HistoryError()
-    folder = root / ("backup-" + str(uuid4()))
-    folder.mkdir()
+    folder = secure_directory(root / ("backup-" + str(uuid4())))
     metadata = {"version": 1, "image": IMAGE, "created_at": datetime.now(UTC).isoformat(), "complete": False}
     (folder / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
+    secure_file(folder / "metadata.json", created=True)
     docker("stop", "--time", "10", CONTAINER)
     try:
         docker("cp", CONTAINER + ":/data/appendonlydir", str(folder / "aof"))
         if not (folder / "aof/appendonly.aof.manifest").is_file():
             raise HistoryError()
+        # 只處理本次新建的專用備份樹；不修正既有使用者目錄。
+        for path in sorted(folder.rglob("*"), key=lambda p: len(p.parts)):
+            checked_path(path)
+            if path.is_dir():
+                directory_acl(path, created=True)
+            else:
+                secure_file(path, created=True)
         metadata["complete"] = True
         (folder / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
     finally:
@@ -106,24 +110,10 @@ def cold_backup(root, port):
 
 
 async def init(settings):
-    gateway_stopped(settings.gateway_port)
-    root = managed_root(settings.history_backups_path.parent)
-    root.mkdir(parents=True, exist_ok=True)
-    lock = root / ".history-key-init.lock"
-    backend = RedisBackend(settings.history_redis_port)
-    descriptor = None
-    try:
-        descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        await initialize_history_key(backend, settings.history_master_key)
-    except HistoryError:
-        raise
-    except Exception:
-        raise HistoryError("HISTORY_KEY_UNAVAILABLE") from None
-    finally:
-        await backend.close()
-        if descriptor is not None:
-            os.close(descriptor)
-            lock.unlink()
+    # 舊命令亦走使用者全域鎖，不得保留另一條可替換 key 的入口。
+    from hybrid_gateway.storage_ops import initialize
+
+    await initialize(settings)
 
 
 def main(argv=None):

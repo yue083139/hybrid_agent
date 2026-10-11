@@ -46,11 +46,12 @@ def test_read_failure_never_rebuilds():
     b.set_password.assert_not_called()
 
 
-def test_first_creation_only_when_absent_and_persisted():
+def test_missing_master_never_implicitly_created():
     b = backend()
     b.get_password.return_value = None
-    result = acquire_master_key(None, get_backend=lambda: b)
-    b.set_password.assert_called_once_with("hybrid_agent", "master-key", result.decode())
+    with pytest.raises(VaultUnavailable):
+        acquire_master_key(None, get_backend=lambda: b)
+    b.set_password.assert_not_called()
 
 
 def test_invalid_existing_master_not_replaced():

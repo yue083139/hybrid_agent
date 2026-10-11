@@ -1,0 +1,17 @@
+{
+  "synthetic_only": true,
+  "backend": "keyring.backends.Windows.WinVaultKeyring",
+  "checks": {
+    "two_master_domains_survive_process_restart": true,
+    "api_ciphertext_survives_process_restart": true,
+    "machine_local_persistence": true,
+    "path_independent_of_worktree": true,
+    "sqlite_backup_integrity": true,
+    "atomic_publish_preserves_ciphertext": true,
+    "existing_destination_not_overwritten": true,
+    "no_plaintext_in_probe_files": true,
+    "wrong_master_rejected": true
+  },
+  "passed": true,
+  "cleanup": "passed"
+}

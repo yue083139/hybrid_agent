@@ -1,7 +1,9 @@
 from pathlib import Path
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from hybrid_gateway.storage_paths import data_paths, profile_root
 
 
 class Settings(BaseSettings):
@@ -15,9 +17,22 @@ class Settings(BaseSettings):
     allowed_origins: str = ""
     master_key: SecretStr | None = None
     history_master_key: SecretStr | None = None
-    history_backups_path: Path = Path(__file__).resolve().parents[4] / "data" / "history-backups"
+    data_dir: Path = Field(default_factory=profile_root)
+    history_backups_path: Path | None = None
     history_redis_port: int = Field(default=16379, ge=1024, le=65535)
-    vault_path: Path = Path(__file__).resolve().parents[4] / "data" / "vault.db"
+    vault_path: Path | None = None
+
+    @model_validator(mode="after")
+    def default_storage_paths(self):
+        if self.vault_path is None:
+            self.vault_path = self.data_dir / "vault.db"
+        if self.history_backups_path is None:
+            self.history_backups_path = self.data_dir / "history-backups"
+        return self
+
+    @property
+    def storage_paths(self):
+        return data_paths(self.data_dir, self.vault_path, self.history_backups_path)
 
     @field_validator("high_risk_action")
     @classmethod

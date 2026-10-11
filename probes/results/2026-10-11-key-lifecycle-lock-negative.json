@@ -1,0 +1,9 @@
+{
+  "synthetic_only": true,
+  "checks": {
+    "other_data_root_cannot_initialize_concurrently": false,
+    "kill_releases_lock": true
+  },
+  "passed": false,
+  "cleanup": "passed"
+}

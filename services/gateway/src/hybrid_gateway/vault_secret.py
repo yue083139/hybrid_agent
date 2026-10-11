@@ -1,7 +1,6 @@
 """只有 egress 可匯入此解密介面；明文不寫入日誌或例外。"""
 
 import json
-import sqlite3
 from contextlib import closing
 
 from cryptography.fernet import Fernet
@@ -14,7 +13,7 @@ def get_secret(provider: str, *, vault=None) -> SecretStr | None:
     try:
         if vault is None:
             raise VaultUnavailable()
-        with closing(sqlite3.connect(vault.path)) as conn, conn:
+        with closing(vault.connect()) as conn, conn:
             row = conn.execute("SELECT ciphertext FROM api_keys WHERE provider = ?", (provider,)).fetchone()
         if row is None:
             return None

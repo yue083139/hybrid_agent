@@ -60,6 +60,8 @@ class HistoryGuard:
 
 
 def store_for(request):
+    if not request.app.state.storage_available:
+        raise HistoryError("HISTORY_KEY_UNAVAILABLE")
     if request.app.state.history_backup_error:
         raise HistoryError()
     if request.app.state.history is not None:
