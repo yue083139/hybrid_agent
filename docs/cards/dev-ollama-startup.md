@@ -1,6 +1,6 @@
 檔位：C（本機維運入口；分類模型、提示詞、閾值、出境與憑證保管均不改）
 評審閉環否：原對抗評審 1M／1m 與 POSIX 藥方補正均經原通道定點回驗，末行 CLEARED。
-測試與門禁綠否：修正後合併候選 gate-pr 全綠；S 檔共用真模型 gate-eval 正在跑，未先認綠。
+測試與門禁綠否：修正後合併候選 gate-pr 全綠；S 檔共用真模型 gate-eval 完整 180 筆，三項分類品質紅，未冒認全量綠。
 
 # dev-ollama-startup：make dev 一起啟動 Ollama 與預載分類模型
 
@@ -57,3 +57,5 @@
 原通道最終回驗 CLEARED：獨立 Windows 定點 19 passed, 1 skipped in 5.87s；原碼前後反例 before_red_after_green=true，父逾時、群組已消失及重複清理亦通過。評審副本 Docker 權限拒絕，未實跑 Linux；作者已在無網路 Linux 容器真跑先紅後綠，兩者分開記錄。
 
 最終修正後合併候選（origin/dev 3eaa062＋會話 bacd6e0＋金鑰 0674636＋啟動 70e1cd8）gate-pr 全綠：gateway 521 passed, 1 skipped in 84.42s；ops 117 passed, 1 skipped in 14.05s；web 61 passed；ruff、ESLint、tsc、繁體中文 0、secrets 0、OpenSpec 17 passed、AGENTS 0。Windows 略過 POSIX 訊號項已有真 Linux 探針補足；gateway 原略過項保留既有原因。全量 make gate 已進入 gate-eval，預熱 1: READY，尚不宣稱全量綠。
+
+全量 make gate 最終退出 1：預熱 1: READY、180／180、faults={}；original_sensitive_safe=3、masked_cloud_rate=0.7、residual_exposed=1。短 P95 2.056585 秒、單塊 P95 3.718693 秒。模型未就緒已排除；分類原碼與 origin/dev 差異空，既有品質 issue #15 主人 @yue083139，待負責人裁定是否沿用先前暫放。本卡 C 檔 gate-pr 與評審均綠，堆疊 S 卡仍不都綠，不先合入。原樣結果 eval-20261011T124323Z.jsonl 及 summary.json 入庫。
