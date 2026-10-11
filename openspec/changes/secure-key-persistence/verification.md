@@ -49,3 +49,20 @@ v0.2 自檢補正：不同資料根仍共用 OS key 名稱，鎖必須固定在 
 提案 v0.1 評審：紅隊 CLEARED；架構 NOT CLEARED(1B/0M/0m)，阻斷在可覆寫資料根的鎖無法保護共用 OS 金鑰。v0.2 已明定固定 profile lifecycle lock，維運與正常 gateway 共用，並補跨根／kill 探針和永久驗收任務；待原通道定點回驗。紅隊隔離登入無 Credential Manager session，OS 正／負探針皆在 CredWrite 提前失敗（WinError 1312），未冒認其 OS 探針通過；主會話實跑九項正例與損毀負例仍有效。紅隊另驗 18 passed in 46.86s、故障零出境 36 passed in 13.77s；主會話既有 crypto／master 11 passed in 0.67s。紅隊 Temp worktree 清理報 Directory not empty，未宣稱完全清理。
 
 鎖範圍永久原型負例：key_lifecycle_lock_probe.py --split-lock → other_data_root_cannot_initialize_concurrently=false、passed=false、cleanup=passed，split_lock_negative_exit=1 (expected)。正確共享鎖的同次正例兩項 true、passed=true。原型不冒稱產品已有 lifecycle lock。
+
+## v0.2 提案閉環
+
+proposal-recheck-red.review-red.md：CLEARED；proposal-recheck-arch.review-arch.md：CLEARED。兩原通道各實跑共享鎖正例退出 0、分裂鎖負例退出 1，確認原藥方閉環，沒有再開全卡掃。
+
+門禁原樣摘要：
+
+~~~text
+gate-zh-hant: 0 處簡體字
+gate-secrets: 0 findings
+Totals: 14 passed, 0 failed (14 items)
+gate-agents: 0 處漂移
+All checks passed!
+Progress: 4/4 artifacts complete
+~~~
+
+本輪只完成任務卡／探針／評審，未實作或部署；tasks0.3 因負責人批准仍未完成，實作前還需 chat-history-persistence 合入。產品 make gate、停止重開、移轉與負責人實測未跑，M-077～M-080 維持 uncovered。沒有推送、合入、初始化或移轉正式憑證。
