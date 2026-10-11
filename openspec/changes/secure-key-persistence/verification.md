@@ -116,3 +116,16 @@ Windows 建立 symlink 無權限一項 skip；另有不跳過的 reparse attribu
 review-codex 兩次退出碼 0、預檢通過，但一次性副本刪除顯示 Directory not empty；未宣稱清理完成。這與合成產品探針 cleanup=passed 為不同資源。
 
 收尾文件 make gate-docs 綠：繁體中文 0、secrets 0、OpenSpec 17 passed、AGENTS 0。仍未推送、建立 PR 或合入 dev，M-077～M-080 不冒稱 covered；待負責人終審及合併態門禁。
+
+## 負責人終審與合併候選複核（2026-10-11）
+
+負責人驗收新頁後明確指示「沒問題了，開pr合入金鑰持久化和make dev預載模型」。兩項功能相依會話 PR #28，保持一卡一 PR。
+
+合併候選 origin/dev 3eaa062＋會話 bacd6e0＋金鑰 0674636＋啟動修復 70e1cd8：make gate 真跑退出 1。gate-pr 全綠：gateway 521 passed, 1 skipped in 84.42s；ops 117 passed, 1 skipped in 14.05s；web 61 passed；ruff、ESLint、tsc、繁體中文 0、secrets 0、OpenSpec 17 passed、AGENTS 0。
+
+真 Ollama 預熱 1: READY，180／180 完整完成、faults={}；短 P95 2.056585 秒、單塊 P95 3.718693 秒、高危召回 95.8763%。gate-eval 三項紅：original_sensitive_safe=3（ZL07、ZL09、ZL10）、masked_cloud_rate=0.7、residual_exposed=1（ZR04）。原樣 eval-20261011T124323Z.jsonl 與摘要保存在啟動卡分支 probes/results/。
+
+分類原碼 risk.py、ollama_client.py、gate_eval.py、cases.jsonl 與 origin/dev 的 git diff --exit-code 輸出空、退出 0；分類模型與時限未變。既有分類品質 followup 主人 @yue083139、GitHub issue #15 https://github.com/yue083139/hybrid_agent/issues/15。缺模型故障已排除，不能把分類品質紅當作通過。負責人先前另卡曾裁定 gate-eval issue 暫放，本次 S 卡仍待明確合併門禁裁定；M-077～M-080 及整體 task 3.2 不先改 covered／完成。
+
+評審雙通道綠；gate-pr 綠；合成真棧與負責人實測綠；全量 make gate 紅。
+不都綠，紅在 gate-eval、歸因既有 dev 分類品質問題
