@@ -1,0 +1,7 @@
+{
+  "vite": "8.3.2",
+  "proxy_http": 200,
+  "host_rewritten": true,
+  "origin_preserved": true,
+  "hmr_http": 200
+}

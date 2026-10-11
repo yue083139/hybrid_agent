@@ -1,0 +1,7 @@
+{
+  "risk_level": "SAFE",
+  "sdk_error_type": "ClientError",
+  "sdk_http_code": 429,
+  "sdk_status": null,
+  "gateway_code": "PROVIDER_ERROR"
+}

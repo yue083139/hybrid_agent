@@ -141,6 +141,8 @@ def test_main_failure_does_not_spawn_gateway(monkeypatch):
     spawn = Mock()
     monkeypatch.setattr(dev, "spawn_owned", spawn)
     monkeypatch.setattr(dev, "get_settings", settings)
+    for name in ("check_ports", "build_web", "ensure_history"):
+        monkeypatch.setattr(dev, name, Mock())
     assert dev.main() == 1
     fake.close.assert_called_once()
     spawn.assert_not_called()
@@ -175,14 +177,18 @@ def test_gateway_uses_configured_port_and_preserves_exit_code(monkeypatch):
     monkeypatch.setattr(dev, "Bootstrap", Mock(return_value=fake))
     config = settings()
     config.gateway_port = 18425
+    config.allowed_origins = ""
     monkeypatch.setattr(dev, "get_settings", lambda: config)
     gateway = Mock()
     gateway.wait.return_value = 7
     gateway.poll.return_value = 7
     spawn = Mock(return_value=gateway)
     monkeypatch.setattr(dev, "spawn_owned", spawn)
+    for name in ("check_ports", "build_web", "ensure_history", "wait_http", "check_local_routes"):
+        monkeypatch.setattr(dev, name, Mock())
+    monkeypatch.setattr(dev, "frontend_command", lambda: ["synthetic-vite"])
     assert dev.main() == 7
-    assert spawn.call_args.args[0][-1] == "18425"
+    assert spawn.call_args_list[0].args[0][-1] == "18425"
     fake.close.assert_called_once()
 
 

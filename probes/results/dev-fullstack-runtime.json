@@ -1,0 +1,194 @@
+{
+  "base": "http://127.0.0.1:5173",
+  "providers": {
+    "openai": {
+      "configured": true,
+      "models_http": 200,
+      "connection": {
+        "http": 200,
+        "code": null,
+        "route": null,
+        "reason_code": null,
+        "answer_present": false
+      },
+      "model": "gpt-6.1-sol",
+      "single": {
+        "http": 200,
+        "code": null,
+        "route": "CLOUD",
+        "reason_code": "CLEAN",
+        "answer_present": true
+      },
+      "create_http": 201,
+      "turns": [
+        {
+          "http": 200,
+          "code": null,
+          "route": "CLOUD",
+          "reason_code": null,
+          "answer_present": false,
+          "status": "completed",
+          "error_code": null,
+          "context": {
+            "included_turns": 0,
+            "omitted_turns": 0,
+            "input_characters": 56
+          }
+        },
+        {
+          "http": 200,
+          "code": null,
+          "route": "CLOUD",
+          "reason_code": null,
+          "answer_present": false,
+          "status": "completed",
+          "error_code": null,
+          "context": {
+            "included_turns": 1,
+            "omitted_turns": 0,
+            "input_characters": 295
+          }
+        }
+      ],
+      "persisted_turns": 2,
+      "cleanup_http": 204
+    },
+    "gemini": {
+      "configured": true,
+      "models_http": 200,
+      "connection": {
+        "http": 200,
+        "code": null,
+        "route": null,
+        "reason_code": null,
+        "answer_present": false
+      },
+      "model": "gemini-3.8-flash",
+      "single": {
+        "http": 502,
+        "code": "PROVIDER_ERROR",
+        "route": null,
+        "reason_code": null,
+        "answer_present": false
+      },
+      "create_http": 201,
+      "turns": [
+        {
+          "http": 502,
+          "code": "PROVIDER_ERROR",
+          "route": null,
+          "reason_code": null,
+          "answer_present": false,
+          "status": null,
+          "error_code": null,
+          "context": null
+        }
+      ],
+      "persisted_turns": 1,
+      "cleanup_http": 204
+    },
+    "anthropic": {
+      "configured": true,
+      "models_http": 200,
+      "connection": {
+        "http": 200,
+        "code": null,
+        "route": null,
+        "reason_code": null,
+        "answer_present": false
+      },
+      "model": "claude-sonnet-5-5",
+      "single": {
+        "http": 200,
+        "code": null,
+        "route": "CLOUD",
+        "reason_code": "CLEAN",
+        "answer_present": true
+      },
+      "create_http": 201,
+      "turns": [
+        {
+          "http": 200,
+          "code": null,
+          "route": "CLOUD",
+          "reason_code": null,
+          "answer_present": false,
+          "status": "completed",
+          "error_code": null,
+          "context": {
+            "included_turns": 0,
+            "omitted_turns": 0,
+            "input_characters": 56
+          }
+        },
+        {
+          "http": 200,
+          "code": null,
+          "route": "CLOUD",
+          "reason_code": null,
+          "answer_present": false,
+          "status": "completed",
+          "error_code": null,
+          "context": {
+            "included_turns": 1,
+            "omitted_turns": 0,
+            "input_characters": 161
+          }
+        }
+      ],
+      "persisted_turns": 2,
+      "cleanup_http": 204
+    },
+    "ollama": {
+      "model": "qwen3:4b",
+      "single": {
+        "http": 200,
+        "code": null,
+        "route": "LOCAL",
+        "reason_code": "CLEAN",
+        "answer_present": true
+      },
+      "create_http": 201,
+      "turns": [
+        {
+          "http": 200,
+          "code": null,
+          "route": "LOCAL",
+          "reason_code": null,
+          "answer_present": false,
+          "status": "completed",
+          "error_code": null,
+          "context": {
+            "included_turns": 0,
+            "omitted_turns": 0,
+            "input_characters": 56
+          }
+        },
+        {
+          "http": 200,
+          "code": null,
+          "route": "LOCAL",
+          "reason_code": null,
+          "answer_present": false,
+          "status": "completed",
+          "error_code": null,
+          "context": {
+            "included_turns": 1,
+            "omitted_turns": 0,
+            "input_characters": 2107
+          }
+        }
+      ],
+      "persisted_turns": 2,
+      "cleanup_http": 204
+    }
+  },
+  "/": 200,
+  "/@vite/client": 200,
+  "/healthz": 200,
+  "/readyz": 200,
+  "/v1/settings": 200,
+  "/v1/keys": 200,
+  "/v1/conversations": 200,
+  "foreign_origin": 403
+}

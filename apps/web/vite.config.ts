@@ -2,8 +2,12 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// gateway 預設綁 127.0.0.1:8000（risk-gate-mvp D11）
-const GATEWAY = "http://127.0.0.1:8000";
+// 只允許本機數字埠；make dev 的代理與 gateway 必須使用同一設定。
+const gatewayPort = Number(process.env.HYBRID_DEV_GATEWAY_PORT ?? "8000");
+if (!Number.isInteger(gatewayPort) || gatewayPort < 1024 || gatewayPort > 65535 || gatewayPort === 5173) {
+  throw new Error("本機 gateway 埠設定無效");
+}
+const GATEWAY = `http://127.0.0.1:${gatewayPort}`;
 
 export default defineConfig({
   plugins: [react()],
@@ -15,6 +19,7 @@ export default defineConfig({
       // changeOrigin 必須為 true：否則 Host 是 Vite 位址，被 gateway 的 Host 白名單擋成 403（risk-gate-mvp D11）
       "/v1": { target: GATEWAY, changeOrigin: true },
       "/healthz": { target: GATEWAY, changeOrigin: true },
+      "/readyz": { target: GATEWAY, changeOrigin: true },
     },
   },
   test: {

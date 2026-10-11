@@ -4,14 +4,18 @@ import asyncio
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import httpx
 from hybrid_gateway.config import get_settings
+from hybrid_gateway.history_redis import RedisBackend
 from hybrid_gateway.ollama_client import OllamaClient
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -204,43 +208,230 @@ def stop_owned_process(process):
     process.close()
 
 
+def port_open(port):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+            return True
+    except OSError:
+        return False
+
+
+def check_ports(settings):
+    if not 1024 <= settings.gateway_port <= 65535 or settings.gateway_port == 5173:
+        raise DevFailure("gateway 埠必須介於 1024～65535 且不同於前端 5173。")
+    for port in {settings.gateway_port, 5173}:
+        try:
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", port))
+        except OSError:
+            raise DevFailure(f"本機服務埠 {port} 已占用，請先停止原服務再執行 make dev。") from None
+
+
+def run_checked(command, message, *, cwd=ROOT, timeout=120):
+    process = spawn_owned(command, cwd=cwd)
+    try:
+        if process.wait(timeout=timeout) != 0:
+            raise DevFailure(message)
+    except subprocess.TimeoutExpired:
+        raise DevFailure(message) from None
+    finally:
+        process.close()
+
+
+def frontend_command(*args):
+    node = shutil.which("node")
+    vite = ROOT / "apps/web/node_modules/vite/bin/vite.js"
+    if node is None or not vite.is_file():
+        raise DevFailure("前端依賴未備妥，請安裝 Node 並執行 make web-install。")
+    return [node, str(vite), *args]
+
+
+def build_web():
+    command = frontend_command("build")
+    tsc = ROOT / "apps/web/node_modules/typescript/bin/tsc"
+    if not tsc.is_file():
+        raise DevFailure("前端依賴未備妥，請先執行 make web-install。")
+    print("建置目前前端，更新 gateway 靜態畫面…", flush=True)
+    run_checked([command[0], str(tsc), "-b"], "前端型別檢查失敗，尚未啟動全棧。", cwd=ROOT / "apps/web")
+    run_checked(command, "前端建置失敗，尚未啟動全棧。", cwd=ROOT / "apps/web")
+
+
+def verify_history(settings):
+    async def check():
+        backend = RedisBackend(settings.history_redis_port)
+        try:
+            await backend.keys()
+            return True
+        except Exception:
+            return False
+        finally:
+            await backend.close()
+
+    return asyncio.run(check())
+
+
+def ensure_history(settings):
+    if not port_open(settings.history_redis_port):
+        if settings.history_redis_port != 16379:
+            raise DevFailure("自訂會話 Redis 埠尚未啟動，請先備妥對應的本機服務。")
+        docker = shutil.which("docker")
+        if docker is None:
+            raise DevFailure("會話 Redis 尚未啟動，請先安裝並啟動 Docker。")
+        print("啟動本機持久會話 Redis（保留既有資料）…", flush=True)
+        run_checked(
+            [docker, "compose", "-f", str(ROOT / "ops/history-compose.yaml"), "up", "-d"],
+            "會話 Redis 啟動失敗，請檢查 Docker。",
+            timeout=180,
+        )
+        deadline = time.monotonic() + 15
+        while not port_open(settings.history_redis_port) and time.monotonic() < deadline:
+            time.sleep(0.25)
+    if not verify_history(settings):
+        raise DevFailure("會話 Redis 無法通過安全及持久化檢查，尚未啟動全棧。")
+
+
+def development_env(settings):
+    origins = [settings.allowed_origins, "http://127.0.0.1:5173", "http://localhost:5173"]
+    return {
+        **os.environ,
+        "HYBRID_ALLOWED_ORIGINS": ",".join(value for value in origins if value),
+        "HYBRID_GATEWAY_PORT": str(settings.gateway_port),
+        "HYBRID_DEV_GATEWAY_PORT": str(settings.gateway_port),
+    }
+
+
+def wait_http(process, url, *, peer=None, timeout=120):
+    deadline = time.monotonic() + timeout
+    with httpx.Client(timeout=2, trust_env=False, follow_redirects=False) as client:
+        while time.monotonic() < deadline:
+            if process.poll() is not None or peer is not None and peer.poll() is not None:
+                raise DevFailure("開發服務提前退出，未確認全棧就緒。")
+            try:
+                if client.get(url).status_code == 200:
+                    return
+            except httpx.HTTPError:
+                pass
+            time.sleep(0.25)
+    raise DevFailure("開發服務就緒逾時，請檢查本機依賴。")
+
+
+def check_local_routes(client):
+    for path in ("/healthz", "/readyz", "/v1/settings", "/v1/keys", "/v1/conversations"):
+        response = client.get(path)
+        if response.status_code != 200:
+            if path in {"/v1/keys", "/v1/conversations"}:
+                raise DevFailure(
+                    "安全儲存不可用；請停止所有 gateway，依 docs/secure-storage-operations.md "
+                    "確認初始化或移轉，再執行 make dev。"
+                )
+            raise DevFailure("本機 API 尚未就緒，未確認全棧啟動完成。")
+
+
+def source_state():
+    state = {}
+    for path in (ROOT / "services/gateway/src").rglob("*.py"):
+        try:
+            state[str(path)] = path.stat().st_mtime_ns
+        except FileNotFoundError:
+            # 編輯器的原子替換可能剛移除舊檔；下一次輪詢會看見新檔。
+            continue
+    return state
+
+
+class GatewayReloader:
+    """完整關閉原生命週期後重開，避免 Windows console 訊號重載卡住。"""
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.state = source_state()
+        self.command = [
+            sys.executable, "-m", "uvicorn", "hybrid_gateway.app:app",
+            "--host", "127.0.0.1", "--port", str(settings.gateway_port),
+        ]
+        self.process = self.start()
+
+    def start(self):
+        # -B 只禁止寫入、不禁止讀舊 .pyc；獨立空位置才能避開同秒等長快取。
+        cache = Path(tempfile.gettempdir()) / ("hybrid-dev-bytecode-" + uuid4().hex)
+        command = [self.command[0], "-B", "-X", f"pycache_prefix={cache}", *self.command[1:]]
+        return spawn_owned(
+            command, cwd=ROOT / "services/gateway", env=development_env(self.settings)
+        )
+
+    def poll(self):
+        code = self.process.poll()
+        if code is not None:
+            return code
+        current = source_state()
+        if current != self.state:
+            print("後端原碼已更新，重啟本次 gateway…", flush=True)
+            self.state = current
+            self.process.close()
+            self.process = self.start()
+            base = f"http://127.0.0.1:{self.settings.gateway_port}"
+            wait_http(self.process, base + "/readyz")
+            with httpx.Client(base_url=base, timeout=10, trust_env=False) as client:
+                check_local_routes(client)
+            print("後端已重載，安全儲存及會話已就緒。", flush=True)
+        return self.process.poll()
+
+    def close(self):
+        self.process.close()
+
+
+def supervise(gateway, frontend):
+    while True:
+        for name, process in (("gateway", gateway), ("前端", frontend)):
+            code = process.poll()
+            if code is not None:
+                print(f"{name} 已退出，停止本次全棧開發服務。", flush=True)
+                return code if code != 0 else 1
+        time.sleep(0.25)
+
+
 def main():
     boot = None
     gateway = None
+    frontend = None
     try:
         settings = get_settings()
+        check_ports(settings)
+        build_web()
+        ensure_history(settings)
         boot = Bootstrap(settings)
         boot.prepare()
-        gateway = spawn_owned(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "hybrid_gateway.app:app",
-                "--reload",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                str(settings.gateway_port),
-            ],
-            cwd=ROOT / "services/gateway",
-        )
-        return gateway.wait()
+        gateway = GatewayReloader(settings)
+        wait_http(gateway, f"http://127.0.0.1:{settings.gateway_port}/readyz")
+        frontend = spawn_owned(frontend_command(), cwd=ROOT / "apps/web", env=development_env(settings))
+        wait_http(frontend, "http://127.0.0.1:5173/", peer=gateway, timeout=30)
+        with httpx.Client(
+            base_url="http://127.0.0.1:5173",
+            headers={"Origin": "http://127.0.0.1:5173"},
+            timeout=10,
+            trust_env=False,
+        ) as client:
+            check_local_routes(client)
+        print("全棧已就緒：http://127.0.0.1:5173（前端熱更新／後端自動重載）", flush=True)
+        return supervise(gateway, frontend)
     except KeyboardInterrupt:
         return 130
     except DevFailure as error:
         print(str(error), flush=True)
         return 1
     except Exception:
-        print("開發啟動失敗；請檢查本機 Ollama、模型與 gateway 設定。", flush=True)
+        print("全棧啟動失敗；請檢查前端依賴、Docker、Ollama 與安全儲存設定。", flush=True)
         return 1
     finally:
         try:
-            if gateway is not None:
-                stop_owned_process(gateway)
+            if frontend is not None:
+                stop_owned_process(frontend)
         finally:
-            if boot is not None:
-                boot.close()
+            try:
+                if gateway is not None:
+                    stop_owned_process(gateway)
+            finally:
+                if boot is not None:
+                    boot.close()
 
 
 if __name__ == "__main__":

@@ -102,11 +102,14 @@ uv sync --project services/gateway
 ```bash
 make help        # 列出所有目標
 make gate-pr     # PR 門禁：lint＋單元測試＋繁體檢查＋金鑰檢查＋openspec 驗證
-make dev         # 起 Ollama、補下載並預載模型，再起 gateway
-# 另開終端機確認模型就緒：curl http://127.0.0.1:8000/readyz
+make web-install # 首次安裝前端依賴
+make dev         # 一起起 Redis、Ollama、gateway 與前端熱更新
+# 開啟 http://127.0.0.1:5173；就緒檢查：curl http://127.0.0.1:5173/readyz
 ```
 
 `make gate-pr` 的認綠方式：pytest 末行是 `N passed`、兩支門禁印 `0 處簡體字`、`0 findings`、make 退出碼 0。**不要數 ✅，要讀這幾行。**
+
+`make dev` 啟動前會重建 `dist`，開發時使用 5173 熱更新入口；8000 靜態畫面是啟動時快照。先依 [安全儲存維運](secure-storage-operations.md) 初始化本機金鑰；金鑰庫或會話不可用時不宣稱全棧就緒。Docker 的持久會話 Redis 在退出後保留，前端與 gateway 隨 Ctrl+C 清理；已存在的 Ollama 不關閉。
 
 ## 5. 第一次用 Claude Code 開發
 
