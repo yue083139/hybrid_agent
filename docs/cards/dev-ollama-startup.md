@@ -1,6 +1,6 @@
 檔位：C（本機維運入口；分類模型、提示詞、閾值、出境與憑證保管均不改）
-評審閉環否：待實作 diff 對抗評審。
-測試與門禁綠否：定點 14 passed；gate-pr 與真啟動待完成。
+評審閉環否：原對抗評審 1M／1m 已修，等待原通道定點回驗。
+測試與門禁綠否：定點 19 passed；修正前 gate-pr 全綠，修正後合併候選 make gate 待跑。
 
 # dev-ollama-startup：make dev 一起啟動 Ollama 與預載分類模型
 
@@ -32,10 +32,10 @@
 
 - [x] 啟動器及 Makefile 接線。
 - [x] 永久負例：非本機端點、雲端啟用、遠端模型、下載／預載／分類故障均拒絕；新服務來源與清理、冷啟動逾時重試。
-- [ ] 真 make dev：啟動安全 Ollama、首次下載、模型預載、readyz 200、網頁 200。
-- [ ] 重開時沿用模型，不重複下載；記錄耗時。
+- [x] 真 make dev：啟動安全 Ollama、首次下載、模型預載、readyz 200、網頁 200。
+- [x] 重開時沿用模型，不重複下載；記錄耗時。
 - [ ] gate-pr、C 檔對抗評審閉環。
-- [ ] 負責人 server page 實測及終審。
+- [x] 負責人 server page 實測及終審：2026-10-11「沒問題了，開pr合入金鑰持久化和make dev預載模型」。
 
 ## 有意不改
 
@@ -43,3 +43,11 @@
 驗收夾具 probes/dev_startup_preview.py 採專用 Redis／profile／雙隨機主密鑰，所有雲端呼叫替換成固定拒絕；Ollama 為真正本地模型。Redis 容量只對齊產品，不存取正式 OS 憑證、庫或原 Redis volume。
 
 新增程序樹清理及 gateway 埠／退出碼驗收後：16 passed in 0.51s。第一輪 gate-pr：gateway 521 passed, 1 skipped in 100.35s；ops 112 passed in 8.09s；web 61 passed；lint／typecheck 綠；gate-zh-hant 因測試文案一個簡體字紅，已列齊引用並訂正，待完整重跑。
+
+第二次完整 gate-pr：gateway 521 passed, 1 skipped in 93.49s；ops 114 passed in 8.15s；web 61 passed；lint、typecheck、文件門禁全綠。此紀錄在下列評審修正之前，不代替修正後門禁。
+
+真 make dev 首次完成下載與預載耗時 1724.42 秒；再次啟動略過下載，33.64 秒就緒。合成驗收頁 http://127.0.0.1:18425，readyz_http=200、page_http=200、cloud_disabled=true、model=qwen3:4b；原樣 JSON 位於 probes/results/2026-10-11-dev-startup-preview.json。負責人已確認通過並授權開 PR 合入。
+
+原對抗評審 NOT CLEARED(0B/1M/1m)：父程序先退出會漏清子程序；合成夾具 DispatchFailure 缺 status。修正：ops/process_group.py 在 Windows 以暫停建立、加入關閉即清理的 Job Object 後恢復執行，POSIX 使用程序群組；cleanup 不再因父程序已退出而跳過。夾具固定回傳 PROVIDER_UNAVAILABLE／503。先紅（缺 process_group 模組；夾具 TypeError）後 19 passed in 9.51s，新增真實父退出／子服務仍監聽／清理後埠關閉與固定 503 永久探針，ruff 通過。原通道只回驗這兩項，禁止擴大全卡。
+
+程序容器對標：[Microsoft Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)，使用非繼承控制代碼及 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE，保留沿用服務不受本次容器清理影響。

@@ -4,7 +4,6 @@ import asyncio
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -16,6 +15,8 @@ from hybrid_gateway.config import get_settings
 from hybrid_gateway.ollama_client import OllamaClient
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "ops"))
+from process_group import spawn_owned  # noqa: E402
 
 
 class DevFailure(Exception):
@@ -99,13 +100,12 @@ class Bootstrap:
             "OLLAMA_CONTEXT_LENGTH": "16384",
             "OLLAMA_KV_CACHE_TYPE": "f16",
         }
-        self.process = subprocess.Popen(  # noqa: S603
+        self.process = spawn_owned(
             [ollama_executable(), "serve"],
             env=env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-            start_new_session=os.name != "nt",
         )
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
@@ -201,27 +201,7 @@ class Bootstrap:
 
 
 def stop_owned_process(process):
-    if process.poll() is not None:
-        return
-    if os.name == "nt":
-        # 只終止本次建立的程序樹，涵蓋 reload 及模型 runner 子程序。
-        executable = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32/taskkill.exe"
-        subprocess.run(  # noqa: S603
-            [str(executable), "/PID", str(process.pid), "/T", "/F"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-    else:
-        os.killpg(process.pid, signal.SIGTERM)
-    try:
-        process.wait(timeout=15)
-    except subprocess.TimeoutExpired:
-        if os.name == "nt":
-            process.kill()
-        else:
-            os.killpg(process.pid, signal.SIGKILL)
-        process.wait(timeout=10)
+    process.close()
 
 
 def main():
@@ -231,7 +211,7 @@ def main():
         settings = get_settings()
         boot = Bootstrap(settings)
         boot.prepare()
-        gateway = subprocess.Popen(  # noqa: S603
+        gateway = spawn_owned(
             [
                 sys.executable,
                 "-m",
@@ -244,7 +224,6 @@ def main():
                 str(settings.gateway_port),
             ],
             cwd=ROOT / "services/gateway",
-            start_new_session=os.name != "nt",
         )
         return gateway.wait()
     except KeyboardInterrupt:

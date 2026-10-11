@@ -53,7 +53,7 @@ def runtime(monkeypatch, *, missing=False, cloud=False, remote=False, done=True,
 
 def test_existing_service_preloads_without_spawn(monkeypatch):
     boot, calls = runtime(monkeypatch)
-    monkeypatch.setattr(dev.subprocess, "Popen", lambda *a, **k: pytest.fail("不應重啟現有服務"))
+    monkeypatch.setattr(dev, "spawn_owned", lambda *a, **k: pytest.fail("不應重啟現有服務"))
     boot.prepare()
     payload = json.loads(next(r for r in calls if r.url.path == "/api/generate").content)
     assert payload == {
@@ -114,7 +114,7 @@ def test_new_service_disables_cloud_and_is_owned(monkeypatch):
     process = Mock()
     process.poll.return_value = None
     spawn = Mock(return_value=process)
-    monkeypatch.setattr(dev.subprocess, "Popen", spawn)
+    monkeypatch.setattr(dev, "spawn_owned", spawn)
     monkeypatch.setattr(dev, "ollama_executable", lambda: "synthetic-ollama")
     stop = Mock()
     monkeypatch.setattr(dev, "stop_owned_process", stop)
@@ -139,7 +139,7 @@ def test_main_failure_does_not_spawn_gateway(monkeypatch):
     fake.prepare.side_effect = dev.DevFailure("合成故障")
     monkeypatch.setattr(dev, "Bootstrap", Mock(return_value=fake))
     spawn = Mock()
-    monkeypatch.setattr(dev.subprocess, "Popen", spawn)
+    monkeypatch.setattr(dev, "spawn_owned", spawn)
     monkeypatch.setattr(dev, "get_settings", settings)
     assert dev.main() == 1
     fake.close.assert_called_once()
@@ -161,7 +161,7 @@ def test_owned_server_read_timeout_retries_until_ready(monkeypatch):
     boot.client._transport.handler = response
     process = Mock()
     process.poll.return_value = None
-    monkeypatch.setattr(dev.subprocess, "Popen", Mock(return_value=process))
+    monkeypatch.setattr(dev, "spawn_owned", Mock(return_value=process))
     monkeypatch.setattr(dev, "ollama_executable", lambda: "synthetic-ollama")
     monkeypatch.setattr(dev.time, "sleep", lambda delay: None)
     monkeypatch.setattr(dev, "stop_owned_process", Mock())
@@ -180,22 +180,40 @@ def test_gateway_uses_configured_port_and_preserves_exit_code(monkeypatch):
     gateway.wait.return_value = 7
     gateway.poll.return_value = 7
     spawn = Mock(return_value=gateway)
-    monkeypatch.setattr(dev.subprocess, "Popen", spawn)
+    monkeypatch.setattr(dev, "spawn_owned", spawn)
     assert dev.main() == 7
     assert spawn.call_args.args[0][-1] == "18425"
     fake.close.assert_called_once()
 
 
 def test_cleanup_targets_owned_process_tree(monkeypatch):
-    process = Mock(pid=123456)
-    process.poll.return_value = None
-    run = Mock()
-    monkeypatch.setattr(dev.subprocess, "run", run)
-    kill_group = Mock()
-    monkeypatch.setattr(dev.os, "killpg", kill_group, raising=False)
+    process = Mock()
+    process.poll.return_value = 0
     dev.stop_owned_process(process)
-    if dev.os.name == "nt":
-        assert run.call_args.args[0][1:] == ["/PID", "123456", "/T", "/F"]
-    else:
-        kill_group.assert_called_once_with(123456, dev.signal.SIGTERM)
-    process.wait.assert_called_once_with(timeout=15)
+    process.close.assert_called_once()
+
+
+def test_preview_cloud_block_uses_fixed_503():
+    import ast
+    import asyncio
+
+    from hybrid_gateway import egress
+
+    tree = ast.parse((ROOT / "probes/dev_startup_preview.py").read_text(encoding="utf-8"))
+    hook = next(
+        ast.literal_eval(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "HOOK" for t in node.targets)
+    )
+    function = next(
+        node
+        for node in ast.parse(hook).body
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "blocked_cloud"
+    )
+    namespace = {"egress": egress}
+    exec(compile(ast.Module(body=[function], type_ignores=[]), "<synthetic-hook>", "exec"), namespace)
+    with pytest.raises(egress.DispatchFailure) as failure:
+        asyncio.run(namespace["blocked_cloud"]())
+    assert failure.value.code == "PROVIDER_UNAVAILABLE"
+    assert failure.value.status == 503

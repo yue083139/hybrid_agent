@@ -28,7 +28,7 @@ root=Path(os.environ['HYBRID_PREVIEW_ROOT'])
 storage_paths.profile_root=lambda: root/'profile'
 storage_lock.profile_root=storage_paths.profile_root
 async def blocked_cloud(*args, **kwargs):
-    raise egress.DispatchFailure('PROVIDER_UNAVAILABLE')
+    raise egress.DispatchFailure('PROVIDER_UNAVAILABLE', 503)
 egress.call_provider=blocked_cloud
 egress.provider_metadata=blocked_cloud
 """
