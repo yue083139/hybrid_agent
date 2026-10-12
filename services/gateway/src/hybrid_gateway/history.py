@@ -1,5 +1,6 @@
 """加密單鍵 CAS；生成前後的寫入都須得到耐久確認。"""
 
+import asyncio
 import base64
 import time
 from dataclasses import dataclass, field
@@ -15,6 +16,8 @@ from pydantic import Field, model_validator
 from hybrid_gateway.conversation_models import ContextUsage, Conversation, ConversationChat, ConversationTurn
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.models import ChatResponse, StrictModel, Target
+
+LEASE_RENEW_INTERVAL = 60
 
 
 class Reservation(StrictModel):
@@ -259,6 +262,39 @@ class ConversationStore:
             raise HistoryError("REQUEST_OUTCOME_UNKNOWN")
         e.reservation.phase = "started"
         await self.save(e, old)
+
+    async def renew(self, cid, token):
+        e, old = await self.load(cid)
+        self.owns(e, token)
+        if e.reservation.phase != "started":
+            raise HistoryError("REQUEST_OUTCOME_UNKNOWN")
+        e.reservation.lease = self.clock() + 300
+        # 心跳只續內部保留，不改使用者可見的版本與訊息。
+        if not await self.backend.write(self.key(cid), self.encode(e), old):
+            if await self.backend.read(self.key(cid)) is None:
+                raise HistoryError("CONVERSATION_NOT_FOUND")
+            raise HistoryError("REVISION_CONFLICT")
+
+    async def run_with_lease(self, cid, token, operation):
+        await self.renew(cid, token)
+
+        async def heartbeat():
+            while True:
+                await asyncio.sleep(LEASE_RENEW_INTERVAL)
+                await self.renew(cid, token)
+
+        generation = asyncio.create_task(operation())
+        pulse = asyncio.create_task(heartbeat())
+        try:
+            done, _ = await asyncio.wait({generation, pulse}, return_when=asyncio.FIRST_COMPLETED)
+            # 同時就緒時先檢查續期，避免耐久失敗被生成成功掩蓋。
+            if pulse in done:
+                await pulse
+            return await generation
+        finally:
+            generation.cancel()
+            pulse.cancel()
+            await asyncio.gather(generation, pulse, return_exceptions=True)
 
     async def complete(self, cid, token, result: ChatResponse, context: ContextUsage):
         e, old = await self.load(cid)

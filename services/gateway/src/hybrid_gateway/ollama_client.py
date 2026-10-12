@@ -44,7 +44,7 @@ class OllamaClient:
             raise ModelFailure("CLASSIFIER_TRUNCATED")
         return data["message"]["content"]
 
-    async def _call(self, payload):
+    async def _call(self, payload, *, read_timeout=30):
         try:
             # 迴環端點仍可能代理雲端；每次送內容前重新確認服務與模型。
             status = await self.client.get("/api/status")
@@ -69,7 +69,11 @@ class OllamaClient:
                 or not model["model_info"]
             ):
                 raise ModelFailure("CLASSIFIER_UNAVAILABLE")
-            response = await self.client.post("/api/chat", json=payload)
+            response = await self.client.post(
+                "/api/chat",
+                json=payload,
+                timeout=httpx.Timeout(read_timeout, connect=30, write=30, pool=30),
+            )
             response.raise_for_status()
             data = response.json()
             if not isinstance(data, dict) or data.get("done") is not True:
@@ -104,6 +108,7 @@ class OllamaClient:
                 "think": False,
                 "keep_alive": -1,
                 "options": {"num_ctx": 16384},
-            }
+            },
+            read_timeout=None,
         )
         return data["message"]["content"]

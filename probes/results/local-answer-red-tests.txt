@@ -1,0 +1,116 @@
+FFF                                                                      [100%]
+================================== FAILURES ===================================
+_ test_local_answer_read_is_unbounded_but_classifier_and_metadata_are_bounded _
+
+    def test_local_answer_read_is_unbounded_but_classifier_and_metadata_are_bounded():
+        observed = []
+
+        def handler(request):
+            observed.append((request.url.path, request.extensions["timeout"]))
+            if request.url.path == "/api/status":
+                return httpx.Response(200, json={"cloud": {"disabled": True}})
+            if request.url.path == "/api/show":
+                return httpx.Response(200, json={"details": {"format": "gguf"}, "model_info": {"synthetic": 1}})
+            return httpx.Response(200, json={"done": True, "prompt_eval_count": 20, "message": {"content": "合成"}})
+
+        async def scenario():
+            client = OllamaClient("http://127.0.0.1:11434", "qwen3:4b", httpx.MockTransport(handler))
+            try:
+                await client.answer("合成問題")
+                await client.structured([], {})
+            finally:
+                await client.client.aclose()
+
+        asyncio.run(scenario())
+>       assert observed[2][1] == {"connect": 30, "read": None, "write": 30, "pool": 30}
+E       AssertionError: assert {'connect': 3...0, 'pool': 30} == {'connect': 3...0, 'pool': 30}
+E
+E         Omitting 3 identical items, use -vv to show
+E         Differing items:
+E         {'read': 30} != {'read': None}
+E         Use -v to get more diff
+
+services\gateway\tests\test_local_answer_deadline.py:42: AssertionError
+___ test_local_generation_outlives_conversation_deadline[ollama-SAFE-CLOUD] ___
+
+setup = (<function setup.<locals>.make at 0x00000188DF628B80>, <history_helpers.MemoryBackend object at 0x00000188DF4CBE60>, [])
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000188DF4CBF80>
+provider = 'ollama', level = 'SAFE', route = 'CLOUD'
+
+    @pytest.mark.parametrize("provider,level,route", [("ollama", "SAFE", "CLOUD"), ("openai", "HIGH_RISK", "LOCAL")])
+    def test_local_generation_outlives_conversation_deadline(setup, monkeypatch, provider, level, route):
+        make, _, cloud_calls = setup
+        real_timeout = asyncio.timeout
+        deadlines = []
+
+        def short_deadline(seconds):
+            timer = real_timeout(0.01 if seconds == 240 else seconds)
+            if seconds == 240:
+                deadlines.append(timer)
+            return timer
+
+        async def prepared(*args):
+            result = ClassifyResponse(level=level, categories=[], spans=[], reason_code="CLEAN", route=route)
+            return SimpleNamespace(decision=Decision(result, "合成問題", {}), original="合成問題", usage=usage(), current_spans=[])
+
+        async def local_answer(*args):
+            await asyncio.sleep(0.03)
+            return "合成長回答"
+
+        monkeypatch.setattr(conversations.asyncio, "timeout", short_deadline)
+        monkeypatch.setattr(conversations, "prepare_context", prepared)
+        monkeypatch.setattr(OllamaClient, "answer", local_answer)
+        with make() as client:
+            row = create(client)
+            payload = body().model_dump(mode="json")
+            payload["target"] = {"provider": provider, "model": "synthetic"}
+            response = client.post("/v1/conversations/" + row["id"] + "/chat", json=payload)
+>           assert response.status_code == 200
+E           assert 409 == 200
+E            +  where 409 = <Response [409 Conflict]>.status_code
+
+services\gateway\tests\test_local_answer_deadline.py:74: AssertionError
+_ test_local_generation_outlives_conversation_deadline[openai-HIGH_RISK-LOCAL] _
+
+setup = (<function setup.<locals>.make at 0x00000188DF628D60>, <history_helpers.MemoryBackend object at 0x00000188DF659C10>, [])
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000188DF659C70>
+provider = 'openai', level = 'HIGH_RISK', route = 'LOCAL'
+
+    @pytest.mark.parametrize("provider,level,route", [("ollama", "SAFE", "CLOUD"), ("openai", "HIGH_RISK", "LOCAL")])
+    def test_local_generation_outlives_conversation_deadline(setup, monkeypatch, provider, level, route):
+        make, _, cloud_calls = setup
+        real_timeout = asyncio.timeout
+        deadlines = []
+
+        def short_deadline(seconds):
+            timer = real_timeout(0.01 if seconds == 240 else seconds)
+            if seconds == 240:
+                deadlines.append(timer)
+            return timer
+
+        async def prepared(*args):
+            result = ClassifyResponse(level=level, categories=[], spans=[], reason_code="CLEAN", route=route)
+            return SimpleNamespace(decision=Decision(result, "合成問題", {}), original="合成問題", usage=usage(), current_spans=[])
+
+        async def local_answer(*args):
+            await asyncio.sleep(0.03)
+            return "合成長回答"
+
+        monkeypatch.setattr(conversations.asyncio, "timeout", short_deadline)
+        monkeypatch.setattr(conversations, "prepare_context", prepared)
+        monkeypatch.setattr(OllamaClient, "answer", local_answer)
+        with make() as client:
+            row = create(client)
+            payload = body().model_dump(mode="json")
+            payload["target"] = {"provider": provider, "model": "synthetic"}
+            response = client.post("/v1/conversations/" + row["id"] + "/chat", json=payload)
+>           assert response.status_code == 200
+E           assert 409 == 200
+E            +  where 409 = <Response [409 Conflict]>.status_code
+
+services\gateway\tests\test_local_answer_deadline.py:74: AssertionError
+=========================== short test summary info ===========================
+FAILED services\gateway\tests\test_local_answer_deadline.py::test_local_answer_read_is_unbounded_but_classifier_and_metadata_are_bounded
+FAILED services\gateway\tests\test_local_answer_deadline.py::test_local_generation_outlives_conversation_deadline[ollama-SAFE-CLOUD]
+FAILED services\gateway\tests\test_local_answer_deadline.py::test_local_generation_outlives_conversation_deadline[openai-HIGH_RISK-LOCAL]
+3 failed, 5 deselected in 11.16s

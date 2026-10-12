@@ -1,0 +1,10 @@
+{
+  "elapsed_seconds": 240.899,
+  "route": "LOCAL",
+  "reason_code": "CLEAN",
+  "answer_characters": 9235,
+  "saved_status": "completed",
+  "revision": 3,
+  "durable_writes": 8,
+  "cloud_calls": 0
+}

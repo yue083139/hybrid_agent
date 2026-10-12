@@ -1,0 +1,2 @@
+{'connect': 30, 'read': None, 'write': 30, 'pool': 30}
+reschedule(None): None expired: False
