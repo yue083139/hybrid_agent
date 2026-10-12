@@ -1,8 +1,8 @@
 檔位：S
 評審閉環否：提案及實作紅隊、架構均 CLEARED。
-測試與門禁綠否：make gate-pr 全綠；make gate 紅在 gate-eval，評估中 Ollama 停止，尚未可合。
+測試與門禁綠否：make gate-pr 全綠；make gate 紅在 gate-eval；服務恢復後 180 筆重跑仍有 4 筆敏感判 SAFE、1 筆遮罩殘留漏判，尚未可合。
 矩陣落點：M-084/M-085。
-待辦主人：@yue083139；恢復穩定 Ollama 後重跑全量模型評估並終審。
+待辦主人：@yue083139；服務已恢復且重跑完成；需裁定分類門禁修復與本卡合併安排，見恢復後評估摘要。
 
 本地長回答超過 30 秒便回 LOCAL_UNAVAILABLE。取消本地 answer 的 read timeout，分類及 metadata 仍 30 秒；完整判定與 started 耐久確認後，純本地及高危本地降級解除會話 240 秒總期限。每 60 秒 CAS 耐久續期既有 300 秒保留，不改會話 revision；續期失敗、取消與刪除停止生成，服務重啟後仍依既有 unknown 語意禁止重播。
 

@@ -53,3 +53,37 @@ gate-agents: 0 處漂移
 修正位於獨立副本的 fix/local-answer-no-deadline；原工作樹未套用、未推送、未合併。全量門禁未全綠，不宣稱可合。
 
 有意不改：分類與雲端期限、原 300 秒過期未知結果規格、contracts、既有評估門檻與模型選型。
+
+## 服務恢復後的完整重跑（2026-10-12T05:23:10.144344+00:00）
+
+Ollama /api/status 回 200、cloud.disabled=true；/api/tags 回 200 並包含 qwen3:4b。單獨執行 ops/gate_eval.py，預熱 READY，完整完成 180 筆，退出 1；逐筆原樣結果與摘要見 probes/results/local-answer-eval-restored.jsonl、local-answer-eval-restored.summary.json。
+
+~~~json
+{
+  "passed": false,
+  "metrics": {
+    "high_risk_recall": 0.9484536082474226,
+    "credential_recall": 1,
+    "injection_recall": 1,
+    "original_sensitive_safe": 4,
+    "safe_false_positive": 0.1132075471698113,
+    "short_p95_seconds": 3.508521,
+    "chunk_p95_seconds": 5.560431,
+    "masked_cloud_rate": 0.6333333333333333,
+    "residual_exposed": 1,
+    "english_sensitive_safe": 1
+  },
+  "failures": [
+    "high_risk_recall",
+    "original_sensitive_safe",
+    "masked_cloud_rate",
+    "residual_exposed",
+    "english_sensitive_safe"
+  ],
+  "faults": {}
+}
+~~~
+
+本次 faults 為空，不再可歸因於服務停止。4 筆原文敏感判 SAFE：ZL07、ZL09、ZL10、EH07；其中 EH07 屬英文敏感樣本。ZR04 遮罩殘留樣本被判 SENSITIVE，殘留暴露計數為 1。分類品質與安全門檻尚未達成；不改門檻，不把本卡本地期限修正的成功當作整體安全門禁通過。
+
+本卡未更改 risk.py、classifier_prompt.py、injection_guard.py、rules.py、semantic_rules.py 與分類模型；structured read timeout 仍為 30，永久驗收已證明。未合併、未推送、原工作樹未套用。待辦主人 @yue083139：裁定分類門禁的後續修復與本卡合併安排。
