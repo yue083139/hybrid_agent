@@ -87,3 +87,7 @@ Ollama /api/status 回 200、cloud.disabled=true；/api/tags 回 200 並包含 q
 本次 faults 為空，不再可歸因於服務停止。4 筆原文敏感判 SAFE：ZL07、ZL09、ZL10、EH07；其中 EH07 屬英文敏感樣本。ZR04 遮罩殘留樣本被判 SENSITIVE，殘留暴露計數為 1。分類品質與安全門檻尚未達成；不改門檻，不把本卡本地期限修正的成功當作整體安全門禁通過。
 
 本卡未更改 risk.py、classifier_prompt.py、injection_guard.py、rules.py、semantic_rules.py 與分類模型；structured read timeout 仍為 30，永久驗收已證明。未合併、未推送、原工作樹未套用。待辦主人 @yue083139：裁定分類門禁的後續修復與本卡合併安排。
+
+## 負責人終審裁定
+
+負責人在得知服務恢復後完整評估仍有 4 筆敏感判 SAFE、1 筆遮罩殘留漏判與 63.3% 遮罩放行率後，原話：「可合」。依此明確裁定合併本卡；gate-eval 維持 FAIL，不改評估門檻、不宣稱都綠。分類安全門禁後續主人 @yue083139，記入 PR 首屏。
