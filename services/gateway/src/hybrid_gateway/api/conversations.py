@@ -111,7 +111,7 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
         )
     started = False
     try:
-        async with asyncio.timeout(240):
+        async with asyncio.timeout(240) as deadline:
             try:
                 prepared = await prepare_context(
                     work.conversation,
@@ -125,16 +125,33 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
             await store.start(conversation_id, work.token)
             started = True
             try:
-                result = await dispatch(
-                    prepared.decision,
-                    prepared.original,
-                    body.target,
-                    request.app.state.ollama,
-                    vault=request.app.state.vault,
-                )
+
+                async def generate():
+                    return await dispatch(
+                        prepared.decision,
+                        prepared.original,
+                        body.target,
+                        request.app.state.ollama,
+                        vault=request.app.state.vault,
+                    )
+
+                local_answer = (
+                    body.target.provider == "ollama" or prepared.decision.result.level == "HIGH_RISK"
+                ) and prepared.decision.result.route != "BLOCK"
+                if local_answer:
+                    deadline.reschedule(None)
+                    result = await store.run_with_lease(conversation_id, work.token, generate)
+                else:
+                    result = await generate()
             except DispatchFailure as error:
                 await store.fail(conversation_id, work.token, error.code)
                 raise HistoryError(error.code) from None
+            except HistoryError as error:
+                try:
+                    await store.fail(conversation_id, work.token, error.code)
+                except HistoryError:
+                    pass
+                raise
             result.spans = prepared.current_spans
             completed = await store.complete(conversation_id, work.token, result, prepared.usage)
             return ConversationChatResponse(

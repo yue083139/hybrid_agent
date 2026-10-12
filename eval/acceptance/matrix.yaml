@@ -280,3 +280,14 @@ rows:
     守門: services/gateway/tests/test_conversation_numbering.py；services/gateway/tests/test_conversation_api.py；probes/conversation_number_probe.py
     狀態: covered
     卡: conversation-smallest-number
+
+  - id: M-084
+    聲明: 本地回答不限生成時長，持續服務時跨越既有期限仍可完成保存
+    守門: services/gateway/tests/test_local_answer_deadline.py；probes/local_answer_runtime_probe.py
+    狀態: covered
+    卡: local-answer-no-deadline
+  - id: M-085
+    聲明: 取消、刪除、續期故障與重啟不復活或重播，分類與雲端期限及零出境不變
+    守門: services/gateway/tests/test_local_answer_deadline.py；services/gateway/tests/test_egress_failclosed.py
+    狀態: covered
+    卡: local-answer-no-deadline
