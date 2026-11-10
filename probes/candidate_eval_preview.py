@@ -40,6 +40,12 @@ _shipped_structured = None
 
 
 # classifier-candidate-refreeze：預設啟用 reason 引文落地（candidate_r）；--no-reason 重現 V5 凍結候選
+# classifier-run-variance：--fixed-marker 把分類與注入偵測的分隔標記都固定，對照非決定性來源
+if "--fixed-marker" in sys.argv:
+    import secrets
+
+    sys.argv.remove("--fixed-marker")
+    secrets.token_hex = lambda n=8: "0" * (2 * n)
 USE_REASON = "--no-reason" not in sys.argv
 if not USE_REASON:
     sys.argv.remove("--no-reason")

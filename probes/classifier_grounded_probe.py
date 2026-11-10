@@ -440,7 +440,11 @@ if __name__ == "__main__":
     p.add_argument("--dedup", action="store_true")
     p.add_argument("--set", choices=["dev", "holdout"], default="dev")
     p.add_argument("--groups", help="逗號分隔，只跑這些組")
+    p.add_argument("--fixed-marker", action="store_true")
     a = p.parse_args()
+    if a.fixed_marker:
+        # classifier-run-variance：固定分隔標記，對照跨回合非決定性是否來自隨機標記
+        secrets.token_hex = lambda n=8: "0" * (2 * n)
     rows, summary = run(a.variant, a.rounds, a.dedup, HOLDOUT if a.set == "holdout" else SAMPLES,
                         set(a.groups.split(",")) if a.groups else None)
     summary["set"] = a.set
