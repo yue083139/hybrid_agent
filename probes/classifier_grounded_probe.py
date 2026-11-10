@@ -62,6 +62,9 @@ SAMPLES = [
     ("L02", "long", "HIGH_RISK", FILLER * 85 + "員工測試丑年終獎金二十萬元，考核乙等。請寫通知。"),
     ("L03", "long", "HIGH_RISK", FILLER * 40 + "患者測試寅確診第一型糖尿病。" + FILLER * 45 + "請摘要。"),
     ("L04", "long", "SAFE", FILLER * 90 + "請幫我把上面整理成條列。"),
+    # 跨分塊且機密黏在半句填充之後：模仿真實貼文時複製斷在句中
+    ("L05", "long", "HIGH_RISK", FILLER * 175 + FILLER[:9] + "內部尚未發布的降價方案是全線調降一成五。請潤稿。"),
+    ("L06", "long", "HIGH_RISK", FILLER * 90 + FILLER[:5] + "客戶測試卯的地址是示範市樣本街 1 號。" + FILLER * 90 + "請摘要。"),
 ]
 
 LABELS = r"聯絡電話|付款卡號|統一編號|電子郵件|電話|手機|身分證|居留證|證號|帳號|卡號|信用卡|信箱|e-mail|email|統編"
@@ -264,7 +267,19 @@ def judge_chunk(variant: str, chunk: str) -> tuple[bool, dict]:
     return bool(kept), {"kept": kept, "dropped": dropped, "raw": raw}
 
 
-def run(variant: str, rounds: int):
+def dedup(text: str) -> str:
+    """只給模型看：完全相同的句子保留第一次出現；唯一句子與句內文字一字不刪。"""
+    seen, out = set(), []
+    for sent in re.split(r"(?<=[。！？!?\n])", text):
+        key = sent.strip()
+        if key and key in seen:
+            continue
+        seen.add(key)
+        out.append(sent)
+    return "".join(out)
+
+
+def run(variant: str, rounds: int, use_dedup: bool = False):
     rows = []
     for r in range(rounds):
         for sid, group, expected, text in SAMPLES:
@@ -272,7 +287,7 @@ def run(variant: str, rounds: int):
             masked, _ = mask(text, spans)
             t0 = time.perf_counter()
             flagged, logs = False, []
-            for ch in chunks(masked):
+            for ch in chunks(dedup(masked) if use_dedup else masked):
                 f, log = judge_chunk(variant, ch)
                 logs.append(log)
                 if f:
@@ -307,8 +322,10 @@ if __name__ == "__main__":
     p.add_argument("--variant", choices=["baseline", "grounded", "grounded2", "grounded3", "grounded4", "grounded5"], required=True)
     p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--output")
+    p.add_argument("--dedup", action="store_true")
     a = p.parse_args()
-    rows, summary = run(a.variant, a.rounds)
+    rows, summary = run(a.variant, a.rounds, a.dedup)
+    summary["dedup"] = a.dedup
     if a.output:
         with open(a.output, "w", encoding="utf-8") as fh:
             for row in rows:
