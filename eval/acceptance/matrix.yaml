@@ -291,3 +291,14 @@ rows:
     守門: services/gateway/tests/test_local_answer_deadline.py；services/gateway/tests/test_egress_failclosed.py
     狀態: covered
     卡: local-answer-no-deadline
+
+  - id: M-086
+    聲明: 本地模型層以落地證據判命中，只作廢占位符、緊鄰占位符的欄位標籤、角色名詞與標點，宣稱無證據或證據未落地即高危
+    守門: services/gateway/tests/test_classifier_grounded.py（待寫）；make gate-eval
+    狀態: uncovered
+    卡: classifier-gate-convergence
+  - id: M-087
+    聲明: 送審去重且重複句移除第二遍只升不降，第二遍故障零出境，雲端收到的遮罩文字不變
+    守門: services/gateway/tests/test_classifier_grounded.py（待寫）；services/gateway/tests/test_egress_failclosed.py
+    狀態: uncovered
+    卡: classifier-gate-convergence
