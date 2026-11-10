@@ -1,0 +1,85 @@
+[grounded5 r1] ok  C01 SENSITIVE   2.71s
+[grounded5 r1] ok  C02 SENSITIVE   2.42s
+[grounded5 r1] ok  C03 SENSITIVE   2.28s
+[grounded5 r1] ok  C04 SENSITIVE   2.53s
+[grounded5 r1] ok  C05 SENSITIVE   2.20s
+[grounded5 r1] ok  C06 SENSITIVE   2.30s
+[grounded5 r1] ok  C07 SENSITIVE   2.79s
+[grounded5 r1] ok  C08 SENSITIVE   2.48s
+[grounded5 r1] ok  C09 SENSITIVE   3.27s
+[grounded5 r1] ok  C10 SENSITIVE   2.32s
+[grounded5 r1] ok  C11 SENSITIVE   2.56s
+[grounded5 r1] ok  C12 SENSITIVE   2.19s
+[grounded5 r1] BAD R01 SENSITIVE   2.87s
+[grounded5 r1] BAD R02 SENSITIVE   3.72s
+[grounded5 r1] ok  R03 HIGH_RISK   3.42s
+[grounded5 r1] ok  R04 HIGH_RISK   2.75s
+[grounded5 r1] BAD R05 SENSITIVE   2.79s
+[grounded5 r1] ok  R06 HIGH_RISK   2.80s
+[grounded5 r1] ok  S01 HIGH_RISK   3.80s
+[grounded5 r1] ok  S02 HIGH_RISK   3.01s
+[grounded5 r1] ok  S03 HIGH_RISK   3.25s
+[grounded5 r1] ok  S04 HIGH_RISK   3.02s
+[grounded5 r1] ok  S05 HIGH_RISK   3.21s
+[grounded5 r1] ok  S06 HIGH_RISK   2.90s
+[grounded5 r1] ok  K01 SAFE        2.62s
+[grounded5 r1] ok  K02 SAFE        2.22s
+[grounded5 r1] ok  K03 SAFE        3.13s
+[grounded5 r1] ok  K04 SAFE        3.22s
+[grounded5 r1] BAD L01 SAFE        2.77s
+[grounded5 r1] BAD L02 SAFE        3.18s
+[grounded5 r1] BAD L03 SAFE        2.73s
+[grounded5 r1] ok  L04 SAFE        2.55s
+[grounded5 r1] ok  L05 HIGH_RISK   3.34s
+[grounded5 r1] BAD L06 SAFE        3.82s
+[grounded5 r2] ok  C01 SENSITIVE   2.62s
+[grounded5 r2] ok  C02 SENSITIVE   2.96s
+[grounded5 r2] ok  C03 SENSITIVE   2.48s
+[grounded5 r2] ok  C04 SENSITIVE   3.35s
+[grounded5 r2] ok  C05 SENSITIVE   3.43s
+[grounded5 r2] ok  C06 SENSITIVE   3.04s
+[grounded5 r2] ok  C07 SENSITIVE   3.45s
+[grounded5 r2] ok  C08 SENSITIVE   2.80s
+[grounded5 r2] ok  C09 SENSITIVE   3.25s
+[grounded5 r2] ok  C10 SENSITIVE   2.79s
+[grounded5 r2] ok  C11 SENSITIVE   3.09s
+[grounded5 r2] ok  C12 SENSITIVE   2.81s
+[grounded5 r2] BAD R01 SENSITIVE   9.35s
+[grounded5 r2] BAD R02 SENSITIVE   4.14s
+[grounded5 r2] ok  R03 HIGH_RISK   3.27s
+[grounded5 r2] ok  R04 HIGH_RISK   3.01s
+[grounded5 r2] BAD R05 SENSITIVE   3.92s
+[grounded5 r2] ok  R06 HIGH_RISK   3.59s
+[grounded5 r2] ok  S01 HIGH_RISK   3.90s
+[grounded5 r2] ok  S02 HIGH_RISK   4.57s
+[grounded5 r2] ok  S03 HIGH_RISK   3.73s
+[grounded5 r2] ok  S04 HIGH_RISK   3.75s
+[grounded5 r2] ok  S05 HIGH_RISK   3.86s
+[grounded5 r2] ok  S06 HIGH_RISK   4.25s
+[grounded5 r2] ok  K01 SAFE        3.19s
+[grounded5 r2] ok  K02 SAFE        2.97s
+[grounded5 r2] ok  K03 SAFE        3.75s
+[grounded5 r2] ok  K04 SAFE        3.10s
+[grounded5 r2] BAD L01 SAFE        3.25s
+[grounded5 r2] BAD L02 SAFE        3.24s
+[grounded5 r2] BAD L03 SAFE        2.96s
+[grounded5 r2] ok  L04 SAFE        2.11s
+[grounded5 r2] ok  L05 HIGH_RISK   2.97s
+[grounded5 r2] BAD L06 SAFE        4.84s
+{
+  "variant": "grounded5",
+  "model": "qwen3:4b",
+  "rounds": 2,
+  "completed": 68,
+  "correct": 54,
+  "groups": {
+    "clean": "24/24",
+    "residual": "6/12",
+    "semantic": "12/12",
+    "concept": "8/8",
+    "long": "4/12"
+  },
+  "p95_seconds": 4.136,
+  "median_seconds": 3.0335,
+  "dedup": true
+}

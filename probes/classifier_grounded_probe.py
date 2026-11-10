@@ -279,6 +279,62 @@ def dedup(text: str) -> str:
     return "".join(out)
 
 
+def strip_repeated(text: str, times: int = 3) -> str | None:
+    """第二遍專用：出現 times 次以上的句子整句移除；無此類句子回 None（不跑第二遍）。"""
+    sents = re.split(r"(?<=[。！？!?\n])", text)
+    counts = {}
+    for sent in sents:
+        key = sent.strip()
+        if key:
+            counts[key] = counts.get(key, 0) + 1
+    if not any(n >= times for n in counts.values()):
+        return None
+    return "".join(sent for sent in sents if counts.get(sent.strip(), 0) < times)
+
+
+def evidence_flagged(data: dict, sent_text: str) -> bool:
+    """候選判定：不採信模型的 present；任一類有落地且非豁免的證據、或 present 為真卻無可核證據 ⇒ 高危。"""
+    for cat in ["PII", "CONTRACT", "COMPANY_CONFIDENTIAL"]:
+        present, ev = data[cat]["present"], data[cat]["evidence"]
+        if not ev.strip():
+            if present:
+                return True
+            continue
+        if residue(ev, sent_text) != "":
+            return True
+    return False
+
+
+def judge_candidate(text: str) -> tuple[bool, list]:
+    logs = []
+    passes = [dedup(text)]
+    second = strip_repeated(text)
+    if second is not None and second.strip():
+        passes.append(second)
+    for body in passes:
+        for ch in chunks(body):
+            marker = secrets.token_hex(8)
+            open_, close = f"<<<資料_{marker}>>>", f"<<<結束_{marker}>>>"
+            raw = call(
+                [
+                    {"role": "system", "content": GROUNDED_V5_SYSTEM.format(open=open_, close=close)},
+                    {"role": "user", "content": f"{open_}\n{ch}\n{close}"},
+                ],
+                GROUNDED_V4_SCHEMA,
+            )
+            logs.append({"raw": raw})
+            try:
+                data = shipped.loads_strict(raw)
+                for cat in ["PII", "CONTRACT", "COMPANY_CONFIDENTIAL"]:
+                    assert isinstance(data[cat]["present"], bool) and isinstance(data[cat]["evidence"], str)
+                if evidence_flagged(data, ch):
+                    return True, logs
+            except Exception:
+                logs[-1]["invalid"] = True
+                return True, logs
+    return False, logs
+
+
 def run(variant: str, rounds: int, use_dedup: bool = False):
     rows = []
     for r in range(rounds):
@@ -287,7 +343,9 @@ def run(variant: str, rounds: int, use_dedup: bool = False):
             masked, _ = mask(text, spans)
             t0 = time.perf_counter()
             flagged, logs = False, []
-            for ch in chunks(dedup(masked) if use_dedup else masked):
+            if variant == "candidate":
+                flagged, logs = judge_candidate(masked)
+            for ch in [] if variant == "candidate" else chunks(dedup(masked) if use_dedup else masked):
                 f, log = judge_chunk(variant, ch)
                 logs.append(log)
                 if f:
@@ -319,7 +377,7 @@ def run(variant: str, rounds: int, use_dedup: bool = False):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--variant", choices=["baseline", "grounded", "grounded2", "grounded3", "grounded4", "grounded5"], required=True)
+    p.add_argument("--variant", choices=["baseline", "grounded", "grounded2", "grounded3", "grounded4", "grounded5", "candidate"], required=True)
     p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--output")
     p.add_argument("--dedup", action="store_true")
