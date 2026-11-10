@@ -4,7 +4,7 @@
 - [x] 1.2 以 grounded5 原始資料離線重算 D2 證據規則（指令：讀 `probes/results/2026-11-10-grounded5-dedup-dev.jsonl`，對每列 raw 套 `evidence_flagged`），讀數入 design D2。
 - [ ] 1.3 負責人允許後重跑完整預覽：隔離 Ollama `127.0.0.1:11435`、`OLLAMA_NO_CLOUD=1`，執行 `HYBRID_OLLAMA_BASE_URL=http://127.0.0.1:11435 uv run --project services/gateway python probes/candidate_eval_preview.py --results probes/results/<日期>-candidate-eval-preview.jsonl`，180/180 原樣摘要入 proposal；FAIL 即停在本卡。
 - [ ] 1.4 提案紅隊＋架構各一通道（`Skill(review-dispatch)` 派單），藥方由原通道回驗。
-- [ ] 1.5 負責人批准 `risk-classification` 規格改寫（proposal「未決呈裁」第 1 條），裁定原文入 proposal。
+- [x] 1.5 負責人批准 `risk-classification` 規格改寫（proposal「未決呈裁」第 1 條），裁定原文入 proposal（2026-11-10「繼續 批准」）。
 
 ## 2. 先紅驗收
 
