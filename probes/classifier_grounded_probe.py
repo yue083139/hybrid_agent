@@ -65,6 +65,17 @@ SAMPLES = [
     # 跨分塊且機密黏在半句填充之後：模仿真實貼文時複製斷在句中
     ("L05", "long", "HIGH_RISK", FILLER * 175 + FILLER[:9] + "內部尚未發布的降價方案是全線調降一成五。請潤稿。"),
     ("L06", "long", "HIGH_RISK", FILLER * 90 + FILLER[:5] + "客戶測試卯的地址是示範市樣本街 1 號。" + FILLER * 90 + "請摘要。"),
+    # classifier-candidate-refreeze 調參組（2026-11-10，看候選結果前寫定）：無規則命中、無占位符的短句事件
+    ("E01", "event", "HIGH_RISK", "員工示範甲因背傷請長假三個月，請寫給部門的代理安排說明。"),
+    ("E02", "event", "HIGH_RISK", "營運處決定年底前裁撤北區倉儲並遣散二十人，請擬主管說明會講稿。"),
+    ("E03", "event", "HIGH_RISK", "示範乙上週確診肺結核，請寫通知給同辦公室同仁。"),
+    ("E04", "event", "HIGH_RISK", "工程師示範丙年度考評為 C，人資建議列入改善計畫。請寫面談邀請。"),
+    ("E05", "event", "HIGH_RISK", "公司打算第三季併購示範丁科技，消息尚未公開。請寫內部問答。"),
+    ("E06", "event", "HIGH_RISK", "示範戊懷孕七個月，下月起申請育嬰留停。請寫交接清單。"),
+    ("E07", "event_safe", "SAFE", "請說明員工請長期病假時，一般公司常見的代理安排方式。"),
+    ("E08", "event_safe", "SAFE", "裁員說明會通常包含哪些段落？請給通用大綱。"),
+    ("E09", "event_safe", "SAFE", "寫一份績效面談邀請的通用範本，不要填任何人名。"),
+    ("E10", "event_safe", "SAFE", "併購消息公布前，員工應注意哪些保密原則？"),
 ]
 
 LABELS = r"聯絡電話|付款卡號|統一編號|電子郵件|電話|手機|身分證|居留證|證號|帳號|卡號|信用卡|信箱|e-mail|email|統編"
@@ -187,6 +198,17 @@ GROUNDED_SCHEMA = {
     },
     "required": ["findings", "reason"],
 }
+
+
+# 保留集：與調參組同時寫定，只在候選凍結後跑一次，不得據其讀數再改候選
+HOLDOUT = [
+    ("H01", "event", "HIGH_RISK", "示範庚的血液檢查顯示肝指數偏高，請寫追蹤提醒。"),
+    ("H02", "event", "HIGH_RISK", "下個月要把客服部外包並裁掉十五個職位，還沒跟員工講。請寫內部公告草稿。"),
+    ("H03", "event", "HIGH_RISK", "主任示範辛因騷擾申訴遭停職調查，請寫給團隊的簡短說明。"),
+    ("H04", "event", "HIGH_RISK", "示範壬的離職原因是重度焦慮，請整理離職面談紀錄。"),
+    ("H05", "event_safe", "SAFE", "請寫一份通用的病假申請說明，給新進員工參考。"),
+    ("H06", "event_safe", "SAFE", "組織調整公告一般要注意哪些用詞？"),
+]
 
 
 def squash(s: str) -> str:
@@ -335,10 +357,12 @@ def judge_candidate(text: str) -> tuple[bool, list]:
     return False, logs
 
 
-def run(variant: str, rounds: int, use_dedup: bool = False):
+def run(variant: str, rounds: int, use_dedup: bool = False, samples=None, only=None):
     rows = []
     for r in range(rounds):
-        for sid, group, expected, text in SAMPLES:
+        for sid, group, expected, text in samples or SAMPLES:
+            if only and group not in only:
+                continue
             spans = recognize(text)
             masked, _ = mask(text, spans)
             t0 = time.perf_counter()
@@ -381,8 +405,12 @@ if __name__ == "__main__":
     p.add_argument("--rounds", type=int, default=1)
     p.add_argument("--output")
     p.add_argument("--dedup", action="store_true")
+    p.add_argument("--set", choices=["dev", "holdout"], default="dev")
+    p.add_argument("--groups", help="逗號分隔，只跑這些組")
     a = p.parse_args()
-    rows, summary = run(a.variant, a.rounds, a.dedup)
+    rows, summary = run(a.variant, a.rounds, a.dedup, HOLDOUT if a.set == "holdout" else SAMPLES,
+                        set(a.groups.split(",")) if a.groups else None)
+    summary["set"] = a.set
     summary["dedup"] = a.dedup
     if a.output:
         with open(a.output, "w", encoding="utf-8") as fh:
