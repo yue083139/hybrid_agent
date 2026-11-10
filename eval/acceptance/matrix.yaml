@@ -302,3 +302,8 @@ rows:
     守門: services/gateway/tests/test_classifier_grounded.py（待寫）；services/gateway/tests/test_egress_failclosed.py
     狀態: uncovered
     卡: classifier-gate-convergence
+  - id: M-088
+    聲明: 模型 reason 引號內落地於送審文字且作廢後有殘餘的片段視為命中，只升不降；未落地引文不改判定
+    守門: services/gateway/tests/test_classifier_grounded.py（待寫）
+    狀態: uncovered
+    卡: classifier-candidate-refreeze
