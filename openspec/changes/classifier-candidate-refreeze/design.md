@@ -30,7 +30,7 @@
 
 凍結於 9ee6201（`probes/classifier_grounded_probe.py` sha256 `fd19e1bc…75f7db26`、`probes/candidate_eval_preview.py` sha256 `8fe777fe…25e858a7`）。完整預覽 `gate-eval: PASS` 才回寫上游；FAIL 停在本卡、不調參。
 
-證偽欄｜可證偽，待跑：見 tasks 1.5。
+證偽欄｜可證偽，已跑，已證偽：完整預覽 FAIL（`masked_cloud_rate` 0.7333、`residual_exposed` 2），讀數見 proposal 未決第 1 條。
 
 ## Risks / Trade-offs
 

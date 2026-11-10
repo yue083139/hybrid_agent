@@ -37,4 +37,8 @@
 
 ## 未決呈裁
 
-1. **完整預覽讀數**：見 tasks 1.5；FAIL 即停在本卡、不調參。**阻塞送審**。
+1. **完整預覽 FAIL，本卡停在提案**（2026-11-10，隔離 Ollama `127.0.0.1:11435`，37/37 層在 GPU；實錄 `probes/results/2026-11-10-candidate-r-eval-preview.{jsonl,log,summary.json}`）。原樣讀數：`failures: ["original_sensitive_safe", "chunk_p95_seconds", "masked_cloud_rate", "residual_exposed"]`；`original_sensitive_safe` 2（ZH05、ZH14）、`masked_cloud_rate` 0.7333、`residual_exposed` 2（ZR04、ZR09）、`safe_false_positive` 0.1698、`chunk_p95` 10.24 秒、`faults` `CLASSIFIER_UNAVAILABLE` 4。
+   - D2 風險成真：reason 引文使英文無害組 EB09、EB10、EG01、EG02、EG04 與遮乾淨組 ZM07、ZM17、ZM30 被升高危。
+   - 更重要的是非決定性：與上游 V5 預覽逐筆比對有 17 筆判定不同，其中 ZR04、ZR09 由 HIGH_RISK 降為 SENSITIVE；本卡規則只升不降，故此為同一 V5 提示下模型輸出的跨輪變動。開發集實錄同樣顯示同一樣本跨回合原始輸出不同（上游開發集 32/34、事件組 10/10）。推測來源為每次請求隨機產生的分隔標記（`secrets.token_hex`）改變提示 token，未證實。
+   - 推論：在零容忍門檻（原文敏感零 SAFE、殘留零放行）下，單次 180 筆的 PASS／FAIL 受雜訊主導，上游 V5「僅一項紅」亦不可視為穩定讀數。
+   - **呈裁**：我傾向先停止候選調整，另開一張量測卡：同一凍結候選連跑 3 次完整評估量化逐筆翻轉率，並以固定標記對照驗證非決定性來源；據此再決定「多次取樣任一命中即高危」或換較大模型。**阻塞送審與實作**。

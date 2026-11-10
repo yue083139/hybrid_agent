@@ -4,7 +4,7 @@
 - [x] 1.2 以凍結 V5 跑事件組 2 回合，重現漏判並保存原始輸出（`probes/results/2026-11-10-refreeze-v6-event-dev.jsonl`）。
 - [x] 1.3 V7 提示跑完整調參集 2 回合：88／80，殘留與長文退步，不凍結；改採 V5＋reason 引文落地（candidate_r，凍結於 9ee6201）。
 - [x] 1.4 凍結後保留集跑 1 次（2 回合 12／12，`probes/results/2026-11-10-refreeze-r-holdout.jsonl`），讀數入 design；不得據保留集再改候選。
-- [ ] 1.5 （負責人 2026-11-10「照你傾向的開後續卡」已含重跑預覽）以 candidate_r 接出貨鏈跑完整 180 筆預覽（隔離 Ollama `127.0.0.1:11435`、`OLLAMA_NO_CLOUD=1`）；FAIL 即停並呈裁。
+- [x] 1.5 （2026-11-10 跑完 180/180：FAIL，四項紅，見 proposal 未決第 1 條；本卡依規停在提案）（負責人 2026-11-10「照你傾向的開後續卡」已含重跑預覽）以 candidate_r 接出貨鏈跑完整 180 筆預覽（隔離 Ollama `127.0.0.1:11435`、`OLLAMA_NO_CLOUD=1`）；FAIL 即停並呈裁。
 
 ## 2. 回寫上游卡
 
