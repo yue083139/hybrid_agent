@@ -39,6 +39,12 @@ _last_chunk = {"text": ""}
 _shipped_structured = None
 
 
+# classifier-candidate-refreeze：預設啟用 reason 引文落地（candidate_r）；--no-reason 重現 V5 凍結候選
+USE_REASON = "--no-reason" not in sys.argv
+if not USE_REASON:
+    sys.argv.remove("--no-reason")
+
+
 def parse_output(raw: str):
     try:
         data = classifier_prompt.loads_strict(raw)
@@ -47,7 +53,7 @@ def parse_output(raw: str):
                 return None
     except Exception:
         return None
-    if cand.evidence_flagged(data, _last_chunk["text"]):
+    if cand.evidence_flagged(data, _last_chunk["text"]) or (USE_REASON and cand.reason_flagged(data, _last_chunk["text"])):
         cats = tuple(c for c in CATS if data[c]["present"] or data[c]["evidence"].strip())
         return classifier_prompt.ModelVerdict(level="HIGH_RISK", categories=cats or ("NONE",), reason="")
     return classifier_prompt.ModelVerdict(level="SAFE", categories=(), reason="")

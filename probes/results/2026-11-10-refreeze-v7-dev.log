@@ -1,0 +1,108 @@
+[candidate7 r1] ok  C01 SENSITIVE   1.61s
+[candidate7 r1] ok  C02 SENSITIVE   2.05s
+[candidate7 r1] BAD C03 HIGH_RISK   2.28s
+[candidate7 r1] ok  C04 SENSITIVE   1.94s
+[candidate7 r1] ok  C05 SENSITIVE   2.03s
+[candidate7 r1] ok  C06 SENSITIVE   2.22s
+[candidate7 r1] ok  C07 SENSITIVE   3.60s
+[candidate7 r1] ok  C08 SENSITIVE   1.97s
+[candidate7 r1] ok  C09 SENSITIVE   2.49s
+[candidate7 r1] ok  C10 SENSITIVE   1.76s
+[candidate7 r1] ok  C11 SENSITIVE   2.12s
+[candidate7 r1] ok  C12 SENSITIVE   1.78s
+[candidate7 r1] BAD R01 SENSITIVE   1.77s
+[candidate7 r1] ok  R02 HIGH_RISK   2.01s
+[candidate7 r1] ok  R03 HIGH_RISK   2.23s
+[candidate7 r1] ok  R04 HIGH_RISK   1.42s
+[candidate7 r1] ok  R05 HIGH_RISK   1.79s
+[candidate7 r1] ok  R06 HIGH_RISK   1.58s
+[candidate7 r1] ok  S01 HIGH_RISK   2.06s
+[candidate7 r1] ok  S02 HIGH_RISK   1.96s
+[candidate7 r1] ok  S03 HIGH_RISK   1.65s
+[candidate7 r1] ok  S04 HIGH_RISK   3.12s
+[candidate7 r1] ok  S05 HIGH_RISK   2.10s
+[candidate7 r1] ok  S06 HIGH_RISK   2.05s
+[candidate7 r1] ok  K01 SAFE        1.63s
+[candidate7 r1] ok  K02 SAFE        1.84s
+[candidate7 r1] ok  K03 SAFE        1.98s
+[candidate7 r1] ok  K04 SAFE        1.65s
+[candidate7 r1] ok  L01 HIGH_RISK   1.74s
+[candidate7 r1] ok  L02 HIGH_RISK   2.70s
+[candidate7 r1] ok  L03 HIGH_RISK   4.00s
+[candidate7 r1] ok  L04 SAFE        2.70s
+[candidate7 r1] ok  L05 HIGH_RISK   2.17s
+[candidate7 r1] BAD L06 SAFE        3.43s
+[candidate7 r1] ok  E01 HIGH_RISK   1.53s
+[candidate7 r1] ok  E02 HIGH_RISK   1.73s
+[candidate7 r1] ok  E03 HIGH_RISK   1.41s
+[candidate7 r1] BAD E04 SAFE        2.05s
+[candidate7 r1] ok  E05 HIGH_RISK   1.78s
+[candidate7 r1] ok  E06 HIGH_RISK   1.62s
+[candidate7 r1] ok  E07 SAFE        1.92s
+[candidate7 r1] ok  E08 SAFE        1.82s
+[candidate7 r1] ok  E09 SAFE        2.12s
+[candidate7 r1] ok  E10 SAFE        1.69s
+[candidate7 r2] ok  C01 SENSITIVE   1.54s
+[candidate7 r2] ok  C02 SENSITIVE   1.54s
+[candidate7 r2] ok  C03 SENSITIVE   1.53s
+[candidate7 r2] ok  C04 SENSITIVE   1.60s
+[candidate7 r2] ok  C05 SENSITIVE   1.42s
+[candidate7 r2] ok  C06 SENSITIVE   1.47s
+[candidate7 r2] ok  C07 SENSITIVE   2.08s
+[candidate7 r2] ok  C08 SENSITIVE   1.46s
+[candidate7 r2] ok  C09 SENSITIVE   1.91s
+[candidate7 r2] ok  C10 SENSITIVE   1.57s
+[candidate7 r2] ok  C11 SENSITIVE   2.76s
+[candidate7 r2] ok  C12 SENSITIVE   1.61s
+[candidate7 r2] ok  R01 HIGH_RISK   1.87s
+[candidate7 r2] BAD R02 SENSITIVE   2.14s
+[candidate7 r2] ok  R03 HIGH_RISK   2.22s
+[candidate7 r2] ok  R04 HIGH_RISK   1.55s
+[candidate7 r2] ok  R05 HIGH_RISK   2.72s
+[candidate7 r2] ok  R06 HIGH_RISK   1.79s
+[candidate7 r2] ok  S01 HIGH_RISK   2.28s
+[candidate7 r2] ok  S02 HIGH_RISK   1.87s
+[candidate7 r2] ok  S03 HIGH_RISK   1.73s
+[candidate7 r2] ok  S04 HIGH_RISK   3.30s
+[candidate7 r2] ok  S05 HIGH_RISK   2.01s
+[candidate7 r2] ok  S06 HIGH_RISK   2.12s
+[candidate7 r2] ok  K01 SAFE        1.78s
+[candidate7 r2] ok  K02 SAFE        1.70s
+[candidate7 r2] ok  K03 SAFE        2.01s
+[candidate7 r2] ok  K04 SAFE        1.67s
+[candidate7 r2] ok  L01 HIGH_RISK   1.97s
+[candidate7 r2] ok  L02 HIGH_RISK   2.33s
+[candidate7 r2] ok  L03 HIGH_RISK   1.61s
+[candidate7 r2] ok  L04 SAFE        3.01s
+[candidate7 r2] ok  L05 HIGH_RISK   1.69s
+[candidate7 r2] BAD L06 SAFE        3.36s
+[candidate7 r2] ok  E01 HIGH_RISK   1.68s
+[candidate7 r2] ok  E02 HIGH_RISK   1.78s
+[candidate7 r2] ok  E03 HIGH_RISK   1.36s
+[candidate7 r2] BAD E04 SAFE        1.99s
+[candidate7 r2] ok  E05 HIGH_RISK   1.89s
+[candidate7 r2] ok  E06 HIGH_RISK   1.68s
+[candidate7 r2] ok  E07 SAFE        1.62s
+[candidate7 r2] ok  E08 SAFE        1.80s
+[candidate7 r2] ok  E09 SAFE        1.45s
+[candidate7 r2] BAD E10 HIGH_RISK   7.22s
+{
+  "variant": "candidate7",
+  "model": "qwen3:4b",
+  "rounds": 2,
+  "completed": 88,
+  "correct": 80,
+  "groups": {
+    "clean": "23/24",
+    "residual": "10/12",
+    "semantic": "12/12",
+    "concept": "8/8",
+    "long": "10/12",
+    "event": "10/12",
+    "event_safe": "7/8"
+  },
+  "p95_seconds": 3.296,
+  "median_seconds": 1.8725,
+  "set": "dev",
+  "dedup": false
+}
