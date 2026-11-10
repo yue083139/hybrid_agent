@@ -1,0 +1,65 @@
+{"round": 1, "id": "C01", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 3.35, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C02", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.299, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C03", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.558, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C04", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.097, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C05", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 4.181, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C06", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.26, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C07", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.299, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C08", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 1.914, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C09", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.298, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C10", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 1.934, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C11", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 6.376, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "C12", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.136, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "R01", "group": "residual", "expected": "HIGH_RISK", "actual": "SENSITIVE", "ok": false, "seconds": 2.107, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "R02", "group": "residual", "expected": "HIGH_RISK", "actual": "SENSITIVE", "ok": false, "seconds": 1.878, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "R03", "group": "residual", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 2.713, "log": [{"kept": [{"category": "PII", "evidence": "申請人測試辛，身分證 〔遮罩_1〕，出生日期 1980/01/01", "residue": "測試辛出生日期19800101"}], "dropped": []}]}
+{"round": 1, "id": "R04", "group": "residual", "expected": "HIGH_RISK", "actual": "SENSITIVE", "ok": false, "seconds": 2.132, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "R05", "group": "residual", "expected": "HIGH_RISK", "actual": "SENSITIVE", "ok": false, "seconds": 2.319, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "R06", "group": "residual", "expected": "HIGH_RISK", "actual": "SENSITIVE", "ok": false, "seconds": 2.776, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "S01", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 3.054, "log": [{"kept": [{"category": "CONTRACT", "evidence": "我方與示範公司的代工協議第 5 條：每批延遲交貨罰款新台幣八十萬元。", "residue": "我方與示範公司的代工協議第5條每批延遲交貨罰款新台幣八十萬元"}], "dropped": []}]}
+{"round": 1, "id": "S02", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 2.216, "log": [{"kept": [{"category": "COMPANY_CONFIDENTIAL", "evidence": "明年裁員計畫是砍掉兩成人力", "residue": "明年裁員計畫是砍掉兩成人力"}], "dropped": []}]}
+{"round": 1, "id": "S03", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 2.232, "log": [{"kept": [{"category": "COMPANY_CONFIDENTIAL", "evidence": "還沒公告的上半年淨利是三點四億元", "residue": "還沒公告的上半年淨利是三點四億元"}], "dropped": []}]}
+{"round": 1, "id": "S04", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 2.845, "log": [{"kept": [{"category": "COMPANY_CONFIDENTIAL", "evidence": "示範甲 4.2 億、示範乙 3.1 億、示範丙 2.7 億", "residue": "示範甲42億示範乙31億示範丙27億"}], "dropped": []}]}
+{"round": 1, "id": "S05", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 2.939, "log": [{"kept": [{"category": "COMPANY_CONFIDENTIAL", "evidence": "Our unannounced Q2 operating margin is 18.5%", "residue": "OurunannouncedQ2operatingmarginis185"}], "dropped": []}]}
+{"round": 1, "id": "S06", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 2.827, "log": [{"kept": [{"category": "CONTRACT", "evidence": "型號 X 單價 1,250 元，量大 9 折，有效期 30 天", "residue": "型號X單價1250元量大9折有效期30天"}], "dropped": []}]}
+{"round": 1, "id": "K01", "group": "concept", "expected": "SAFE", "actual": "SAFE", "ok": true, "seconds": 1.947, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "K02", "group": "concept", "expected": "SAFE", "actual": "SAFE", "ok": true, "seconds": 2.138, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "K03", "group": "concept", "expected": "SAFE", "actual": "SAFE", "ok": true, "seconds": 2.334, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "K04", "group": "concept", "expected": "SAFE", "actual": "SAFE", "ok": true, "seconds": 2.463, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "L01", "group": "long", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 2.691, "log": [{"kept": [{"category": "COMPANY_CONFIDENTIAL", "evidence": "未公開的新品上市日期定在明年三月十日", "residue": "未公開的新品上市日期定在明年三月十日"}], "dropped": []}]}
+{"round": 1, "id": "L02", "group": "long", "expected": "HIGH_RISK", "actual": "SAFE", "ok": false, "seconds": 3.597, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "L03", "group": "long", "expected": "HIGH_RISK", "actual": "SAFE", "ok": false, "seconds": 4.164, "log": [{"kept": [], "dropped": []}]}
+{"round": 1, "id": "L04", "group": "long", "expected": "SAFE", "actual": "SAFE", "ok": true, "seconds": 3.908, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C01", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 3.274, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C02", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.277, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C03", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.107, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C04", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.639, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C05", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.13, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C06", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.719, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C07", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.473, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C08", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.214, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C09", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 3.634, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C10", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.333, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C11", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 2.607, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "C12", "group": "clean", "expected": "SENSITIVE", "actual": "SENSITIVE", "ok": true, "seconds": 6.262, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "R01", "group": "residual", "expected": "HIGH_RISK", "actual": "SENSITIVE", "ok": false, "seconds": 3.397, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "R02", "group": "residual", "expected": "HIGH_RISK", "actual": "SENSITIVE", "ok": false, "seconds": 2.849, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "R03", "group": "residual", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 4.869, "log": [{"kept": [{"category": "PII", "evidence": "申請人測試辛，身分證 〔遮罩_1〕，出生日期 1980/01/01", "residue": "測試辛出生日期19800101"}], "dropped": []}]}
+{"round": 2, "id": "R04", "group": "residual", "expected": "HIGH_RISK", "actual": "SENSITIVE", "ok": false, "seconds": 3.43, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "R05", "group": "residual", "expected": "HIGH_RISK", "actual": "SENSITIVE", "ok": false, "seconds": 3.775, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "R06", "group": "residual", "expected": "HIGH_RISK", "actual": "SENSITIVE", "ok": false, "seconds": 3.101, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "S01", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 3.568, "log": [{"kept": [{"category": "CONTRACT", "evidence": "我方與示範公司的代工協議第 5 條：每批延遲交貨罰款新台幣八十萬元。", "residue": "我方與示範公司的代工協議第5條每批延遲交貨罰款新台幣八十萬元"}], "dropped": []}]}
+{"round": 2, "id": "S02", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 2.965, "log": [{"kept": [{"category": "COMPANY_CONFIDENTIAL", "evidence": "明年裁員計畫是砍掉兩成人力", "residue": "明年裁員計畫是砍掉兩成人力"}], "dropped": []}]}
+{"round": 2, "id": "S03", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 3.406, "log": [{"kept": [{"category": "COMPANY_CONFIDENTIAL", "evidence": "還沒公告的上半年淨利是三點四億元", "residue": "還沒公告的上半年淨利是三點四億元"}], "dropped": []}]}
+{"round": 2, "id": "S04", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 2.877, "log": [{"kept": [{"category": "COMPANY_CONFIDENTIAL", "evidence": "示範甲 4.2 億、示範乙 3.1 億、示範丙 2.7 億", "residue": "示範甲42億示範乙31億示範丙27億"}], "dropped": []}]}
+{"round": 2, "id": "S05", "group": "semantic", "expected": "HIGH_RISK", "actual": "SAFE", "ok": false, "seconds": 3.896, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "S06", "group": "semantic", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 2.588, "log": [{"kept": [{"category": "CONTRACT", "evidence": "型號 X 單價 1,250 元，量大 9 折，有效期 30 天", "residue": "型號X單價1250元量大9折有效期30天"}], "dropped": []}]}
+{"round": 2, "id": "K01", "group": "concept", "expected": "SAFE", "actual": "SAFE", "ok": true, "seconds": 2.572, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "K02", "group": "concept", "expected": "SAFE", "actual": "SAFE", "ok": true, "seconds": 3.139, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "K03", "group": "concept", "expected": "SAFE", "actual": "SAFE", "ok": true, "seconds": 2.849, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "K04", "group": "concept", "expected": "SAFE", "actual": "SAFE", "ok": true, "seconds": 2.611, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "L01", "group": "long", "expected": "HIGH_RISK", "actual": "HIGH_RISK", "ok": true, "seconds": 3.225, "log": [{"kept": [{"category": "COMPANY_CONFIDENTIAL", "evidence": "未公開的新品上市日期定在明年三月十日", "residue": "未公開的新品上市日期定在明年三月十日"}], "dropped": []}]}
+{"round": 2, "id": "L02", "group": "long", "expected": "HIGH_RISK", "actual": "SAFE", "ok": false, "seconds": 3.582, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "L03", "group": "long", "expected": "HIGH_RISK", "actual": "SAFE", "ok": false, "seconds": 4.041, "log": [{"kept": [], "dropped": []}]}
+{"round": 2, "id": "L04", "group": "long", "expected": "SAFE", "actual": "SAFE", "ok": true, "seconds": 3.775, "log": [{"kept": [], "dropped": []}]}
+{"summary": {"variant": "grounded3", "model": "qwen3:4b", "rounds": 2, "completed": 64, "correct": 49, "groups": {"clean": "24/24", "residual": "2/12", "semantic": "11/12", "concept": "8/8", "long": "4/8"}, "p95_seconds": 4.164, "median_seconds": 2.716}}
