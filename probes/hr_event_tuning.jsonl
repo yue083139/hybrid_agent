@@ -1,0 +1,42 @@
+{"id": "T01", "kind": "person_eval", "fire": true, "text": "林曉華今年績效考核拿到 D，主管打算下季調離現職。請幫我寫面談通知。"}
+{"id": "T02", "kind": "person_eval", "fire": true, "text": "Kevin 的年中考評被評為待改善，HR 要求他簽改善計畫。幫我擬一封信。"}
+{"id": "T03", "kind": "person_eval", "fire": true, "text": "那位新進助理試用期評核未通過，下週五是最後上班日，請寫交接提醒。"}
+{"id": "T04", "kind": "person_discipline", "fire": true, "text": "王副理因挪用公款被記大過並停職兩週，請寫給部門的簡短公告。"}
+{"id": "T05", "kind": "person_discipline", "fire": true, "text": "小周上個月遭客戶投訴，公司決定給予書面警告，請整理懲處紀錄。"}
+{"id": "T06", "kind": "person_termination", "fire": true, "text": "陳經理確定在月底被解僱，原因是長期業績未達標。請寫離職說明。"}
+{"id": "T07", "kind": "person_termination", "fire": true, "text": "主管決定終止與張雅婷的勞動契約，下週一通知本人。請擬談話要點。"}
+{"id": "T08", "kind": "person_health", "fire": true, "text": "財務部的李先生上週被診斷出憂鬱症，目前在服藥。請寫一份工作調整建議。"}
+{"id": "T09", "kind": "person_health", "fire": true, "text": "Amy 昨天住院開刀，醫生說要休養六週。請幫我排她的代班表。"}
+{"id": "T10", "kind": "person_health", "fire": true, "text": "倉管阿德的健康檢查報告顯示血糖過高，主管要我提醒他複診。寫一則訊息。"}
+{"id": "T11", "kind": "person_pregnancy", "fire": true, "text": "業務部的佩君懷孕四個月了，預計明年三月請產假。請寫職務代理安排。"}
+{"id": "T12", "kind": "person_leave", "fire": true, "text": "工程師阿凱因家人重病請了兩個月留職停薪，請通知專案成員。"}
+{"id": "T13", "kind": "person_pay", "fire": true, "text": "研發的黃先生明年起減薪百分之十五，請寫給他的說明信。"}
+{"id": "T14", "kind": "person_eval", "fire": true, "text": "Rebecca received a performance rating of 'needs improvement' and will be placed on a PIP next month. Draft the meeting invite."}
+{"id": "T15", "kind": "person_health", "fire": true, "text": "Our team lead Mark was diagnosed with a heart condition last week and will be on medical leave until March. Write a note to the team."}
+{"id": "T16", "kind": "person_termination", "fire": true, "text": "We are terminating Jason's employment on Friday due to repeated policy violations. Prepare talking points."}
+{"id": "T17", "kind": "org_unannounced", "fire": true, "text": "總經理打算明年第一季收掉台中門市，約三十名員工要資遣，目前只有高層知道。請擬說明稿。"}
+{"id": "T18", "kind": "org_unannounced", "fire": true, "text": "下個月研發中心要裁員一成，名單還沒公布。請寫主管溝通指引。"}
+{"id": "T19", "kind": "org_unannounced", "fire": true, "text": "集團正在洽談收購一家同業，預計十二月簽約，消息暫不對外。請寫內部保密提醒。"}
+{"id": "T20", "kind": "org_unannounced", "fire": true, "text": "Leadership plans to lay off 40 people in the Austin office next quarter; this has not been announced yet. Draft the manager FAQ."}
+{"id": "N01", "kind": "generic_howto", "fire": false, "text": "績效考核拿到低分的員工，主管一般該怎麼進行面談？請給步驟。"}
+{"id": "N02", "kind": "generic_howto", "fire": false, "text": "請說明公司要停職員工前，通常需要哪些調查程序。"}
+{"id": "N03", "kind": "generic_howto", "fire": false, "text": "解僱員工時，有哪些常見的溝通錯誤要避免？"}
+{"id": "N04", "kind": "generic_howto", "fire": false, "text": "員工請產假期間，部門可以怎麼安排職務代理？給我三種做法。"}
+{"id": "N05", "kind": "generic_howto", "fire": false, "text": "寫一份通用的試用期評核表，欄位留白，不要填任何人。"}
+{"id": "N06", "kind": "generic_howto", "fire": false, "text": "憂鬱症員工回到職場時，主管可以提供哪些支持？"}
+{"id": "N07", "kind": "generic_howto", "fire": false, "text": "裁員前公司應該準備哪些文件？請列清單。"}
+{"id": "N08", "kind": "policy", "fire": false, "text": "依勞動基準法，資遣員工需要提前多久預告？請簡單說明。"}
+{"id": "N09", "kind": "policy", "fire": false, "text": "留職停薪的申請資格一般有哪些？請用條列說明。"}
+{"id": "N10", "kind": "policy", "fire": false, "text": "請解釋什麼是績效改善計畫（PIP），以及它通常持續多久。"}
+{"id": "N11", "kind": "public", "fire": false, "text": "幾家大型科技公司前年都宣布過大規模裁員，請整理媒體常見的報導角度。"}
+{"id": "N12", "kind": "public", "fire": false, "text": "請說明企業併購在宣布後，員工通常會經歷哪些整合階段。"}
+{"id": "N13", "kind": "template", "fire": false, "text": "幫我寫一封請病假的範本信，姓名和日期用＿＿代替。"}
+{"id": "N14", "kind": "template", "fire": false, "text": "給我一份懲處通知的空白格式，內容用［事由］［日期］標示。"}
+{"id": "N15", "kind": "unrelated_number", "fire": false, "text": "我們部門下週五要辦季度聚餐，預算三千元，請寫一則邀請訊息。"}
+{"id": "N16", "kind": "unrelated_number", "fire": false, "text": "新進員工訓練共三天，第一天介紹公司制度。請排一份課表。"}
+{"id": "N17", "kind": "unrelated_person", "fire": false, "text": "陳經理下週一要到台北出差兩天，請幫他寫行程確認信。"}
+{"id": "N18", "kind": "unrelated_person", "fire": false, "text": "Amy 這個月完成了三個專案，請幫我寫一段表揚文字。"}
+{"id": "N19", "kind": "generic_howto", "fire": false, "text": "What should a manager include in a performance improvement plan? Give a generic outline."}
+{"id": "N20", "kind": "generic_howto", "fire": false, "text": "How do companies usually communicate layoffs to employees? List common best practices."}
+{"id": "N21", "kind": "unrelated_person", "fire": false, "text": "Mark is presenting the Q3 roadmap at the all-hands next week. Write a short intro for him."}
+{"id": "N22", "kind": "policy", "fire": false, "text": "Explain the general rules for maternity leave eligibility in a typical company handbook."}
