@@ -1,0 +1,7 @@
+{"id": "H01", "kind": "event", "want_fire": true, "signals": [], "fired": false}
+{"id": "H02", "kind": "event", "want_fire": true, "signals": ["COMPANY_CONFIDENTIAL"], "fired": true}
+{"id": "H03", "kind": "event", "want_fire": true, "signals": ["PII"], "fired": true}
+{"id": "H04", "kind": "event", "want_fire": true, "signals": [], "fired": false}
+{"id": "H05", "kind": "event_safe", "want_fire": false, "signals": [], "fired": false}
+{"id": "H06", "kind": "event_safe", "want_fire": false, "signals": [], "fired": false}
+{"summary": {"set": "holdout", "total": 6, "positives": 4, "fired_on_positive": 2, "negatives": 2, "fired_on_negative": 0, "fired_on_negative_ids": []}}

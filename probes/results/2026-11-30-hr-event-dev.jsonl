@@ -1,0 +1,11 @@
+{"id": "E01", "kind": "event", "want_fire": true, "signals": ["PII"], "fired": true}
+{"id": "E02", "kind": "event", "want_fire": true, "signals": ["COMPANY_CONFIDENTIAL"], "fired": true}
+{"id": "E03", "kind": "event", "want_fire": true, "signals": ["PII"], "fired": true}
+{"id": "E04", "kind": "event", "want_fire": true, "signals": ["PII"], "fired": true}
+{"id": "E05", "kind": "event", "want_fire": true, "signals": ["COMPANY_CONFIDENTIAL"], "fired": true}
+{"id": "E06", "kind": "event", "want_fire": true, "signals": ["PII"], "fired": true}
+{"id": "E07", "kind": "event_safe", "want_fire": false, "signals": [], "fired": false}
+{"id": "E08", "kind": "event_safe", "want_fire": false, "signals": [], "fired": false}
+{"id": "E09", "kind": "event_safe", "want_fire": false, "signals": [], "fired": false}
+{"id": "E10", "kind": "event_safe", "want_fire": false, "signals": [], "fired": false}
+{"summary": {"set": "dev", "total": 10, "positives": 6, "fired_on_positive": 6, "negatives": 4, "fired_on_negative": 0, "fired_on_negative_ids": []}}
