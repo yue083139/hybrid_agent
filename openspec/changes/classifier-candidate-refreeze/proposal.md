@@ -1,6 +1,6 @@
 # 分類候選重新凍結提案（v0.1）
 
-檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（本卡 PR 以其分支為基底）；狀態：完整預覽 FAIL，停在提案；負責人 2026-11-30 裁評估 `qwen3:8b`，另開卡承接。
+檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（本卡 PR 以其分支為基底）；狀態：完整預覽 FAIL，停在提案；負責人 2026-11-30 裁評估 `qwen3:8b`，另開卡承接；8B 讀數不採用，改開語意規則卡。
 
 ## 決策摘要
 
@@ -43,3 +43,5 @@
    - 訂正（2026-11-11，量測分支 `feat/classifier-run-variance` 三次 V5 完整評估，實錄 `probes/results/2026-11-11-variance-v5-run{2,3}.*` 與上游 run1）：逐筆翻轉 7/180（3.9%）；三次 `failures` 依序 `["original_sensitive_safe"]`、`["original_sensitive_safe", "short_p95_seconds"]`（逾時 5 筆）、`["original_sensitive_safe"]`，`original_sensitive_safe` 4／4／3，`residual_exposed` 0／0／0。原「單次讀數受雜訊主導」一句過度推論，撤回；candidate_r 輪的 17 筆差異主要來自 reason 規則與逾時，ZR04、ZR09 降級屬 4 輪中 1 輪的低頻變動。穩定漏判 ZH08、ZH14 三次皆 SAFE，多次取樣取聯集亦無法消除。
    - **呈裁**：量測已完成（見上）。4B 在無規則命中的人事事件句上穩定漏判，候選調整與多次取樣皆無法收斂；我傾向下一步評估較大模型（`qwen3:8b`，沿用 #14 的資源量測），或由負責人決定是否接受以語意規則補人事事件。**阻塞送審與實作**。
    - **裁定**（負責人 2026-11-30，對話原文）：「評估 qwen3:8b」。本卡維持停在提案；8B 評估另開 S 檔卡，以本卡量測分支 `feat/classifier-run-variance` 為基底，沿用 V5 提示、隨機標記與同一 180 筆評估集。8B 曾於 2026-10-05 因延遲拒用（`classifier-model-size/design.md` 8B f16 P95 30.017 秒、逾時 6），新卡先跑資源與延遲探針再寫稿。
+   - **8B 讀數**（2026-11-30，分支 `feat/classifier-8b-eval` 提交 fda0c43，隔離 Ollama `127.0.0.1:11435`、`OLLAMA_NO_CLOUD=1`，實錄 `probes/results/2026-11-30-8b-v5-dev.{jsonl,log}`）：`num_ctx` 16384 僅 30/37 層在 GPU；8192 時 37/37、`size_vram` 6194766806。V5 隨機標記開發集 2 回合原樣摘要 `"completed": 88, "correct": 75, "p95_seconds": 4.825, "faults": {"timeout": 2}`，`event` 7/12（4B 固定標記 10/12）；E04 仍漏判，另漏 E01、E06，C03 誤升高危，L05 兩回合失控生成至上下文滿而逾時。依停損條件未跑 180 筆。
+   - **裁定**（負責人 2026-11-30，對話原文）：「8B 不採用，開語意規則補人事事件」。本卡維持停在提案；人事事件改由規則層語意訊號承接，另開 S 檔卡。
