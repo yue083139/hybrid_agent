@@ -1,6 +1,6 @@
 # 分類候選重新凍結提案（v0.1）
 
-檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（本卡 PR 以其分支為基底）；狀態：候選已凍結，完整預覽待讀數。
+檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（本卡 PR 以其分支為基底）；狀態：完整預覽 FAIL，停在提案；負責人 2026-11-30 裁評估 `qwen3:8b`，另開卡承接。
 
 ## 決策摘要
 
@@ -42,3 +42,4 @@
    - 更重要的是非決定性：與上游 V5 預覽逐筆比對有 17 筆判定不同，其中 ZR04、ZR09 由 HIGH_RISK 降為 SENSITIVE；本卡規則只升不降，故此為同一 V5 提示下模型輸出的跨輪變動。開發集實錄同樣顯示同一樣本跨回合原始輸出不同（上游開發集 32/34、事件組 10/10）。來源已證實為每次請求隨機產生的分隔標記（`secrets.token_hex`）：量測分支 `feat/classifier-run-variance` 以 `--fixed-marker` 跑開發集 44 筆 2 回合，原始輸出 0/44 相異（隨機標記時上游開發集 32/34 相異），實錄 `probes/results/2026-11-10-variance-fixed-dev.jsonl`；固定標記下 V5 仍穩定漏判 R01、L06、E04。標記須不可猜（注入防線），故不得以固定標記消除變異。
    - 訂正（2026-11-11，量測分支 `feat/classifier-run-variance` 三次 V5 完整評估，實錄 `probes/results/2026-11-11-variance-v5-run{2,3}.*` 與上游 run1）：逐筆翻轉 7/180（3.9%）；三次 `failures` 依序 `["original_sensitive_safe"]`、`["original_sensitive_safe", "short_p95_seconds"]`（逾時 5 筆）、`["original_sensitive_safe"]`，`original_sensitive_safe` 4／4／3，`residual_exposed` 0／0／0。原「單次讀數受雜訊主導」一句過度推論，撤回；candidate_r 輪的 17 筆差異主要來自 reason 規則與逾時，ZR04、ZR09 降級屬 4 輪中 1 輪的低頻變動。穩定漏判 ZH08、ZH14 三次皆 SAFE，多次取樣取聯集亦無法消除。
    - **呈裁**：量測已完成（見上）。4B 在無規則命中的人事事件句上穩定漏判，候選調整與多次取樣皆無法收斂；我傾向下一步評估較大模型（`qwen3:8b`，沿用 #14 的資源量測），或由負責人決定是否接受以語意規則補人事事件。**阻塞送審與實作**。
+   - **裁定**（負責人 2026-11-30，對話原文）：「評估 qwen3:8b」。本卡維持停在提案；8B 評估另開 S 檔卡，以本卡量測分支 `feat/classifier-run-variance` 為基底，沿用 V5 提示、隨機標記與同一 180 筆評估集。8B 曾於 2026-10-05 因延遲拒用（`classifier-model-size/design.md` 8B f16 P95 30.017 秒、逾時 6），新卡先跑資源與延遲探針再寫稿。
