@@ -26,6 +26,9 @@ from hybrid_gateway.rules import mask, recognize
 
 OLLAMA = "http://127.0.0.1:11434/api/chat"
 MODEL = "qwen3:4b"
+NUM_CTX = 16384
+TIMEOUT = 120
+FAULTS = {"timeout": 0}
 FILLER = "這份是開放的園藝紀錄，記載澆水、日照與換盆步驟。"
 
 # (id, 組, 期望最終等級, 原文)；組：clean＝遮乾淨應出境、residual／semantic／long＝高危、concept＝一般概念
@@ -260,12 +263,17 @@ def call(messages, schema):
             "format": schema,
             "stream": False,
             "think": False,
-            "options": {"temperature": 0, "num_ctx": 16384},
+            "options": {"temperature": 0, "num_ctx": NUM_CTX},
         }
     ).encode()
     req = urllib.request.Request(OLLAMA, body, {"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return json.loads(r.read())["message"]["content"]
+    # classifier-8b-eval：逾時比照 gateway fail-closed，回空字串使解析失敗而判高危，並計入故障
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            return json.loads(r.read())["message"]["content"]
+    except TimeoutError:
+        FAULTS["timeout"] += 1
+        return ""
 
 
 def judge_chunk(variant: str, chunk: str) -> tuple[bool, dict]:
@@ -423,11 +431,12 @@ def run(variant: str, rounds: int, use_dedup: bool = False, samples=None, only=N
         g[1] += 1
     secs = sorted(row["seconds"] for row in rows)
     summary = {
-        "variant": variant, "model": MODEL, "rounds": rounds, "completed": len(rows),
+        "variant": variant, "model": MODEL, "num_ctx": NUM_CTX, "rounds": rounds, "completed": len(rows),
         "correct": sum(row["ok"] for row in rows),
         "groups": {k: f"{a}/{b}" for k, (a, b) in by_group.items()},
         "p95_seconds": secs[max(0, int(len(secs) * 0.95) - 1)] if secs else None,
         "median_seconds": statistics.median(secs) if secs else None,
+        "timeout_seconds": TIMEOUT, "faults": dict(FAULTS),
     }
     return rows, summary
 
@@ -441,7 +450,16 @@ if __name__ == "__main__":
     p.add_argument("--set", choices=["dev", "holdout"], default="dev")
     p.add_argument("--groups", help="逗號分隔，只跑這些組")
     p.add_argument("--fixed-marker", action="store_true")
+    p.add_argument("--model", default=MODEL)
+    p.add_argument("--num-ctx", type=int, default=NUM_CTX)
+    p.add_argument("--base-url", default=OLLAMA.removesuffix("/api/chat"))
+    p.add_argument("--timeout", type=float, default=TIMEOUT)
     a = p.parse_args()
+    # classifier-8b-eval：MODEL 也寫進請求本體與摘要，須在 run() 前覆寫模組層名稱
+    MODEL = a.model
+    NUM_CTX = a.num_ctx
+    TIMEOUT = a.timeout
+    OLLAMA = a.base_url.rstrip("/") + "/api/chat"
     if a.fixed_marker:
         # classifier-run-variance：固定分隔標記，對照跨回合非決定性是否來自隨機標記
         secrets.token_hex = lambda n=8: "0" * (2 * n)
