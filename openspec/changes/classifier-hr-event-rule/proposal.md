@@ -1,6 +1,6 @@
 # 人事事件拆解式判定提案（v0.2）
 
-檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（V5 證據判定，未實作）；本卡分支 `feat/classifier-hr-event-rule` 疊在 `feat/classifier-8b-eval` 之上；狀態：提案定稿輪雙通道已評（紅隊 0B/2M/4m、架構 0B/3M/2m），v0.2 已依發現改稿，待原通道回驗；候選 v2.1 凍結於 5a9a45f；未實作。
+檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（V5 證據判定，未實作）；本卡分支 `feat/classifier-hr-event-rule` 疊在 `feat/classifier-8b-eval` 之上；狀態：提案定稿輪雙通道已評（紅隊 0B/2M/4m、架構 0B/3M/2m），v0.2 改稿後原通道回驗皆 CLEARED，提案輪閉環，待負責人裁未決三條；候選 v2.1 凍結於 5a9a45f；未實作。
 
 歸檔順序（寫死）：`risk-gate-mvp` → `classifier-gate-convergence` → 本卡；本卡 spec delta 建立在前兩張的 `risk-classification` 需求之上，順序反了會落在沒有上游需求的主規格。
 

@@ -11,7 +11,7 @@
 ## 2. 提案評審
 
 - [x] 2.1 `Skill(review-dispatch)` 派紅隊＋架構雙通道各一輪（提案定稿輪）：紅隊 NOT CLEARED(0B/2M/4m)、架構 NOT CLEARED(0B/3M/2m)；v0.2 依 design「v0.1 → v0.2 對照」改稿。
-- [ ] 2.1a 藥方由原通道回驗（定點：只看 v0.1 → v0.2 diff 與對照表落點）。
+- [x] 2.1a 藥方由原通道回驗（定點：48cd387..3dbcbc1）：紅隊 CLEARED、架構 CLEARED；提案輪閉環。
 - [ ] 2.2 負責人裁 proposal 未決三條。
 
 ## 3. 實作（上游 V5 落地後）
