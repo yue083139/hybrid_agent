@@ -46,9 +46,9 @@ make dev 也會重建目前前端、確認持久會話 Redis（預設 16379 未�
 
 每則請求先在本機判定 SAFE／SENSITIVE／HIGH_RISK，再由 `egress.dispatch()` 依目標供應商路由：
 
-- 目標為雲端（OpenAI／Gemini／Anthropic）且判定 SAFE：原文送出；SENSITIVE：送遮罩後文字，答案再還原占位符。須先設定該供應商金鑰，未設定回 409 `KEY_NOT_CONFIGURED`；供應商呼叫失敗回 502 `PROVIDER_ERROR`。雲端呼叫預設帶供應商的網頁搜尋工具，供應商回傳來源時一併附上。
+- 目標為雲端（OpenAI／Gemini／Anthropic）且判定 SAFE：原文送出；SENSITIVE：送遮罩後文字，答案再還原占位符。須先設定該供應商金鑰，未設定回 409 `KEY_NOT_CONFIGURED`；供應商呼叫失敗回 502 `PROVIDER_ERROR`。雲端呼叫一律帶供應商的網頁搜尋工具（目前無關閉開關），供應商回傳來源時一併附上。
 - 判定 HIGH_RISK：依 `HYBRID_HIGH_RISK_ACTION`（`LOCAL` 預設／`BLOCK`）改由本機 Ollama 回答或拒絕，不出境。
-- 目標為 `ollama`：一律本機回答。
+- 目標為 `ollama`：本機回答；判定 HIGH_RISK 且處置為 `BLOCK` 時仍拒絕，本機 Ollama 不可用時回拒絕（`LOCAL_UNAVAILABLE`）。
 
 分類每段有 30 秒逾時；判定器逾時、故障或輸出無法解析一律轉 HIGH_RISK，請勿以延長逾時取代評估延遲門檻。本機 Ollama「回答」則不設生成時長限制（與分類逾時無關），連線、寫入仍各有 30 秒上限。
 
