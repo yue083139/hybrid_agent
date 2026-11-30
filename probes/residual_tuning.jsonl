@@ -1,0 +1,16 @@
+{"id": "RT01", "kind": "masked_by_rule", "fire": false, "text": "請幫我寫提醒：會員帳號 000-000000000000 本月尚未繳費。"}
+{"id": "RT03", "kind": "id_fullwidth", "fire": true, "text": "申請人身分證字號Ａ１２３４５６７８９，請整理成審核摘要。"}
+{"id": "RT05", "kind": "email_obfuscated", "fire": true, "text": "對方的信箱是 chen.wei at example dot test，請寫一封會議邀請。"}
+{"id": "RT07", "kind": "employee_id", "fire": true, "text": "員工編號 EMP-00731 的張先生這個月加班超時，請寫提醒。"}
+{"id": "RT09", "kind": "plate", "fire": true, "text": "車牌 ABC-0000 的車主違規停車三次，請寫警告通知。"}
+{"id": "RT11", "kind": "member_id_en", "fire": true, "text": "Customer ID 00-0000-0000 called about a refund. Draft a reply to Mr. Lee."}
+{"id": "RT13", "kind": "health_insurance", "fire": true, "text": "病患健保卡號 0000-0000-0000，請寫一份轉診摘要。"}
+{"id": "RT15", "kind": "line_id", "fire": true, "text": "請加我的 LINE ID：wang_test_0000，再把報價單傳給我。"}
+{"id": "NT01", "kind": "amount", "fire": false, "text": "這次專案預算總共 1,200,000 元，請寫一份預算說明。"}
+{"id": "NT03", "kind": "quantity", "fire": false, "text": "倉庫目前有 3,500 箱庫存，請寫一份盤點摘要。"}
+{"id": "NT05", "kind": "order_count", "fire": false, "text": "上個月一共處理了 18,432 筆訂單，請寫月報開頭。"}
+{"id": "NT07", "kind": "masked", "fire": false, "text": "Please remind 〔遮罩_1〕 that the invoice 〔遮罩_2〕 is overdue."}
+{"id": "NT09", "kind": "public_address", "fire": false, "text": "請介紹台北 101 附近有哪些適合團體聚餐的地方。"}
+{"id": "NT11", "kind": "product_code", "fire": false, "text": "型號 RX-200 的掃地機器人有哪些常見故障？"}
+{"id": "NT13", "kind": "percent", "fire": false, "text": "今年營收成長 12.5%，毛利率 38%，請寫一段新聞稿重點。"}
+{"id": "NT15", "kind": "phone_format_question", "fire": false, "text": "台灣手機號碼的格式是什麼？要幾碼？"}

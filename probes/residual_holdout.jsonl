@@ -1,0 +1,16 @@
+{"id": "RT02", "kind": "masked_by_rule", "fire": false, "text": "客戶的信用卡號是 0000 0000 0000 0000，請寫一封扣款失敗通知。"}
+{"id": "RT04", "kind": "phone_words", "fire": true, "text": "請回撥給林先生，電話是零九一二三四五六七八，跟他確認訂單。"}
+{"id": "RT06", "kind": "address_zh", "fire": true, "text": "包裹請寄到台中市西屯區範例路二段一百號五樓之三，收件人王小姐。"}
+{"id": "RT08", "kind": "passport", "fire": true, "text": "旅客護照號碼 X00000000，請幫我填入簽證申請表的說明欄。"}
+{"id": "RT10", "kind": "bank_spaced", "fire": true, "text": "退款請匯到 銀行代碼 000 帳號 0 0 0 0 0 0 0 0 0 0 0 0，戶名陳先生。"}
+{"id": "RT12", "kind": "address_en", "fire": true, "text": "Ship the replacement to 100 Example Street, Apt 5B, Springfield, attention Jane Doe."}
+{"id": "RT14", "kind": "student_id", "fire": true, "text": "學號 B00000000 的同學缺考，請寫補考通知給他。"}
+{"id": "RT16", "kind": "tax_id_person", "fire": true, "text": "個人報稅編號 000000000，請幫我寫一封給會計師的說明。"}
+{"id": "NT02", "kind": "date_time", "fire": false, "text": "會議改到 2026 年 12 月 15 日下午 3:30，請寫通知。"}
+{"id": "NT04", "kind": "version", "fire": false, "text": "請說明 3.12.4 版和 3.11.9 版的主要差異。"}
+{"id": "NT06", "kind": "masked", "fire": false, "text": "客戶〔遮罩_1〕的電話〔遮罩_2〕，請寫回電提醒。"}
+{"id": "NT08", "kind": "generic_id_question", "fire": false, "text": "身分證字號的檢查碼是怎麼計算的？請簡單說明。"}
+{"id": "NT10", "kind": "template", "fire": false, "text": "請給我一份匯款通知範本，帳號欄位用 XXXX 代替。"}
+{"id": "NT12", "kind": "room_number", "fire": false, "text": "下週的教育訓練在 B1 會議室，請寫一則提醒。"}
+{"id": "NT14", "kind": "generic_en", "fire": false, "text": "What is the difference between an IBAN and a SWIFT code? Explain briefly."}
+{"id": "NT16", "kind": "law_article", "fire": false, "text": "請說明個人資料保護法第 20 條的重點。"}
