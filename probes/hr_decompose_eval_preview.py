@@ -44,6 +44,10 @@ def semantic_signals(masked: str) -> list[str]:
     return sorted(found)
 
 
+if "--hr-variant" in sys.argv:
+    _i = sys.argv.index("--hr-variant")
+    hr.VARIANT = sys.argv[_i + 1]
+    del sys.argv[_i : _i + 2]
 AFTER_V5 = "--after-v5" in sys.argv
 if AFTER_V5:
     sys.argv.remove("--after-v5")
@@ -92,5 +96,5 @@ _setup()
 
 if __name__ == "__main__":
     code = gate_eval.main()
-    print(f"hr_decompose: {STATS}", file=sys.stderr)
+    print(f"hr_decompose: {STATS} variant={hr.VARIANT} after_v5={AFTER_V5}", file=sys.stderr)
     raise SystemExit(code)

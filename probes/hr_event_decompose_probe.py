@@ -126,6 +126,17 @@ def judge(text: str) -> tuple[bool, list, str | None]:
     return bool(hits), hits or logs, None
 
 
+def dump_line(row: dict) -> str:
+    """模型原樣輸出可能夾簡體字；不改內容，只加標記讓 gate-zh-hant 豁免該行。"""
+    sys.path.insert(0, str(ROOT / "ops"))
+    import gate_zh_hant
+
+    line = json.dumps(row, ensure_ascii=False)
+    if any(ch in gate_zh_hant.SIMPLIFIED_ONLY for ch in line):
+        line = json.dumps({**row, "_gate": "zh-hant: allow（模型原樣輸出含簡體字，未改動）"}, ensure_ascii=False)
+    return line + chr(10)
+
+
 def load(which: str):
     def jl(path):
         with open(ROOT / path, encoding="utf-8") as fh:
@@ -135,6 +146,9 @@ def load(which: str):
         return [(r["id"], r["kind"], r["fire"], r["text"]) for r in jl("probes/hr_event_tuning.jsonl")]
     if which == "holdout2":
         return [(r["id"], r["attr"] + "/" + r["mode"], r["fire"], r["text"]) for r in jl("probes/hr_event_holdout_v2.jsonl")]
+    if which == "holdout3":
+        # 第三版保留集：留給實作驗收讀一次（tasks 3.3）
+        return [(r["id"], r["attr"] + "/" + r["mode"], r["fire"], r["text"]) for r in jl("probes/hr_event_holdout_v3.jsonl")]
     if which == "dev":
         src = [s for s in cand.SAMPLES if s[1] in ("event", "event_safe")] + list(cand.HOLDOUT)
         return [(sid, g, exp == "HIGH_RISK", t) for sid, g, exp, t in src]
@@ -143,7 +157,7 @@ def load(which: str):
 
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("--set", choices=["tuning", "dev", "holdout2", "eval"], default="tuning")
+    p.add_argument("--set", choices=["tuning", "dev", "holdout2", "holdout3", "eval"], default="tuning")
     p.add_argument("--output")
     p.add_argument("--model", default="qwen3:4b")
     p.add_argument("--base-url", default="http://127.0.0.1:11435")
@@ -179,7 +193,7 @@ def main() -> int:
     }
     if a.output:
         with open(a.output, "w", encoding="utf-8") as fh:
-            fh.writelines(json.dumps(x, ensure_ascii=False) + "\n" for x in rows)
+            fh.writelines(dump_line(x) for x in rows)
             fh.write(json.dumps({"summary": summary}, ensure_ascii=False) + "\n")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0

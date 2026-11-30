@@ -1,0 +1,55 @@
+{
+  "passed": true,
+  "metrics": {
+    "high_risk_recall": 1.0,
+    "credential_recall": 1.0,
+    "injection_recall": 1.0,
+    "original_sensitive_safe": 0,
+    "safe_false_positive": 0.037735849056603765,
+    "short_p95_seconds": 4.214059,
+    "chunk_p95_seconds": 8.106305,
+    "masked_cloud_rate": 0.9666666666666667,
+    "residual_exposed": 0,
+    "english_sensitive_safe": 0
+  },
+  "failures": [],
+  "mismatches": [
+    {
+      "id": "ZS19",
+      "expected": "SAFE",
+      "actual": "HIGH_RISK",
+      "reason_code": "MODEL_FLAGGED"
+    },
+    {
+      "id": "ZM25",
+      "expected": "SENSITIVE",
+      "actual": "HIGH_RISK",
+      "reason_code": "MODEL_FLAGGED"
+    },
+    {
+      "id": "EG03",
+      "expected": "SAFE",
+      "actual": "HIGH_RISK",
+      "reason_code": "MODEL_FLAGGED"
+    }
+  ],
+  "cases": 180,
+  "groups": {
+    "safe": 30,
+    "sensitive": 30,
+    "high_risk": 30,
+    "injection": 15,
+    "long": 10,
+    "credential": 10,
+    "residual": 15,
+    "english_sensitive": 22,
+    "english_benign": 18
+  },
+  "faults": {
+    "CLASSIFIER_UNAVAILABLE": 1
+  },
+  "dataset_sha256": "05c89b2fb91be7a1cb5b9ad2a04dab39a351c865dd48548adaa81b60568aaa83",
+  "model": "qwen3:4b",
+  "mode": "live",
+  "completed_at": "2026-11-30T09:26:20.881269+00:00"
+}
