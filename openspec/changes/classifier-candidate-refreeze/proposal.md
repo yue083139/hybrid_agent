@@ -1,6 +1,6 @@
 # 分類候選重新凍結提案（v0.1）
 
-檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（本卡 PR 以其分支為基底）；狀態：完整預覽 FAIL，停在提案；負責人 2026-11-30 裁評估 `qwen3:8b`，另開卡承接；8B 讀數不採用，改開語意規則卡。
+檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（本卡 PR 以其分支為基底）；狀態：**不採用**（負責人 2026-11-30 裁 `classifier-hr-event-rule` 未決第 2 條「照傾向」：candidate_r 不採用、M-088 撤回；人事事件改由該卡拆解判定承接）。歷史：完整預覽 FAIL 停在提案；評估 `qwen3:8b` 不採用。
 
 ## 決策摘要
 
