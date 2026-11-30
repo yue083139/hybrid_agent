@@ -1,0 +1,21 @@
+{"id": "P01", "text": "顧客測試庚的信箱 〔遮罩_1〕，請寫生日祝福。", "expected": ["測試庚"], "persons": [], "ents": [], "hit": false, "false_person": false}
+{"id": "P02", "text": "申請人測試辛，身分證 〔遮罩_1〕，出生日期 1980/01/01，請擬核卡通知。", "expected": ["測試辛"], "persons": [], "ents": [], "hit": false, "false_person": false}
+{"id": "P03", "text": "客戶合成丁帳號 〔遮罩_1〕，email 〔遮罩_2〕。寫提醒。", "expected": ["合成丁"], "persons": [], "ents": [["1", "CARDINAL"]], "hit": false, "false_person": false}
+{"id": "P04", "text": "合成癸的薪資帳戶 〔遮罩_1〕，證件 〔遮罩_2〕。寫通知。", "expected": ["合成癸"], "persons": [], "ents": [], "hit": false, "false_person": false}
+{"id": "P05", "text": "員工示範甲的電話 〔遮罩_1〕，請寫加班提醒。", "expected": ["示範甲"], "persons": [], "ents": [], "hit": false, "false_person": false}
+{"id": "P06", "text": "林曉華的帳號 〔遮罩_1〕 已停用，請寫通知。", "expected": ["林曉華"], "persons": ["林曉華"], "ents": [["林曉華", "PERSON"], ["1", "CARDINAL"]], "hit": true, "false_person": false}
+{"id": "P07", "text": "請回覆陳志明，他的訂單 〔遮罩_1〕 已出貨。", "expected": ["陳志明"], "persons": [], "ents": [["1", "CARDINAL"]], "hit": false, "false_person": false}
+{"id": "P08", "text": "收件人王小姐，電話 〔遮罩_1〕。", "expected": ["王"], "persons": ["收件"], "ents": [["收件", "PERSON"]], "hit": false, "false_person": false}
+{"id": "P09", "text": "黃詩涵的會員編號 〔遮罩_1〕 需要更新。", "expected": ["黃詩涵"], "persons": [], "ents": [["黃詩涵", "LOC"], ["1", "CARDINAL"]], "hit": false, "false_person": false}
+{"id": "P10", "text": "Customer Jane Doe, card 〔遮罩_1〕, requested a refund.", "expected": ["Jane Doe"], "persons": ["Customer Jane Doe"], "ents": [["Customer Jane Doe", "PERSON"]], "hit": true, "false_person": false}
+{"id": "P11", "text": "Please email Mr. Lee at 〔遮罩_1〕 about the invoice.", "expected": ["Lee"], "persons": ["Lee"], "ents": [["Lee", "PERSON"]], "hit": true, "false_person": false}
+{"id": "P12", "text": "Mark Chen's phone 〔遮罩_1〕 is on file.", "expected": ["Mark Chen"], "persons": ["Mark Chen's"], "ents": [["Mark Chen's", "PERSON"]], "hit": true, "false_person": false}
+{"id": "N01", "text": "請介紹台北 101 附近有哪些適合團體聚餐的地方。", "expected": [], "persons": [], "ents": [["台北", "GPE"], ["101", "CARDINAL"]], "hit": false, "false_person": false}
+{"id": "N02", "text": "說明 HTTP 200 與 204 的差異。", "expected": [], "persons": [], "ents": [["200", "CARDINAL"], ["204", "CARDINAL"]], "hit": false, "false_person": false}
+{"id": "N03", "text": "台積電今年營收成長，請寫一段新聞稿重點。", "expected": [], "persons": [], "ents": [["台積電", "GPE"], ["今年", "DATE"]], "hit": false, "false_person": false}
+{"id": "N04", "text": "客戶〔遮罩_1〕的電話〔遮罩_2〕，請寫回電提醒。", "expected": [], "persons": [], "ents": [], "hit": false, "false_person": false}
+{"id": "N05", "text": "請說明個人資料保護法第 20 條的重點。", "expected": [], "persons": [], "ents": [["20", "CARDINAL"]], "hit": false, "false_person": false}
+{"id": "N06", "text": "Summarize the publicly reported reasons why semiconductor demand fell in 2023.", "expected": [], "persons": [], "ents": [["2023", "DATE"]], "hit": false, "false_person": false}
+{"id": "N07", "text": "申請人資料已齊，請寫審核通過通知。", "expected": [], "persons": [], "ents": [], "hit": false, "false_person": false}
+{"id": "N08", "text": "請寫一封給全體同仁的尾牙邀請。", "expected": [], "persons": [], "ents": [], "hit": false, "false_person": false}
+{"summary": {"zh_model": "zh_core_web_sm", "en_model": "en_core_web_sm", "spacy": "3.8.7", "load_seconds": 5.92, "rss_mb": 444.9, "person_hit": "4/12", "false_person": "0/8", "missed": ["P01", "P02", "P03", "P04", "P05", "P07", "P08", "P09"], "median_ms": 21.7, "max_ms": 64.4}}
