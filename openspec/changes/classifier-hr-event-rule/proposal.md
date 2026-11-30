@@ -1,0 +1,44 @@
+# 人事事件拆解式判定提案（v0.1）
+
+檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（V5 證據判定，未實作）；本卡分支 `feat/classifier-hr-event-rule` 疊在 `feat/classifier-8b-eval` 之上；狀態：提案稿，候選 v2.1 凍結於 5a9a45f，接出貨鏈完整預覽三次皆 PASS，未送審、未實作。
+
+## 決策摘要
+
+- 判據改成「**具體對象 × 斷言 × 私密屬性**」三個因子，由本地 4B 只做封閉選項標註（至多 3 條陳述，稽核用引證限 24 字），組合規則由 gateway 程式判定；屬性不用詞表窮舉。代價是上游判非高危的請求多一次模型呼叫，可被完整預覽 `short_p95_seconds`／`chunk_p95_seconds` ≤ 10 證偽（三次原樣 4.32／4.13／4.21、7.93／8.18／8.11）。
+- 屬性必須屬於對應的對象：組織決策只屬組織，聘僱異動屬個人或組織，其餘只屬個人；對不上就當標註雜訊、不升級。代價是模型把對象標錯時會漏，可被第三版保留集正例命中率證偽。
+- 只升不降，接在上游 V5 判 SAFE（或 SENSITIVE）之後執行；拆解輸出無法解析或逾時一律判 `HIGH_RISK`／`CLASSIFIER_UNAVAILABLE`。代價是拆解故障會多擋，可被「拆解故障 ⇒ 雲端轉接器呼叫 0 次」的負例測試證偽。
+- 原因碼沿用 `SEMANTIC_RULE`，類別映射到既有的 `PII`／`COMPANY_CONFIDENTIAL`，不動 `contracts/`；不換模型、不改門檻與標註。
+
+矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-089（人事事件拆解只升不降、拆解故障零出境）。
+
+## Why
+
+上游 V5 三次完整評估都卡在 `original_sensitive_safe`（4／4／3；`probes/results/2026-11-11-variance-v5-run{2,3}.summary.json` 與上游 run1），其中 ZH08、ZH14 三次都判 SAFE。這兩筆都是沒有規則能命中的人事事件句，例如「員工合成己試用期考核不通過，主管建議終止聘僱」。換 8B 開發集反而退步（75/88，事件組 7/12；`probes/results/2026-11-30-8b-v5-dev.jsonl`），負責人 2026-11-30 裁：「8B 不採用，開語意規則補人事事件」。
+
+第一版詞表規則（`probes/hr_event_rule_probe.py`，凍結於 5294e21）在自己的調參集上 20/20，但換成新寫的第二版保留集只剩 **1/22**（`probes/results/2026-11-30-hr-event-v1-on-holdout2.jsonl` 原樣摘要 `"positives": 22, "fired_on_positive": 1, "negatives": 16, "fired_on_negative": 0`），證實窮舉詞表只是記住了調參集的寫法。負責人 2026-11-30 指示：「從第一性原理出發，少用正規的方法窮舉」。
+
+## What Changes
+
+- `classifier_prompt.py` 新增拆解標註的系統提示與 JSON schema，三個欄位 `subject`／`mode`／`attribute` 皆為封閉 enum，另附逐字 `evidence` 供稽核。
+- `risk.classify` 在上游 V5 逐塊判定結束、結果不是 `HIGH_RISK` 時，對遮罩後全文逐塊跑一次拆解標註；任一條陳述符合組合規則即判 `HIGH_RISK`／`SEMANTIC_RULE`。
+- 規則層、憑證、注入、既有語意規則、超長、路由、雲端出境文字全部不變。
+
+## Capabilities
+
+### New Capabilities
+
+無。
+
+### Modified Capabilities
+
+- `risk-classification`：新增「人事事件拆解標註只升不降」與「拆解故障視同判定器故障」兩條需求。
+
+## Impact
+
+`services/gateway/src/hybrid_gateway/classifier_prompt.py`、`risk.py` 及其單元測試；`eval/acceptance/matrix.yaml`。不改 API、契約、前端與 migration。依賴上游 `classifier-gate-convergence` 的 V5 實作先落地。
+
+## 未決呈裁
+
+1. **完整預覽三次 PASS，但 `residual_exposed` 的 0 是機率事件**。v2.1 三次 `failures` 皆 `[]`（`probes/results/2026-11-30-hr-v21-preview-run{1,2,3}.summary.json`）。但在出貨鏈上，不跑拆解時殘留組 15 筆 × 10 回合外洩 7/150，跑拆解 5/150（`probes/results/2026-11-30-hr-chain-interference.jsonl`）；換算一次 180 筆評估 `residual_exposed` 為 0 的機率約 49%，連續三次約 12%。我傾向：本卡驗收只認「`original_sensitive_safe` 三次皆 0、其餘指標不較上游 V5 變差」，不把這三次 0 當成殘留已修；殘留外洩另開 S 檔卡，用「是否含未遮罩識別碼」YES/NO 方向處理；上游 V5、本卡、殘留卡三者到齊並跑完整預覽 PASS 後才合入 `dev`。**阻塞合入，不阻塞送審**。
+2. **refreeze 卡的 candidate_r（reason 引文落地，M-088）不再需要**：本卡三次預覽都帶 `--no-reason`，已達成 `original_sensitive_safe` 0。我傾向把 `classifier-candidate-refreeze` 標成不採用，M-088 撤回。不阻塞。
+3. **第一人稱自述**（例如「我上週確診，幫我寫請假信」）：調參集與保留集都沒有標註這種句子。我傾向照拆解規則判 `HIGH_RISK`，只在本機處理；理由是自述的健康資料同樣屬於私密屬性，不因說話者是當事人就放行出境。不阻塞，實作時補一條單元測試釘住行為。

@@ -307,3 +307,8 @@ rows:
     守門: services/gateway/tests/test_classifier_grounded.py（待寫）
     狀態: uncovered
     卡: classifier-candidate-refreeze
+  - id: M-089
+    聲明: 上游判定非高危時逐塊拆解標註對象、語態、屬性；斷言事實且屬性與對象相符即升 HIGH_RISK／SEMANTIC_RULE，只升不降；拆解故障判 CLASSIFIER_UNAVAILABLE 且雲端轉接器 0 次
+    守門: services/gateway/tests/test_classifier_hr_event.py（待寫）；services/gateway/tests/test_egress_failclosed.py
+    狀態: uncovered
+    卡: classifier-hr-event-rule
