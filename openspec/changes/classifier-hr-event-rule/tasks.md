@@ -10,15 +10,17 @@
 
 ## 2. 提案評審
 
-- [ ] 2.1 `Skill(review-dispatch)` 派紅隊＋架構雙通道各一輪（提案定稿輪），斷言清單取自 design D1–D6 證偽欄與 proposal 未決三條；藥方由原通道回驗。
+- [x] 2.1 `Skill(review-dispatch)` 派紅隊＋架構雙通道各一輪（提案定稿輪）：紅隊 NOT CLEARED(0B/2M/4m)、架構 NOT CLEARED(0B/3M/2m)；v0.2 依 design「v0.1 → v0.2 對照」改稿。
+- [ ] 2.1a 藥方由原通道回驗（定點：只看 v0.1 → v0.2 diff 與對照表落點）。
 - [ ] 2.2 負責人裁 proposal 未決三條。
 
 ## 3. 實作（上游 V5 落地後）
 
-- [ ] 3.1 先寫 M-089 單元測試：組合規則六種情境（spec 情境）、拆解逾時與列舉外值 ⇒ `CLASSIFIER_UNAVAILABLE` 且雲端轉接器 0 次、上游已高危時不發拆解呼叫、第一人稱自述判高危。
+- [ ] 3.1 先寫 M-089 單元測試（假 client，只釘組合規則與故障路徑，不代表模型實際標註）：spec 全部情境；故障三碼對照——逾時 ⇒ `CLASSIFIER_UNAVAILABLE`，回 `{}`、缺 `attribute`、`statements` 為 null、列舉外、超過 3 條 ⇒ `CLASSIFIER_INVALID_OUTPUT`，疑似截斷 ⇒ `CLASSIFIER_TRUNCATED`；某塊未執行拆解 ⇒ `UNMATCHED`；以上皆斷言雲端轉接器 0 次；上游已高危時不發拆解呼叫；假 client 回「自述的我＝特定個人」時判高危。
 - [ ] 3.2 `classifier_prompt.py` 加拆解提示與 schema（字句與 5a9a45f 凍結的 v2.1 一致）；`risk.classify` 接在上游判定之後。
-- [ ] 3.3 `make test`、`make gate-pr` 綠；第三版保留集讀一次，讀數入 PR 首屏，不得據此再調。
+- [ ] 3.3 `make test`、`make gate-pr` 綠；第三版保留集讀一次；另寫一組盲測長文（至少 6 筆、每筆近 3000 字、讀前提交）量拆解延遲；讀數入 PR 首屏，不得據此再調。
 - [ ] 3.4 實作 PR 對抗通道一輪（只掃 diff）；design 決策 → 實作落點對照表寫在 PR 首屏。
+- [ ] 3.5 回寫 `risk-gate-mvp` design D3 合併表：新增拆解命中列，第 4、5 列加「每塊拆解已執行且無相符陳述」。
 
 ## 4. 合入
 

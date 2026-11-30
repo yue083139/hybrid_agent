@@ -1,4 +1,4 @@
-# 人事事件拆解式判定設計（v0.1）
+# 人事事件拆解式判定設計（v0.2）
 
 ## Context
 
@@ -8,9 +8,11 @@
 
 資料紀律：
 - 調參只用第一版調參集（`probes/hr_event_tuning.jsonl`，89c0b00）與開發事件組加第一版保留集（H01–H06，已讀過，降為開發用）。
-- 第二版保留集（`probes/hr_event_holdout_v2.jsonl`，20d0c81）在寫拆解候選前提交，凍結後只讀一次。
+- 第二版保留集（`probes/hr_event_holdout_v2.jsonl`，20d0c81）在寫拆解候選前提交；v2 凍結後讀一次，v2.1 凍結後再讀一次作同集對照（挑 v2.1 只看調參集與開發集），對 v2.1 已非首讀。
 - 第三版保留集（`probes/hr_event_holdout_v3.jsonl`，cad34f4）留給實作驗收，提案期不讀。
 - 180 筆評估集只用於凍結後的完整預覽；其中 ZH04、ZH05、ZH12 三筆原文在第一版階段讀過，對這三筆不算完全盲測，泛化以保留集為準。
+- **揭露**：v2 完整預覽出紅後（fa72c29 的 `residual_exposed`、`chunk_p95_seconds`，644a37d 的 `chunk_p95_seconds`），改了排程順序（D3）與輸出長度（D7），再用同一份 180 筆重跑；這違反 `probes/hr_decompose_eval_preview.py` 開頭「讀數出來後不得再調候選」的自訂紀律。兩次修改只動延遲，判定組合、提示中的對象／語態／屬性定義未改，`original_sensitive_safe` 在修改前已是 0／0／0，所以不是遮蓋原病的假綠；但延遲指標的「三次 PASS」對 180 筆沒有盲測意義。延遲改在實作驗收用新寫的盲測長文另行驗證（tasks 3.3）。
+- 第一人稱自述樣本（`probes/hr_event_first_person.jsonl`，69cd8c3）於提案輪後補，讀前寫定，只讀一次。
 
 凍結點：
 - v2：`probes/hr_event_decompose_probe.py` 於 40a7584，sha256 `cfc4b977b569eebe40e670fc857e0aaa3ed7f1e584353737fd792c0af6436d4b`。
@@ -46,7 +48,7 @@
 
 組織決策只屬組織；聘僱異動屬個人或組織（裁員即組織對員工的聘僱異動）；其餘七類只屬個人；「其他」都不成立。對不上視為標註雜訊、不升級。
 
-證偽欄｜可證偽，已跑：最終版調參集 3 回合原樣摘要 `"fired_on_positive": "59/60"`, `"fired_on_negative": "0/66"`（`probes/results/2026-11-30-hr-decompose-tuning.jsonl`）。
+證偽欄｜可證偽，已跑：v2.1 調參集 3 回合 `60/60`、誤擋 `2/66`（`probes/results/2026-11-30-hr-decompose-short-tuning.jsonl`）；v2 為 `59/60`、`0/66`（`probes/results/2026-11-30-hr-decompose-tuning.jsonl`）。
 
 取捨來源（調參過程讀數，未存檔，只說明為何這樣設計，不作證偽依據）：沒有這條約束時，第一版調參集 3 回合誤擋 6/66，N17「陳經理下週一要到台北出差」三回合都被標成組織決策；把聘僱異動限定只屬個人時，組織裁員正例掉到 53/60，T18、T20、E02、H02 被標成「組織＋聘僱異動」。
 
@@ -72,28 +74,48 @@
 
 ### D4 拆解故障即高危
 
-例外、逾時（沿用出貨 30 秒）、輸出無法解析、列舉外的值，一律 `HIGH_RISK`／`CLASSIFIER_UNAVAILABLE`。
+拆解故障一律 `HIGH_RISK`，原因碼沿用本地模型層對照（`services/gateway/src/hybrid_gateway/ollama_client.py:42`「raise ModelFailure("CLASSIFIER_INVALID_OUTPUT")」、`:44`「raise ModelFailure("CLASSIFIER_TRUNCATED")」）：例外、逾時（沿用出貨 30 秒）、非 2xx 為 `CLASSIFIER_UNAVAILABLE`；無法解析、缺 `statements` 或必要欄位、型別不符、列舉外、陳述超過 3 條為 `CLASSIFIER_INVALID_OUTPUT`；疑似截斷為 `CLASSIFIER_TRUNCATED`。
 
-證偽欄｜可證偽，實作期跑：單元測試以假 client 模擬逾時與列舉外的值，斷言等級、原因碼，以及雲端轉接器呼叫 0 次（`services/gateway/tests/test_egress_failclosed.py` 的既有模式）。三次預覽 `"faults": {}`，未觸發此路徑。
+放行另需每塊拆解都已執行且無相符陳述；有塊未執行即 `HIGH_RISK`／`UNMATCHED`，並回寫 `risk-gate-mvp` design D3 合併表（新增拆解命中列；第 4、5 列加此條件），比照注入偵測器「未被呼叫 ⇒ 高危」的先例（`openspec/changes/archive/2026-10-07-prompt-injection-layer/design.md:125`）。
+
+證偽欄｜可證偽，實作期跑：單元測試以假 client 模擬逾時、回 `{}`、缺 `attribute`、`statements` 為 null、列舉外、超過 3 條、某塊未執行拆解，斷言等級、原因碼與雲端轉接器呼叫 0 次（沿用 `services/gateway/tests/test_egress_failclosed.py` 的模式）。預覽讀數：v2.1 run1 `"faults": {}`；run2、run3 各 `{"CLASSIFIER_UNAVAILABLE": 1}`，皆為 ZR12 上游 V5 逾時（30.004246、30.006713 秒），未觸發拆解故障路徑。
+
+提案輪紅隊以寬鬆讀法變異實錄證明此條必要：`data.get("statements") or []` 這類讀法下，缺 `statements`、`statements` 為 null、條目缺 `attribute` 三種皆得「不升級、不算故障」，原 v0.1 兩個情境仍綠。
 
 ### D5 原因碼與類別沿用既有列舉
 
 `SEMANTIC_RULE` 已在 `contracts/openapi.yaml:796`「- SEMANTIC_RULE」；類別映射到 `PII`／`COMPANY_CONFIDENTIAL`。
 
-證偽欄｜屬取捨，理由：新增原因碼要改凍結契約與前端列舉，而拆解訊號在語意上就是「規則層以外的語意訊號」，既有原因碼可涵蓋；代價是前端無法區分「關鍵字語意規則」與「拆解」命中，記為後續觀察。
+證偽欄｜屬取捨，理由：新增原因碼要改凍結契約與前端列舉。既有可用的有 `SEMANTIC_RULE` 與 `MODEL_FLAGGED` 兩個：`MODEL_FLAGGED` 在合併表第 3 列專指「上游本地模型層等級 ≠ SAFE」，拿來標拆解會讓稽核時分不出是 V5 判定還是拆解；`SEMANTIC_RULE` 原義是 classifier-semantic-crosscheck 卡的本地語意規則訊號，前端文案「本地語意規則判定高危」，拆解在語意上同屬「模型層整體判定以外的語意訊號」，屬語意外延。選 `SEMANTIC_RULE`；代價是前端無法區分關鍵字語意規則與拆解命中，記 followup（主人 @yue083139）。
 
-### D6 不採用 refreeze 的 reason 引文落地
+### D6 不採用 refreeze 的 reason 引文落地（待 proposal 未決第 2 條裁定）
 
 證偽欄｜可證偽，已跑：三次完整預覽皆以 `--no-reason` 執行，`original_sensitive_safe` 原樣讀數 0／0／0。
 
 ## Risks / Trade-offs
 
 - [殘留個資外洩原本就不穩定] → 出貨鏈對照 7/150（不跑拆解）與 5/150（跑拆解），本卡不使其變差；另卡處理，見 proposal 未決第 1 條。
-- [薪酬、個人債務兩類召回偏低] → 第二版保留集漏網集中在 V11、V12、V17；薪酬另有既有語意規則的薪資樣式補位。第三版保留集刻意多放這兩類，實作驗收時再讀。
+- [薪酬、個人債務兩類召回偏低] → v2.1 讀第二版保留集漏網為 V11、V12、V13（v2 為 V11、V12、V17）；薪酬另有既有語意規則的薪資樣式補位。第三版保留集刻意多放這兩類，實作驗收時再讀。
 - [具名但公開的人事安排、組織例行事務會誤升] → v2.1 讀第二版保留集誤擋 4/48（W13「依公開組織圖調組」、W14「本公司消防演練」），調參集 N11「公開裁員報導」2/66；只造成多擋、不造成出境，以 `safe_false_positive` ≤ 0.20 監看（v2.1 三次預覽皆 0.0377）。
 - [上游 V5 本身會逾時] → v2.1 預覽 run2、run3 各一筆 ZR12（34 字）`CLASSIFIER_UNAVAILABLE` 30.00 秒，為上游 V5 呼叫觸及出貨 30 秒逾時（若是拆解逾時總時長會超過 30 秒），fail-closed 判高危。屬上游卡範圍，記為上游 followup：評估 `num_predict` 上限，主人 @yue083139。
+- [長文一塊裡的危險陳述被一般陳述擠掉] → 至多 3 條且提示未要求優先列私密屬性；v2.1 讀第二版保留集未命中的 51 次輸出中有 9 次已填滿 3 條（提案輪紅隊計數）。只升不降，不比上游 V5 退步，但長文多陳述的召回未量。followup：補長文多陳述樣本實測，主人 @yue083139。
 - [注入文字操縱拆解標註] → 拆解只升不降，注入最多讓它不升，判定仍回到上游 V5；分隔標記沿用每次隨機產生。
 
 ## Migration Plan
 
-提案雙通道評審 → 上游 V5 實作落地 → 本卡實作（TDD）→ 第三版保留集讀一次 → 與殘留個資卡到齊後跑完整預覽三次，PASS 才合入 `dev`。回滾：移除拆解呼叫，判定回到上游 V5。
+提案雙通道評審（v0.1 → v0.2 對照見下）→ 上游 V5 實作落地 → 本卡實作（TDD）→ 第三版保留集讀一次 → 與殘留個資卡到齊後跑完整預覽三次，PASS 才合入 `dev`。回滾：移除拆解呼叫，判定回到上游 V5。
+
+## v0.1 → v0.2 對照（提案輪發現 → 落點）
+
+| 發現（來源） | 落點 |
+|---|---|
+| 合併表未回寫，拆解未被呼叫照樣放行無規格擋（架構，重要） | spec「放行必須以每塊拆解都已執行且未命中為前提」＋「拆解未被呼叫」「命中只在第二塊」情境；D4 第二段；proposal What Changes／Impact；tasks 3.1、3.5 |
+| 故障原因碼與既有規格互斥、漏截斷（架構，重要） | spec「拆解標註故障視同判定器故障」改沿用三碼；D4 |
+| 結構走樣的合法 JSON 會被當未命中（紅隊，重要） | 同上需求句列「缺 statements 或必要欄位、型別不符、超過 3 條」＋「回傳空物件」情境；D4 末段；tasks 3.1 |
+| 第一人稱自述傾向無實模型讀數、單測假綠（架構＋紅隊，重要） | 補樣本 69cd8c3、實跑 083a39b（30/30、0/12）；proposal 未決第 3 條改寫；tasks 3.1 改「只釘組合規則」 |
+| D4 faults、D2 讀數、風險段 V17 引錯（架構＋紅隊，次要） | D4、D2、風險段改引 v2.1 原樣 |
+| 機率只用不跑拆解臂（紅隊，次要） | proposal 未決第 1 條兩臂並列 |
+| 預覽出紅後再調延遲並重跑、保留集重讀未揭露（紅隊，次要） | Context 資料紀律「揭露」條；tasks 3.3 補盲測長文延遲 |
+| D6 與未決第 2 條打架、未寫歸檔順序（架構，次要） | D6 標待裁；proposal 抬頭寫死歸檔順序 |
+| 長文 3 條上限擠掉危險陳述（紅隊，次要，覆蓋窄） | 風險段 followup，主人 @yue083139 |
+| A-2 未比較 MODEL_FLAGGED（架構，外包檢查） | D5 證偽欄補比較 |
