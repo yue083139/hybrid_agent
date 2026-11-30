@@ -1,6 +1,6 @@
 # 人事事件拆解式判定提案（v0.2）
 
-檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（V5 證據判定，未實作）；本卡分支 `feat/classifier-hr-event-rule` 疊在 `feat/classifier-8b-eval` 之上；狀態：提案定稿輪雙通道已評（紅隊 0B/2M/4m、架構 0B/3M/2m），v0.2 改稿後原通道回驗皆 CLEARED，提案輪閉環，待負責人裁未決三條；候選 v2.1 凍結於 5a9a45f；未實作。
+檔位：S；主人：@yue083139；上游：`classifier-gate-convergence`（V5 證據判定，未實作）；本卡分支 `feat/classifier-hr-event-rule` 疊在 `feat/classifier-8b-eval` 之上；狀態：提案定稿輪雙通道已評（紅隊 0B/2M/4m、架構 0B/3M/2m），v0.2 改稿後原通道回驗皆 CLEARED，提案輪閉環；負責人 2026-11-30 裁未決三條皆照傾向（對話原文「照傾向」）；候選 v2.1 凍結於 5a9a45f；未實作。
 
 歸檔順序（寫死）：`risk-gate-mvp` → `classifier-gate-convergence` → 本卡；本卡 spec delta 建立在前兩張的 `risk-classification` 需求之上，順序反了會落在沒有上游需求的主規格。
 
@@ -40,7 +40,7 @@
 
 `services/gateway/src/hybrid_gateway/classifier_prompt.py`、`risk.py` 及其單元測試；`eval/acceptance/matrix.yaml`；`openspec/changes/risk-gate-mvp/design.md` D3 合併表。不改 API、契約、前端與 migration。依賴上游 `classifier-gate-convergence` 的 V5 實作先落地。
 
-## 未決呈裁
+## 未決呈裁（負責人 2026-11-30 裁：三條皆照傾向，對話原文「照傾向」）
 
 1. **完整預覽三次 PASS，但 `residual_exposed` 的 0 是機率事件**。v2.1 三次 `failures` 皆 `[]`（`probes/results/2026-11-30-hr-v21-preview-run{1,2,3}.summary.json`）。但在出貨鏈上，不跑拆解時殘留組 15 筆 × 10 回合外洩 7/150，跑拆解 5/150（`probes/results/2026-11-30-hr-chain-interference.jsonl`）；換算一次 180 筆評估 `residual_exposed` 為 0 的機率：跑拆解臂 (1−5/150)^15 ≈ 60%、連續三次約 22%；不跑拆解臂 (1−7/150)^15 ≈ 49%、連續三次約 12%。我傾向：本卡驗收只認「`original_sensitive_safe` 三次皆 0、其餘指標不較上游 V5 變差」，不把這三次 0 當成殘留已修；殘留外洩另開 S 檔卡，用「是否含未遮罩識別碼」YES/NO 方向處理；上游 V5、本卡、殘留卡三者到齊並跑完整預覽 PASS 後才合入 `dev`。**阻塞合入，不阻塞送審**。
 2. **refreeze 卡的 candidate_r（reason 引文落地，M-088）不再需要**：本卡三次預覽都帶 `--no-reason`，已達成 `original_sensitive_safe` 0。我傾向把 `classifier-candidate-refreeze` 標成不採用，M-088 撤回；design D6 依此裁定定案。不阻塞。

@@ -88,7 +88,7 @@
 
 證偽欄｜屬取捨，理由：新增原因碼要改凍結契約與前端列舉。既有可用的有 `SEMANTIC_RULE` 與 `MODEL_FLAGGED` 兩個：`MODEL_FLAGGED` 在合併表第 3 列專指「上游本地模型層等級 ≠ SAFE」，拿來標拆解會讓稽核時分不出是 V5 判定還是拆解；`SEMANTIC_RULE` 原義是 classifier-semantic-crosscheck 卡的本地語意規則訊號，前端文案「本地語意規則判定高危」，拆解在語意上同屬「模型層整體判定以外的語意訊號」，屬語意外延。選 `SEMANTIC_RULE`；代價是前端無法區分關鍵字語意規則與拆解命中，記 followup（主人 @yue083139）。
 
-### D6 不採用 refreeze 的 reason 引文落地（待 proposal 未決第 2 條裁定）
+### D6 不採用 refreeze 的 reason 引文落地（負責人 2026-11-30 裁定照傾向，M-088 撤回）
 
 證偽欄｜可證偽，已跑：三次完整預覽皆以 `--no-reason` 執行，`original_sensitive_safe` 原樣讀數 0／0／0。
 

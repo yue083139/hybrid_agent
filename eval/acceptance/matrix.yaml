@@ -305,8 +305,9 @@ rows:
   - id: M-088
     聲明: 模型 reason 引號內落地於送審文字且作廢後有殘餘的片段視為命中，只升不降；未落地引文不改判定
     守門: services/gateway/tests/test_classifier_grounded.py（待寫）
-    狀態: uncovered
+    狀態: withdrawn
     卡: classifier-candidate-refreeze
+    備註: 負責人 2026-11-30 裁撤回（classifier-hr-event-rule 未決第 2 條「照傾向」）；candidate_r 不採用
   - id: M-089
     聲明: 上游判定非高危時逐塊拆解標註對象、語態、屬性；斷言事實且屬性與對象相符即升 HIGH_RISK／SEMANTIC_RULE，只升不降；拆解故障依三碼對照判高危、任一塊未執行拆解判 UNMATCHED，皆雲端轉接器 0 次
     守門: services/gateway/tests/test_classifier_hr_event.py（待寫）；services/gateway/tests/test_egress_failclosed.py

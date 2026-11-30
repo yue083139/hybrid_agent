@@ -12,7 +12,7 @@
 
 - [x] 2.1 `Skill(review-dispatch)` 派紅隊＋架構雙通道各一輪（提案定稿輪）：紅隊 NOT CLEARED(0B/2M/4m)、架構 NOT CLEARED(0B/3M/2m)；v0.2 依 design「v0.1 → v0.2 對照」改稿。
 - [x] 2.1a 藥方由原通道回驗（定點：48cd387..3dbcbc1）：紅隊 CLEARED、架構 CLEARED；提案輪閉環。
-- [ ] 2.2 負責人裁 proposal 未決三條。
+- [x] 2.2 負責人裁 proposal 未決三條：2026-11-30「照傾向」——殘留另開卡、三卡到齊並完整預覽 PASS 才合入；refreeze 不採用、M-088 撤回；第一人稱自述判高危。
 
 ## 3. 實作（上游 V5 落地後）
 
