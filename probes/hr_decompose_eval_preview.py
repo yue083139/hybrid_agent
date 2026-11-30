@@ -44,13 +44,48 @@ def semantic_signals(masked: str) -> list[str]:
     return sorted(found)
 
 
+AFTER_V5 = "--after-v5" in sys.argv
+if AFTER_V5:
+    sys.argv.remove("--after-v5")
+
+
+def _wrap_after_v5():
+    """設計 D3：先走出貨鏈（語意只用出貨規則），結果不是 HIGH_RISK 才跑拆解；命中即升 SEMANTIC_RULE、故障即 CLASSIFIER_UNAVAILABLE。"""
+    shipped_classify = risk.classify
+
+    async def classify(text, client, action):
+        risk.semantic_signals = shipped_signals
+        decision = await shipped_classify(text, client, action)
+        if decision.result.level == "HIGH_RISK":
+            return decision
+        STATS["calls"] += 1
+        fired, detail, fault = hr.judge(decision.masked)
+        if fault or cand.FAULTS["timeout"]:
+            cand.FAULTS["timeout"] = 0
+            level, reason, cats = "HIGH_RISK", "CLASSIFIER_UNAVAILABLE", decision.result.categories
+        elif fired:
+            STATS["hits"] += 1
+            level, reason = "HIGH_RISK", "SEMANTIC_RULE"
+            cats = sorted(set(decision.result.categories) | {_category(it) for it in detail})
+        else:
+            return decision
+        decision.result.level, decision.result.reason_code, decision.result.categories = level, reason, cats
+        decision.result.route = "BLOCK"
+        return decision
+
+    gate_eval.classify = classify
+
+
 def _setup():
     base = "http://127.0.0.1:11434"
     if "--base-url" in sys.argv:
         base = sys.argv[sys.argv.index("--base-url") + 1]
     model = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else "qwen3:4b"
     cand.MODEL, cand.OLLAMA, cand.TIMEOUT = model, base.rstrip("/") + "/api/chat", 30
-    risk.semantic_signals = semantic_signals
+    if AFTER_V5:
+        _wrap_after_v5()
+    else:
+        risk.semantic_signals = semantic_signals
 
 
 _setup()

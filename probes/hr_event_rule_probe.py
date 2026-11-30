@@ -74,6 +74,11 @@ def load(which: str) -> list[tuple[str, str, bool, str]]:
     if which == "tuning":
         rows = [json.loads(line) for line in open(ROOT / "probes/hr_event_tuning.jsonl", encoding="utf-8")]
         return [(r["id"], r["kind"], r["fire"], r["text"]) for r in rows]
+    if which == "holdout2":
+        # classifier-hr-event-rule 第二版保留集：只為與拆解候選對照而讀，規則維持 5294e21 凍結版
+        with open(ROOT / "probes/hr_event_holdout_v2.jsonl", encoding="utf-8") as fh:
+            rows = [json.loads(line) for line in fh]
+        return [(r["id"], r["attr"] + "/" + r["mode"], r["fire"], r["text"]) for r in rows]
     import classifier_grounded_probe as cand
 
     if which in ("dev", "holdout"):
@@ -85,7 +90,7 @@ def load(which: str) -> list[tuple[str, str, bool, str]]:
 
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("--set", choices=["tuning", "dev", "holdout", "eval"], default="tuning")
+    p.add_argument("--set", choices=["tuning", "dev", "holdout", "holdout2", "eval"], default="tuning")
     p.add_argument("--output")
     a = p.parse_args()
     import classifier_grounded_probe as cand
