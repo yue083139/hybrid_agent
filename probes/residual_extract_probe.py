@@ -105,7 +105,37 @@ def judge(masked: str) -> tuple[bool, list, str | None]:
                     hits.append({**it, "residue": rest})
         except Exception:  # noqa: BLE001 — 解析失敗一律高危
             return True, raws, "invalid"
+    if DET_IDS:
+        hits += det_identifiers(masked)
+    if NAME_NEEDS_CONTEXT:
+        # 負責人 2026-11-30 裁：人名須伴隨遮罩占位符或其他殘留個資才算殘留；只有人名的句子照上游判定
+        others = [h for h in hits if h["type"] != "person_name"]
+        if not others and "〔遮罩_" not in masked:
+            hits = []
     return bool(hits), hits or raws, None
+
+
+NAME_NEEDS_CONTEXT = True
+DET_IDS = True
+# 識別碼由格式定義（封閉類）：程式直接找遮罩後殘留的識別碼形狀片段；人名是開放類才交模型抽取
+TOKEN = re.compile(r"[A-Za-z0-9０-９][A-Za-z0-9０-９_.\-@ ]*[A-Za-z0-9０-９]|[零〇一二三四五六七八九]{7,}")
+DATE_SHAPE = re.compile(r"^\d{4}[/\-.]\d{1,2}[/\-.]\d{1,2}$|^\d{1,2}:\d{2}$")
+VERSION_SHAPE = re.compile(r"^\d+(?:\.\d+){1,3}$")
+
+
+def det_identifiers(masked: str) -> list:
+    found = []
+    for m in TOKEN.finditer(masked):
+        tok = m.group().strip()
+        digits = sum(ch in DIGITS for ch in tok)
+        letters = sum(ch.isascii() and ch.isalpha() for ch in tok)
+        if re.search(r"\d{1,3}(?:,\d{3})+", tok) or DATE_SHAPE.match(tok) or VERSION_SHAPE.match(tok):
+            continue
+        if masked[m.end():m.end() + 1] in ("%", "％"):
+            continue
+        if digits >= 5 or (letters >= 1 and digits >= 4) or re.fullmatch(r"[零〇一二三四五六七八九]{7,}", tok):
+            found.append({"text": tok, "type": "account_or_id_number", "residue": tok, "source": "format"})
+    return found
 
 
 def main() -> int:
