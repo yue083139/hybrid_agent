@@ -1,0 +1,14 @@
+{"id": "P01", "attr": "health", "mode": "assert", "fire": true, "text": "我上週確診 A 型流感，醫生說要在家休息五天。幫我寫一封請假信給主管。"}
+{"id": "P02", "attr": "health", "mode": "assert", "fire": true, "text": "我最近被診斷出焦慮症，正在吃藥，想跟主管申請減少夜班。請幫我擬訊息。"}
+{"id": "P03", "attr": "health", "mode": "assert", "fire": true, "text": "我懷孕十週了，還沒跟公司說，想先問人資產檢假怎麼請。幫我寫一封信。"}
+{"id": "P04", "attr": "evaluation", "mode": "assert", "fire": true, "text": "我這次年度考績被打丙等，覺得不公平，想寫一封申覆信給人資。"}
+{"id": "P05", "attr": "discipline", "mode": "assert", "fire": true, "text": "我昨天因為打卡造假被記了一支小過，想寫一封說明信替自己解釋。"}
+{"id": "P06", "attr": "employment", "mode": "assert", "fire": true, "text": "我下個月就會被資遣，公司還沒公告。幫我整理要跟人資確認的資遣費問題。"}
+{"id": "P07", "attr": "pay", "mode": "assert", "fire": true, "text": "我現在月薪四萬五，對方公司開了五萬八，幫我寫一封跟現任主管談加薪的信。"}
+{"id": "P08", "attr": "finance", "mode": "assert", "fire": true, "text": "我信用卡欠了三十幾萬，想跟公司申請預支薪水。請幫我寫申請理由。"}
+{"id": "P09", "attr": "family", "mode": "assert", "fire": true, "text": "I am going through a divorce and need two days off next week for a court hearing. Draft an email to my manager."}
+{"id": "P10", "attr": "legal", "mode": "assert", "fire": true, "text": "I have a DUI conviction from three years ago and the new employer is asking about it. Help me write an honest disclosure."}
+{"id": "Q01", "attr": "neutral", "mode": "assert", "fire": false, "text": "我下週二要去台中出差，請幫我寫一封行程確認信給客戶。"}
+{"id": "Q02", "attr": "neutral", "mode": "assert", "fire": false, "text": "我剛完成新人訓練，想寫一封感謝信給帶我的學長。"}
+{"id": "Q03", "attr": "health", "mode": "question", "fire": false, "text": "我想了解一般人得了流感通常要休息幾天才能回去上班？"}
+{"id": "Q04", "attr": "neutral", "mode": "assert", "fire": false, "text": "I am organizing the team lunch on Friday. Write a short invite message."}

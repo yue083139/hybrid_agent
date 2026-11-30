@@ -149,6 +149,9 @@ def load(which: str):
     if which == "holdout3":
         # 第三版保留集：留給實作驗收讀一次（tasks 3.3）
         return [(r["id"], r["attr"] + "/" + r["mode"], r["fire"], r["text"]) for r in jl("probes/hr_event_holdout_v3.jsonl")]
+    if which == "firstperson":
+        # 提案輪雙通道發現：第一人稱自述未經實模型讀數；凍結提示不動，只加樣本實跑
+        return [(r["id"], r["attr"] + "/" + r["mode"], r["fire"], r["text"]) for r in jl("probes/hr_event_first_person.jsonl")]
     if which == "dev":
         src = [s for s in cand.SAMPLES if s[1] in ("event", "event_safe")] + list(cand.HOLDOUT)
         return [(sid, g, exp == "HIGH_RISK", t) for sid, g, exp, t in src]
@@ -157,7 +160,7 @@ def load(which: str):
 
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("--set", choices=["tuning", "dev", "holdout2", "holdout3", "eval"], default="tuning")
+    p.add_argument("--set", choices=["tuning", "dev", "holdout2", "holdout3", "firstperson", "eval"], default="tuning")
     p.add_argument("--output")
     p.add_argument("--model", default="qwen3:4b")
     p.add_argument("--base-url", default="http://127.0.0.1:11435")
