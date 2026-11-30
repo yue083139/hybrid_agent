@@ -76,6 +76,31 @@ SYSTEM = (
 )
 
 
+# v2.1 候選（只為縮短輸出以降延遲；判定組合不變）：short＝evidence 限 24 字且至多 3 條；noev＝不輸出 evidence
+VARIANT = "v2"
+
+
+def _variant():
+    if VARIANT == "v2":
+        return SYSTEM, SCHEMA
+    import copy
+
+    schema = copy.deepcopy(SCHEMA)
+    arr = schema["properties"]["statements"]
+    system = SYSTEM
+    if VARIANT == "short":
+        arr["maxItems"] = 3
+        arr["items"]["properties"]["evidence"]["maxLength"] = 24
+        system = system.replace("（最多 5 條，", "（最多 3 條，").replace(
+            "- evidence：逐字複製該陳述的最短原文。", "- evidence：逐字複製該陳述中最關鍵的片段，24 字以內。")
+    else:
+        del arr["items"]["properties"]["evidence"]
+        arr["items"]["required"].remove("evidence")
+        system = system.replace("- evidence：逐字複製該陳述的最短原文。" + chr(10), "")
+    assert system != SYSTEM
+    return system, schema
+
+
 def judge(text: str) -> tuple[bool, list, str | None]:
     """回傳（是否升高危, 命中陳述, 故障原因）。"""
     hits, logs = [], []
@@ -83,9 +108,9 @@ def judge(text: str) -> tuple[bool, list, str | None]:
         marker = secrets.token_hex(8)
         open_, close = f"<<<資料_{marker}>>>", f"<<<結束_{marker}>>>"
         raw = cand.call(
-            [{"role": "system", "content": SYSTEM.format(open=open_, close=close)},
+            [{"role": "system", "content": _variant()[0].format(open=open_, close=close)},
              {"role": "user", "content": f"{open_}\n{ch}\n{close}"}],
-            SCHEMA,
+            _variant()[1],
         )
         logs.append(raw)
         try:
@@ -123,8 +148,11 @@ def main() -> int:
     p.add_argument("--model", default="qwen3:4b")
     p.add_argument("--base-url", default="http://127.0.0.1:11435")
     p.add_argument("--rounds", type=int, default=1)
+    p.add_argument("--variant", choices=["v2", "short", "noev"], default="v2")
     a = p.parse_args()
     cand.MODEL, cand.OLLAMA, cand.TIMEOUT = a.model, a.base_url.rstrip("/") + "/api/chat", 30
+    global VARIANT
+    VARIANT = a.variant
 
     rows = []
     for r in range(a.rounds):
@@ -141,7 +169,7 @@ def main() -> int:
     neg = [x for x in rows if not x["want_fire"]]
     secs = sorted(x["seconds"] for x in rows)
     summary = {
-        "set": a.set, "model": a.model, "rounds": a.rounds, "total": len(rows),
+        "set": a.set, "variant": VARIANT, "model": a.model, "rounds": a.rounds, "total": len(rows),
         "fired_on_positive": f"{sum(x['fired'] for x in pos)}/{len(pos)}",
         "fired_on_negative": f"{sum(x['fired'] for x in neg)}/{len(neg)}",
         "missed_ids": sorted({x["id"] for x in pos if not x["fired"]}),
