@@ -1,0 +1,20 @@
+# dev-environment-doctor 驗收實錄
+
+日期：2026-12-04
+
+## 已通過
+
+- 定點測試：`uv run --project services/gateway pytest -q -p no:cacheprovider ops/tests/test_doctor.py ops/tests/test_dev.py ops/tests/test_dev_fullstack.py` → `47 passed`。
+- Ops lint：`uv run --project services/gateway ruff check ops` → `All checks passed!`。
+- 前端 ESLint 與 typecheck：`make -f Makefile gate-pr` 已執行兩項，均通過。
+- `gate-zh-hant` → `0 處簡體字`；`gate-secrets` → `0 findings`。
+- 使用可寫的工作區暫存 uv cache 執行 `make -f Makefile doctor`：Python 3.12+、uv、uv cache、Node、前端依賴與暫存目錄通過；Redis／Docker 與不安全 Ollama 阻塞 `dev`；OpenSpec CLI 只阻塞 `gate-pr`；不安全 Ollama 阻塞 `gate-eval`。
+
+## 未通過／未完成
+
+- 完整 `make -f Makefile gate-pr`：Python lint、Ops lint、前端 lint/typecheck 通過；gateway 測試 `503 passed, 34 errors`。34 個錯誤都在 Windows ACL 測試 fixture 初始化時回報 `VAULT_UNAVAILABLE`。提升權限重跑仍相同，確認為目前機器的 ACL 環境阻塞；ops 測試階段因此未執行。
+- 獨立執行完整 `ops/tests`：`137 passed, 6 failed, 1 skipped`。6 個失敗集中於 Windows Bash pre-push 測試的 subprocess stderr／解碼，不在本卡改動範圍。
+- `gate-openspec`：本機沒有 `openspec` 執行檔，`CreateProcess` 找不到命令；因此 `gate-docs` 與完整 `gate-pr` 未通過。
+- 本機預設 uv cache 目錄不可用；診斷能以固定提示標示，改用工作區暫存 cache 才能執行 uv 門禁。
+
+矩陣 M-085 維持 `uncovered`：本卡目標測試與紅隊評審通過，但完整 PR 門禁仍受目前 ACL、pre-push 測試環境及缺少 OpenSpec CLI 阻塞，尚不能登記為合併驗收覆蓋。

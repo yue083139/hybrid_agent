@@ -10,5 +10,5 @@
 
 - [x] 2.1 實作唯讀工作流 profile、固定繁中輸出、工具分級與 Python 暫存目錄探測；不回顯例外或環境變數。
 - [x] 2.2 接入 `make doctor` 及 `make dev` 的前端建置／服務啟動前檢查，涵蓋 Ollama 與 Redis／Docker；保持 `gate-eval`、`gate-openspec` 的真實退出碼。
-- [ ] 2.3 跑診斷正負例、dev 啟動失敗負例、相關 ops 測試及 `make gate-pr`，以實際輸出更新本卡與 M-085。
-- [ ] 2.4 B 檔實作 PR 進行一輪對抗 diff 評審；修復由原通道回驗，回報評審閉環與門禁狀態。
+- [x] 2.3 跑診斷正負例、dev 啟動失敗負例、相關 ops 測試及 `make gate-pr`，以實際輸出更新本卡與 M-085；門禁紅項與 M-085 狀態見 `verification.md`。
+- [x] 2.4 B 檔實作 PR 進行一輪對抗 diff 評審；本輪紅隊 `CLEARED`，無修復需回驗；回報見 `implementation-dispatch-red.review-red.md`。
