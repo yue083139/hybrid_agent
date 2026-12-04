@@ -17,7 +17,7 @@
 
 ## 範圍與驗收
 
-- 新增唯讀 `make doctor`，對照現行 `Makefile`、`ops/dev.py` 與門禁目標，分別列出 `dev`、`gate-pr`、`gate-eval` 的依賴狀態。`make dev` 的必要項包含可用 Python 3.12+ 專案執行環境、uv 及其快取可寫、Node 與 Vite／TypeScript 套件、可用 Redis（或預設埠無 Redis 時 Docker daemon 可用）、安全本機 Ollama 服務或啟動器、Python 暫存路徑；Ollama 服務不安全時阻塞。
+- 新增唯讀 `make doctor`，對照現行 `Makefile`、`ops/dev.py` 與門禁目標，分別列出 `dev`、`gate-pr`、`gate-eval` 的依賴狀態。`make dev` 的必要項包含可用 Python 3.12+ 專案執行環境、uv 及其快取可寫、Node 與 Vite／TypeScript 套件、可用 Redis（或預設埠無 Redis 時 Docker daemon 可用）、安全本機 Ollama 服務或可讀取的啟動器檔案、Python 暫存路徑；Ollama 服務不安全時阻塞。
 - `make dev` 在建置前執行 `dev` profile 檢查；發現已知阻塞時列出項目與修復命令並以非 0 結束。模型未安裝時顯示既有啟動流程可能下載及預熱，不在診斷期間下載或預熱。
 - `gate-pr` 缺 OpenSpec CLI 等對應前置時只標示該 profile 阻塞，不阻止 `make dev`；`gate-eval` 需安全本機 Ollama 服務，服務檢查不取代模型及評估門檻驗收。診斷不代表任何門禁通過，原門禁命令及退出碼維持不變。
 - 輸出不得包含環境變數值、金鑰、使用者原文或原始例外；診斷不得修改 ACL、安裝套件、下載模型、啟停服務或刪除既有資料。暫存路徑與 uv 快取可寫性檢查只建立並清除各自唯一的短暫探針目錄。

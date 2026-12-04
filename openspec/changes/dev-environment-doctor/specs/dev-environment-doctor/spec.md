@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: 唯讀環境診斷
-系統 SHALL 提供 `make doctor`，分別檢查 `dev`、`gate-pr`、`gate-eval` 工作流 profile，逐項回報必要條件、結果、阻塞原因及可執行的修復方向。診斷 MUST 不安裝套件、不修改權限、不啟停既有服務、不下載或預熱模型、不刪除既有資料，且不得輸出金鑰、環境變數值或使用者原文；只允許建立並清理本次唯一的暫存探針目錄。未指定 profile 時檢查全部 profile，任一阻塞即非 0；指定 profile 時只依該 profile 狀態退出。`dev` 必須檢查 Python 3.12+ 可用、uv 快取可寫、Node 前端產物依賴、Redis 服務或預設埠下可用的 Docker daemon、Python 暫存目錄、Ollama；Ollama 可由安全本機服務或本機啟動器滿足。`gate-eval` 要求安全本機 Ollama 服務已就緒；既有服務若未停用雲端，對應 profile MUST 阻塞；OpenSpec CLI 為 `gate-pr` 必要條件。
+系統 SHALL 提供 `make doctor`，分別檢查 `dev`、`gate-pr`、`gate-eval` 工作流 profile，逐項回報必要條件、結果、阻塞原因及可執行的修復方向。診斷 MUST 不安裝套件、不修改權限、不啟停既有服務、不下載或預熱模型、不刪除既有資料，且不得輸出金鑰、環境變數值或使用者原文；只允許建立並清理本次唯一的暫存探針目錄。未指定 profile 時檢查全部 profile，任一阻塞即非 0；指定 profile 時只依該 profile 狀態退出。`dev` 必須檢查 Python 3.12+ 可用、uv 快取可寫、Node 前端產物依賴、Redis 服務或預設埠下可用的 Docker daemon、Python 暫存目錄、Ollama；Ollama 可由安全本機服務或可讀取的本機啟動器檔案滿足。`gate-eval` 要求安全本機 Ollama 服務已就緒；既有服務若未停用雲端，對應 profile MUST 阻塞；OpenSpec CLI 為 `gate-pr` 必要條件。
 
 #### Scenario: 必要環境可用
 - **WHEN** 開發者執行 `make doctor` 且所有 profile 的必要項均可用

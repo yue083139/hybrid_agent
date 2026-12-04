@@ -5,7 +5,7 @@
 | 決策 | 理由與代價 | 證偽方式／證據 |
 |---|---|---|
 | D1：診斷以工作流 profile 分類依賴；`dev` 依據 `make dev`、`ops/dev.py`，`gate-pr`／`gate-eval` 依據相應 Makefile 目標 | 讓單一輸出能顯示不同工作流的阻塞；代價是新增或變更目標時須同步清單 | `rg -n -C 2 'dev:|gate-pr:|gate-eval:|gate-openspec:|Bootstrap\(|build_web\(|ensure_history\(' Makefile ops/dev.py` → 原樣輸出見本節下方；`ops/tests/test_doctor.py` 逐項覆蓋每個 profile |
-| D2：Ollama 屬 `make dev` 與 `gate-eval` 的必要條件；`make dev` 可沿用安全本機端點，否則必須找到可讀取的 Ollama 啟動器；Windows 查找與 `ops/dev.py` 共用相同後備路徑 | 符合既有全棧啟動與真棧評估；代價是啟動器「可用」只表示目前查找規則能找到檔案，不保證服務一定啟動或模型一定載入，仍由原流程驗證 | `ops/dev.py` 的 `ollama_executable()` 與 `spawn_owned([ollama_executable(), "serve"])` 原樣摘錄見本節下方；探針輸出 `dev.ollama_service=UNSAFE`、`dev.ollama_launcher=UNREADABLE`；新增 profile 替身測試驗證安全、無服務、不安全服務及啟動器查找三態 |
+| D2：Ollama 屬 `make dev` 與 `gate-eval` 的必要條件；`make dev` 可沿用安全本機端點，否則必須找到且能讀取 Ollama 啟動器；Windows 查找與 `ops/dev.py` 共用相同後備路徑 | 符合既有全棧啟動與真棧評估；代價是啟動器可讀只證明檔案可讀，不保證服務一定啟動或模型一定載入，仍由原流程驗證 | `ops/dev.py` 的 `ollama_executable()` 與 `spawn_owned([ollama_executable(), "serve"])` 原樣摘錄見本節下方；探針實際開啟 fallback 檔讀 1 byte，輸出 `dev.ollama_service=UNSAFE`、`dev.ollama_launcher=UNREADABLE`；新增 profile 替身測試驗證安全、無服務、不安全服務及啟動器查找三態 |
 | D3：`gate-pr` 依賴 OpenSpec CLI；缺少時只標示該 profile 阻塞，不影響 `dev` | OpenSpec 驗證由 `gate-docs` 納入 `gate-pr`，但不由 `make dev` 呼叫；代價是同一工具對不同工作流結果不同 | `Makefile` 原樣摘錄完整顯示 `gate-openspec`、`gate-docs`、`gate-pr` 呼叫鏈；新增測試證明 profile 獨立 |
 | D4：檢查本機 Python `tempfile` 建立、寫入、讀回及清理；暫存位置和 uv 快取位置可寫性各自用唯一短暫目錄檢查，`uv python find 3.12` 改用獨立暫存快取 | 對準 Python 測試、worker 與 uv 的實際執行能力；代價是需要建立並清除短暫探針目錄 | `probes/dev_environment_doctor_probe.py`；原樣輸出 `dev.uv_python_3_12=AVAILABLE`、`dev.uv_cache=UNWRITABLE`、`tempfile_write_cleanup=PASS` 見結果檔；錯誤只回報狀態，不寫使用者路徑 |
 | D5：診斷不自動安裝、啟動、停止、下載或預熱 | 避免把檢查變成系統變更或隱性網路動作；代價是使用者需執行輸出的修復指令 | 屬取捨：環境修復必須由開發者明確執行，理由是保留服務與持久資料控制權 |

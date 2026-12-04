@@ -22,16 +22,23 @@ def available(command: str) -> bool:
 
 def ollama_launcher_status() -> str:
     if available("ollama"):
-        return "AVAILABLE"
+        executable = shutil.which("ollama")
+        try:
+            with Path(executable).open("rb") as stream:
+                stream.read(1)
+        except OSError:
+            return "UNREADABLE"
+        return "READABLE"
     if os.name == "nt":
         candidate = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Ollama/ollama.exe"
         try:
-            candidate.stat()
+            with candidate.open("rb") as stream:
+                stream.read(1)
         except FileNotFoundError:
             return "MISSING"
         except OSError:
             return "UNREADABLE"
-        return "AVAILABLE" if candidate.is_file() else "MISSING"
+        return "READABLE"
     return "MISSING"
 
 
