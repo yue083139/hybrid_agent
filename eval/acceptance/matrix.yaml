@@ -293,5 +293,5 @@ rows:
   - id: M-086
     聲明: 開發環境診斷按 dev、gate-pr、gate-eval 工作流正確分級依賴；Ollama 為 dev／gate-eval 必要條件、OpenSpec CLI 為 gate-pr 必要條件；必要條件失敗提供可操作提示且唯讀，Ollama 不可用或未停用雲端時 dev 前置失敗且不建置／啟動服務，診斷不代表門禁通過
     守門: ops/tests/test_doctor.py；ops/tests/test_dev.py
-    狀態: uncovered
+    狀態: covered
     卡: dev-environment-doctor
