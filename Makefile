@@ -5,7 +5,7 @@ export PYTHONUTF8 := 1
 GW := uv run --project services/gateway
 WEB := npm --prefix apps/web
 
-.PHONY: help hooks dev dev-web web-install test lint gate-zh-hant gate-secrets gate-openspec gate-agents gate-docs gate-pr gate gate-eval probe-ollama sync-agents review-codex codex-venv
+.PHONY: help hooks doctor dev dev-web web-install test lint gate-zh-hant gate-secrets gate-openspec gate-agents gate-docs gate-pr gate gate-eval probe-ollama sync-agents review-codex codex-venv
 
 help: ## 列出所有目標
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -14,7 +14,11 @@ hooks: ## 安裝本機 git 鉤子（pre-push 拒推 main／dev）；clone 後執
 	git config core.hooksPath .githooks
 	@echo "core.hooksPath=$$(git config core.hooksPath)"
 
+doctor: ## 唯讀診斷 dev、gate-pr、gate-eval 工作流前置
+	python ops/doctor.py
+
 dev: ## 重建前端、備妥 Redis／Ollama，再起全棧熱更新（http://127.0.0.1:5173）
+	python ops/doctor.py dev
 	cd services/gateway && uv run python ../../ops/dev.py
 
 dev-web: ## 單獨起 Vite（供手動啟動 gateway 使用；make dev 已包含）

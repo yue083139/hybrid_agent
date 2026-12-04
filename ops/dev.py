@@ -20,6 +20,7 @@ from hybrid_gateway.ollama_client import OllamaClient
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ops"))
+from doctor import preflight  # noqa: E402
 from process_group import spawn_owned  # noqa: E402
 
 
@@ -394,6 +395,8 @@ def main():
     gateway = None
     frontend = None
     try:
+        if preflight() != 0:
+            return 1
         settings = get_settings()
         check_ports(settings)
         build_web()
