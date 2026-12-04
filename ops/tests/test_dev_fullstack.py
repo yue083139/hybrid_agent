@@ -95,6 +95,7 @@ def test_main_cleans_gateway_if_frontend_spawn_fails(monkeypatch):
         monkeypatch.setattr(dev, name, Mock(), raising=False)
     monkeypatch.setattr(dev, "frontend_command", Mock(return_value=["synthetic-vite"]), raising=False)
     monkeypatch.setattr(dev, "spawn_owned", Mock(side_effect=[gateway, OSError("synthetic")]))
+    monkeypatch.setattr(dev, "preflight", lambda: 0)
     assert dev.main() == 1
     gateway.close.assert_called_once()
     boot.close.assert_called_once()

@@ -140,11 +140,22 @@ def test_main_failure_does_not_spawn_gateway(monkeypatch):
     monkeypatch.setattr(dev, "Bootstrap", Mock(return_value=fake))
     spawn = Mock()
     monkeypatch.setattr(dev, "spawn_owned", spawn)
+    monkeypatch.setattr(dev, "preflight", lambda: 0)
     monkeypatch.setattr(dev, "get_settings", settings)
     for name in ("check_ports", "build_web", "ensure_history"):
         monkeypatch.setattr(dev, name, Mock())
     assert dev.main() == 1
     fake.close.assert_called_once()
+    spawn.assert_not_called()
+
+
+def test_doctor_preflight_failure_stops_before_build_or_services(monkeypatch):
+    monkeypatch.setattr(dev, "preflight", lambda: 1)
+    spawn = Mock()
+    monkeypatch.setattr(dev, "spawn_owned", spawn)
+    for name in ("get_settings", "check_ports", "build_web", "ensure_history", "Bootstrap"):
+        monkeypatch.setattr(dev, name, Mock(side_effect=AssertionError(f"unexpected {name}")))
+    assert dev.main() == 1
     spawn.assert_not_called()
 
 
@@ -184,6 +195,7 @@ def test_gateway_uses_configured_port_and_preserves_exit_code(monkeypatch):
     gateway.poll.return_value = 7
     spawn = Mock(return_value=gateway)
     monkeypatch.setattr(dev, "spawn_owned", spawn)
+    monkeypatch.setattr(dev, "preflight", lambda: 0)
     for name in ("check_ports", "build_web", "ensure_history", "wait_http", "check_local_routes"):
         monkeypatch.setattr(dev, name, Mock())
     monkeypatch.setattr(dev, "frontend_command", lambda: ["synthetic-vite"])
