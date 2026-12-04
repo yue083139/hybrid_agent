@@ -1,9 +1,17 @@
-指令：powershell -NoProfile -ExecutionPolicy Bypass -File probes/dev_environment_doctor_probe.ps1
+指令：python probes/dev_environment_doctor_probe.py
 原樣輸出：
-temp_write_cleanup=PASS
-uv=AVAILABLE
-python=AVAILABLE
-node=AVAILABLE
-npm=AVAILABLE
-openspec=MISSING
-ollama=MISSING
+dev.uv=AVAILABLE
+dev.uv_cache=UNWRITABLE
+dev.uv_python_3_12=AVAILABLE
+dev.node=AVAILABLE
+dev.vite=AVAILABLE
+dev.typescript=AVAILABLE
+dev.redis_default_port=UNAVAILABLE
+dev.docker=AVAILABLE
+dev.docker_daemon=UNAVAILABLE
+dev.ollama_service=UNSAFE
+dev.ollama_launcher=MISSING_OR_UNREADABLE
+gate_pr.npm=AVAILABLE
+gate_pr.openspec=MISSING
+gate_eval.ollama_service=UNSAFE
+tempfile_write_cleanup=PASS
