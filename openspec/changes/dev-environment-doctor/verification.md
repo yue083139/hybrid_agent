@@ -17,4 +17,6 @@
 - `gate-openspec`：本機沒有 `openspec` 執行檔，`CreateProcess` 找不到命令；因此 `gate-docs` 與完整 `gate-pr` 未通過。
 - 本機預設 uv cache 目錄不可用；診斷能以固定提示標示，改用工作區暫存 cache 才能執行 uv 門禁。
 
-矩陣 M-085 維持 `uncovered`：本卡目標測試與紅隊評審通過，但完整 PR 門禁仍受目前 ACL、pre-push 測試環境及缺少 OpenSpec CLI 阻塞，尚不能登記為合併驗收覆蓋。
+矩陣 M-086 維持 `uncovered`：本卡目標測試與紅隊評審通過，但完整 PR 門禁仍受目前 ACL、pre-push 測試環境及缺少 OpenSpec CLI 阻塞，尚不能登記為合併驗收覆蓋。
+
+分支更新時發現 `dev` 已將 M-085 分配給 `local-answer-no-deadline`，本卡矩陣項改編為 M-086。歷史派單與評審報告保留當時的 M-085 記錄，以維持原始審查軌跡。
