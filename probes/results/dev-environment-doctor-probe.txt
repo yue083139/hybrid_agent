@@ -1,0 +1,9 @@
+指令：powershell -NoProfile -ExecutionPolicy Bypass -File probes/dev_environment_doctor_probe.ps1
+原樣輸出：
+temp_write_cleanup=PASS
+uv=AVAILABLE
+python=AVAILABLE
+node=AVAILABLE
+npm=AVAILABLE
+openspec=MISSING
+ollama=MISSING

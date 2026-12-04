@@ -280,7 +280,6 @@ rows:
     守門: services/gateway/tests/test_conversation_numbering.py；services/gateway/tests/test_conversation_api.py；probes/conversation_number_probe.py
     狀態: covered
     卡: conversation-smallest-number
-
   - id: M-084
     聲明: 本地回答不限生成時長，持續服務時跨越既有期限仍可完成保存
     守門: services/gateway/tests/test_local_answer_deadline.py；probes/local_answer_runtime_probe.py
@@ -291,3 +290,8 @@ rows:
     守門: services/gateway/tests/test_local_answer_deadline.py；services/gateway/tests/test_egress_failclosed.py
     狀態: covered
     卡: local-answer-no-deadline
+  - id: M-086
+    聲明: 開發環境診斷正確區分啟動必要、選用及門禁專用依賴；必要條件失敗時提供可操作提示、唯讀且不啟動服務，選用依賴缺失不得被回報為門禁通過
+    守門: ops/tests/test_doctor.py；ops/tests/test_dev.py
+    狀態: uncovered
+    卡: dev-environment-doctor
