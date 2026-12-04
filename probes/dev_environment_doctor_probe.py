@@ -20,16 +20,19 @@ def available(command: str) -> bool:
     return shutil.which(command) is not None
 
 
-def ollama_launcher_available() -> bool:
+def ollama_launcher_status() -> str:
     if available("ollama"):
-        return True
+        return "AVAILABLE"
     if os.name == "nt":
         candidate = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Ollama/ollama.exe"
         try:
-            return candidate.is_file()
+            candidate.stat()
+        except FileNotFoundError:
+            return "MISSING"
         except OSError:
-            return False
-    return False
+            return "UNREADABLE"
+        return "AVAILABLE" if candidate.is_file() else "MISSING"
+    return "MISSING"
 
 
 def port_open(port: int) -> bool:
@@ -145,10 +148,7 @@ def main() -> None:
         "dev.ollama_service="
         f"{'SAFE' if ollama_safe is True else 'UNSAFE' if ollama_safe is False else 'UNAVAILABLE'}"
     )
-    print(
-        "dev.ollama_launcher="
-        f"{'AVAILABLE' if ollama_launcher_available() else 'MISSING_OR_UNREADABLE'}"
-    )
+    print(f"dev.ollama_launcher={ollama_launcher_status()}")
     print(f"gate_pr.npm={'AVAILABLE' if available('npm') else 'MISSING'}")
     print(f"gate_pr.openspec={'AVAILABLE' if available('openspec') else 'MISSING'}")
     print(f"gate_eval.ollama_service={'SAFE' if ollama_safe is True else 'UNSAFE' if ollama_safe is False else 'UNAVAILABLE'}")
