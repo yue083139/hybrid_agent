@@ -1,0 +1,84 @@
+{
+ "全形英數": {
+  "hits": [
+   [
+    4,
+    10
+   ],
+   [
+    11,
+    17
+   ]
+  ],
+  "slices": [
+   "ＰＲＯＪ－Ａ",
+   "proj-a"
+  ],
+  "whole_nfkc_equal": true
+ },
+ "大小寫": {
+  "hits": [
+   [
+    0,
+    14
+   ],
+   [
+    17,
+    31
+   ]
+  ],
+  "slices": [
+   "Project Falcon",
+   "project falcon"
+  ],
+  "whole_nfkc_equal": true
+ },
+ "ß 展開": {
+  "hits": [
+   [
+    0,
+    6
+   ]
+  ],
+  "slices": [
+   "Straße"
+  ],
+  "whole_nfkc_equal": true
+ },
+ "合字 ﬁ": {
+  "hits": [
+   [
+    0,
+    6
+   ]
+  ],
+  "slices": [
+   "ﬁnance"
+  ],
+  "whole_nfkc_equal": true
+ },
+ "組合附加符號": {
+  "hits": [
+   [
+    8,
+    12
+   ]
+  ],
+  "slices": [
+   "café"
+  ],
+  "whole_nfkc_equal": false
+ },
+ "中文不變": {
+  "hits": [
+   [
+    4,
+    7
+   ]
+  ],
+  "slices": [
+   "甲乙丙"
+  ],
+  "whole_nfkc_equal": true
+ }
+}
