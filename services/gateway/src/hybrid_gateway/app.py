@@ -14,6 +14,7 @@ from hybrid_gateway.api.conversations import HistoryGuard
 from hybrid_gateway.api.conversations import router as conversations_router
 from hybrid_gateway.api.keys import KeyMediaGuard
 from hybrid_gateway.api.keys import router as keys_router
+from hybrid_gateway.api.rules import router as rules_router
 from hybrid_gateway.api_guard import OriginGuard, validation_no_echo
 from hybrid_gateway.config import Settings, get_settings
 from hybrid_gateway.egress import DispatchFailure, dispatch, provider_metadata
@@ -106,6 +107,7 @@ def create_app(
     app.add_middleware(HistoryGuard, settings=settings)
     app.add_exception_handler(RequestValidationError, validation_no_echo)
     app.include_router(keys_router)
+    app.include_router(rules_router)
     app.include_router(conversations_router)
 
     @app.exception_handler(HistoryError)
