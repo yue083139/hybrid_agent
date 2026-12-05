@@ -25,12 +25,16 @@ PATTERNS = {
 }
 
 
-def semantic_signals(masked: str) -> list[str]:
+def semantic_hits(masked: str) -> list[tuple[str, int, int]]:
+    """每個命中類別的全部錨點位置（遮罩後文字的碼位）；只供標示，不改判定口徑。"""
     result = []
     for category, (anchor, detail) in PATTERNS.items():
         for match in re.finditer(anchor, masked, re.IGNORECASE):
             context = masked[max(0, match.start() - 160) : match.end() + 160]
             if re.search(detail, context, re.IGNORECASE):
-                result.append(category)
-                break
+                result.append((category, match.start(), match.end()))
     return result
+
+
+def semantic_signals(masked: str) -> list[str]:
+    return list(dict.fromkeys(category for category, _, _ in semantic_hits(masked)))

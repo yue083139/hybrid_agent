@@ -295,3 +295,38 @@ rows:
     守門: ops/tests/test_doctor.py；ops/tests/test_dev.py
     狀態: covered
     卡: dev-environment-doctor
+  - id: M-087
+    聲明: 被擋或遮罩時回傳紅黃標示，涵蓋每個確定性層命中與模型判高危的塊，位置以碼位回推原文且不含原文
+    守門: services/gateway/tests/test_block_review.py（計畫新增）；apps/web/src/BlockReview.test.tsx（計畫新增）
+    狀態: uncovered
+    卡: block-review-rules
+  - id: M-088
+    聲明: 放行／遮罩／不出境三種名單按優先序生效，放行不能放行憑證，全形大小寫變體命中，組合字元定位不到即整則不出境
+    守門: services/gateway/tests/test_block_review.py（計畫新增）；services/gateway/tests/test_exposure_rules.py（計畫新增）
+    狀態: uncovered
+    卡: block-review-rules
+  - id: M-089
+    聲明: 名單存入金鑰庫資料庫且文字加密、耐久提交後才回成功；任一列損壞、名單表被刪或金鑰庫不可用時每則高危且雲端呼叫零次；舊庫升級後金鑰仍可解密
+    守門: services/gateway/tests/test_exposure_rules.py（計畫新增）
+    狀態: uncovered
+    卡: block-review-rules
+  - id: M-090
+    聲明: 逐則黃／紅／放行標記生效，紅標優先，越界或重疊 422 且零出境；標記隨會話輪次保存，黃紅字面值傳播到之後上下文每一列（含還原後的助手回答）
+    守門: services/gateway/tests/test_block_review.py（計畫新增）；services/gateway/tests/test_conversation_egress.py
+    狀態: uncovered
+    卡: block-review-rules
+  - id: M-091
+    聲明: 人工覆寫須內容雜湊、原因與類別相符，憑證另須確認詞；不符或重算例外時零出境，有效時以確定性層重算遮罩出境，紅色與規則層認得的憑證（含私鑰本體）不以原文出境
+    守門: services/gateway/tests/test_block_review.py（計畫新增）；services/gateway/tests/test_egress_failclosed.py
+    狀態: uncovered
+    卡: block-review-rules
+  - id: M-092
+    聲明: 未附有效人工覆寫時，任一判定器故障下雲端呼叫零次（既有 fail-closed 不退）
+    守門: services/gateway/tests/test_egress_failclosed.py；services/gateway/tests/test_conversation_egress.py
+    狀態: uncovered
+    卡: block-review-rules
+  - id: M-093
+    聲明: 覆寫留稽核日誌只含請求 id、原原因碼、類別與路由；日誌與錯誤回應不含原文、規則文字與確認詞
+    守門: services/gateway/tests/test_block_review.py（計畫新增）；services/gateway/tests/test_exposure_rules.py（計畫新增）
+    狀態: uncovered
+    卡: block-review-rules

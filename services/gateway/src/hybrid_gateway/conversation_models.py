@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from hybrid_gateway.models import ChatResponse, StrictModel, Target
+from hybrid_gateway.models import ChatResponse, Mark, Override, StrictModel, Target, check_marks
 
 UUIDText = Annotated[
     str, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -28,7 +28,10 @@ ErrorCode = Literal[
     "HISTORY_UNAVAILABLE",
     "HISTORY_KEY_UNAVAILABLE",
     "HISTORY_CORRUPT",
+    "OVERRIDE_STALE",
+    "OVERRIDE_CONFIRMATION_REQUIRED",
 ]
+Marks = Annotated[list[Mark], Field(max_length=200)]
 
 
 class ContextUsage(StrictModel):
@@ -70,12 +73,23 @@ class ConversationChat(StrictModel):
     expected_revision: Revision
     message: Annotated[str, Field(min_length=1, max_length=11000)]
     target: Target
+    marks: Marks = []
+    override: Override | None = None
+
+    @model_validator(mode="after")
+    def valid_review(self):
+        check_marks(self.message, self.marks)
+        if self.override is not None and self.target.provider == "ollama":
+            raise ValueError("本地模型不需覆寫")
+        return self
 
 
 class ConversationTurn(StrictModel):
     request_id: UUIDText
     message: Annotated[str, Field(min_length=1, max_length=11000)]
     target: Target
+    # 只存位置與動作；覆寫不隨輪次保存（block-review-rules D7）。
+    marks: Marks = []
     status: Literal["pending", "completed", "failed", "unknown"]
     result: ChatResponse | None
     context: ContextUsage | None
@@ -84,6 +98,7 @@ class ConversationTurn(StrictModel):
 
     @model_validator(mode="after")
     def valid_state(self):
+        check_marks(self.message, self.marks)
         if self.status == "completed" and (
             self.result is None or self.context is None or self.error_code is not None
         ):

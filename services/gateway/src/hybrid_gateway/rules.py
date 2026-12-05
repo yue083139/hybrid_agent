@@ -15,9 +15,11 @@ PATTERNS = {
     "TAX_ID": r"(?<![0-9])[0-9]{8}(?![0-9])",
     "API_KEY": (
         r"sk-[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{35}|"
-        r"gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----"
+        r"gh[pousr]_[A-Za-z0-9]{20,}|"
+        # 覆寫時只遮得到片段，私鑰必須整塊到結尾標記（缺結尾則到全文末），否則本體以原文出境。
+        r"(?s:-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----.*?(?:-----END (?:[A-Z]+ )?PRIVATE KEY-----|\Z))"
     ),
-    "PASSWORD": r"(?i)(?:password|passwd|pwd|密碼)\s*[:=：]\s*\S+",
+    "PASSWORD": r"(?i)(?:password|passwd|pwd|密碼)\s*[:=：]\s*[^\r\n]+",
 }
 COMPILED = {kind: re.compile(pattern) for kind, pattern in PATTERNS.items()}
 

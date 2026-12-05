@@ -24,6 +24,16 @@ from hybrid_gateway.storage_paths import checked_path, secure_directory, secure_
 from hybrid_gateway.vault import Vault
 
 
+def vault_has_data(path) -> bool:
+    """名單列與金鑰列同樣是主密鑰保護的密文；只數金鑰會在主密鑰遺失時生成替代密鑰。"""
+    with closing(sqlite3.connect(Path(path).as_uri() + "?mode=ro", uri=True)) as conn:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        total = conn.execute("SELECT COUNT(*) FROM api_keys").fetchone()[0]
+        if "exposure_rules" in tables:
+            total += conn.execute("SELECT COUNT(*) FROM exposure_rules").fetchone()[0]
+    return bool(total)
+
+
 def trusted_backend():
     backend = keyring.get_keyring()
     kind = type(backend)
@@ -113,10 +123,7 @@ async def initialize(settings, history_backend=None, backend=None):
         history_backend = history_backend or RedisBackend(settings.history_redis_port)
         try:
             api_existing = paths.vault.exists()
-            api_has_data = False
-            if api_existing:
-                with closing(sqlite3.connect(paths.vault.as_uri() + "?mode=ro", uri=True)) as conn:
-                    api_has_data = bool(conn.execute("SELECT COUNT(*) FROM api_keys").fetchone()[0])
+            api_has_data = vault_has_data(paths.vault) if api_existing else False
             api_value = (
                 settings.master_key.get_secret_value()
                 if settings.master_key

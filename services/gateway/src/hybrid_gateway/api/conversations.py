@@ -1,11 +1,14 @@
 """同源會話入口；客戶端不能提供歷史或內部 reservation。"""
 
 import asyncio
+import logging
+import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse
 
+from hybrid_gateway.api.rules import load_rules
 from hybrid_gateway.api_guard import origin_allowed
 from hybrid_gateway.conversation_context import prepare_context
 from hybrid_gateway.conversation_models import (
@@ -22,6 +25,7 @@ from hybrid_gateway.egress import DispatchFailure, dispatch
 from hybrid_gateway.history import ConversationStore
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_key import acquire_history_key
+from hybrid_gateway.risk import OverrideRejected
 
 router = APIRouter(prefix="/v1/conversations")
 
@@ -118,12 +122,29 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                     body.message,
                     request.app.state.ollama,
                     request.app.state.settings.high_risk_action,
+                    rules=load_rules(request.app.state),
+                    marks=body.marks,
+                    override=body.override,
+                    target=body.target,
                 )
+            except OverrideRejected as error:
+                await store.fail(conversation_id, work.token, error.code)
+                raise HistoryError(error.code) from None
             except HistoryError as error:
                 await store.fail(conversation_id, work.token, error.code)
                 raise
             await store.start(conversation_id, work.token)
             started = True
+            if prepared.overridden:
+                # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
+                # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
+                logging.getLogger("hybrid_gateway.request").info(
+                    "id=%s override=true original_reason=%s categories=%s route=%s",
+                    secrets.token_hex(8),
+                    prepared.original_reason,
+                    ",".join(prepared.decision.result.categories),
+                    prepared.decision.result.route,
+                )
             try:
 
                 async def generate():
@@ -153,6 +174,7 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                     pass
                 raise
             result.spans = prepared.current_spans
+            result.highlights = prepared.current_highlights
             completed = await store.complete(conversation_id, work.token, result, prepared.usage)
             return ConversationChatResponse(
                 conversation_id=completed.conversation.id,

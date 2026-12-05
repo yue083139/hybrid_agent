@@ -36,3 +36,30 @@ def test_repeated_values_overlap_and_placeholder_collision():
     masked, mapping = mask(text, recognize(text))
     assert len(mapping) == 1 and masked.count("〔遮罩_2〕") == 2
     assert restore(masked, mapping) == text
+
+
+# 標頭以串接組成，避免門禁把合成夾具誤認為真私鑰。
+HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
+FOOTER = "-----END " + "RSA PRIVATE KEY-----"
+BODY = "MIIE" + "A" * 40
+
+
+def test_private_key_block_masked_to_footer():
+    text = "設定如下\n" + HEADER + "\n" + BODY + "\n" + FOOTER + "\n其後文字"
+    spans = recognize(text)
+    masked, _ = mask(text, spans)
+    assert [s.type for s in spans] == ["API_KEY"]
+    assert BODY not in masked and FOOTER not in masked
+    assert masked.endswith("\n其後文字")
+
+
+def test_private_key_without_footer_masked_to_end():
+    text = HEADER + "\n" + BODY + "\n" + BODY
+    masked, _ = mask(text, recognize(text))
+    assert "MIIE" not in masked
+
+
+def test_password_masked_to_line_end():
+    text = "password: abc def ghi\n下一行"
+    masked, _ = mask(text, recognize(text))
+    assert "def ghi" not in masked and masked.endswith("\n下一行")

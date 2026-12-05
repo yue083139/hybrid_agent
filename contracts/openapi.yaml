@@ -1,3 +1,4 @@
+# block-review-rules：v0.3 契約差異（highlights／marks／override／/v1/rules，原因碼與 Span.type 擴充），負責人 2026-12-05 於對話中批准。
 # chat-history-persistence：負責人 2026-10-10 原話「批准 v0.2 契約草案」，新增會話入口及固定錯誤。
 # hybrid_agent gateway 對外介面契約 v0.4（ChatResponse 增加雲端搜尋引用來源 sources）
 # 負責人2026-10-05原話「批准」：批准 cloud-web-search/contract-delta.md 的五項差異。
@@ -124,17 +125,58 @@ paths:
               schema: { $ref: "#/components/schemas/ChatResponse" }
         "403": { $ref: "#/components/responses/OriginRejected" }
         "409":
-          description: 已判可出境，但所選雲端供應商未設定金鑰（N10）；未發出任何對外請求
+          description: 已判可出境，但所選雲端供應商未設定金鑰（N10），或人工覆寫的雜湊、原因或類別與重新判定不符（OVERRIDE_STALE）；未發出任何對外請求
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorBody" }
-        "422": { $ref: "#/components/responses/ValidationError" }
+        "422": { $ref: "#/components/responses/ChatUnprocessable" }
         "502":
           description: 已判可出境，雲端供應商回錯或無回應（N10）；不轉傳上游訊息（可能含金鑰）
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorBody" }
         "503": { $ref: "#/components/responses/VaultUnavailable" }
+  /v1/rules:
+    get:
+      summary: 列出三種出境名單（block-review-rules）
+      responses:
+        "200":
+          description: 全部規則
+          headers: { Cache-Control: { schema: { type: string, const: no-store } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/RuleList" } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "503": { $ref: "#/components/responses/RulesUnavailable" }
+    post:
+      summary: 新增一條規則；放行規則不得為憑證形狀
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RuleCreate" } } }
+      responses:
+        "201":
+          description: 已耐久保存的新規則
+          headers: { Cache-Control: { schema: { type: string, const: no-store } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Rule" } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "409":
+          description: 同名單內正規化後重複（RULE_DUPLICATE）或已達 500 條（RULE_LIMIT）
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/RulesUnavailable" }
+  /v1/rules/{rule_id}:
+    delete:
+      summary: 刪除一條規則
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-f]{32}$" }
+      responses:
+        "204": { description: 已刪除 }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "404":
+          description: 規則不存在（RULE_NOT_FOUND）
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
+        "503": { $ref: "#/components/responses/RulesUnavailable" }
   /v1/settings:
     get:
       summary: 目前設定（唯讀；寫入另立卡）
@@ -617,7 +659,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
         '422':
-          description: ValidationErrorBody
+          description: ChatUnprocessableBody
           headers:
             Cache-Control:
               schema:
@@ -626,7 +668,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationErrorBody'
+                $ref: '#/components/schemas/ChatUnprocessableBody'
         '429':
           description: ErrorBody
           headers:
@@ -684,6 +726,16 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ValidationErrorBody" }
+    ChatUnprocessable:
+      description: 請求格式錯誤（不回顯內容），或憑證類覆寫缺少逐字確認詞（OVERRIDE_CONFIRMATION_REQUIRED）；皆未發出對外請求
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ChatUnprocessableBody" }
+    RulesUnavailable:
+      description: 金鑰庫存在但名單無法讀取，或金鑰庫不可用（RULES_UNAVAILABLE）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
     VaultUnavailable:
       description: 金鑰庫停用（主密鑰來源不可用或後端故障，api-key-vault D1）
       content:
@@ -744,6 +796,74 @@ components:
           minLength: 1
           description: 當則訊息；不收對話歷史（見檔頭 N1）
         target: { $ref: "#/components/schemas/Target" }
+        marks:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/Mark" }
+          description: 使用者逐則標記；範圍越界、起訖顛倒或重疊回 422
+        override: { $ref: "#/components/schemas/Override" }
+    Mark:
+      type: object
+      additionalProperties: false
+      required: [start, end, action]
+      description: 碼位範圍（左閉右開，N12）；MASK＝遮罩、BLOCK＝不出境、ALLOW＝放行
+      properties:
+        start: { type: integer, minimum: 0 }
+        end: { type: integer, minimum: 1 }
+        action: { type: string, enum: [MASK, BLOCK, ALLOW] }
+    Override:
+      type: object
+      additionalProperties: false
+      required: [content_sha256, acknowledged_reason, acknowledged_categories]
+      description: 人工覆寫；只在重新判定為 HIGH_RISK 時生效，不保存
+      properties:
+        content_sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: message 的 UTF-8、換行、再接 marks 依 (start,end,action) 排序後的緊湊 JSON（鍵序 start,end,action）
+        acknowledged_reason: { $ref: "#/components/schemas/ReasonCode" }
+        acknowledged_categories:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/Category" }
+        credential_phrase:
+          type: string
+          maxLength: 32
+          description: 類別含 CREDENTIAL 時必須恰為「我確認送出憑證」
+    Highlight:
+      type: object
+      additionalProperties: false
+      required: [start, end, kind, source]
+      description: 標示位置（碼位，左閉右開）；不含原文
+      properties:
+        start: { type: integer, minimum: 0 }
+        end: { type: integer, minimum: 1 }
+        kind: { type: string, enum: [BLOCK, MASK, ALLOW] }
+        source:
+          type: string
+          enum: [RULE, SEMANTIC, INJECTION, DENY_LIST, MASK_LIST, ALLOW_LIST, USER_MARK, MODEL_CHUNK, RULES, HISTORY]
+    Rule:
+      type: object
+      additionalProperties: false
+      required: [id, list, text, created_at]
+      properties:
+        id: { type: string, pattern: "^[0-9a-f]{32}$" }
+        list: { type: string, enum: [allow, mask, deny] }
+        text: { type: string, minLength: 2, maxLength: 200 }
+        created_at: { type: string, format: date-time }
+    RuleCreate:
+      type: object
+      additionalProperties: false
+      required: [list, text]
+      properties:
+        list: { type: string, enum: [allow, mask, deny] }
+        text: { type: string, minLength: 2, maxLength: 200, pattern: "^[^\\r\\n]+$" }
+    RuleList:
+      type: object
+      additionalProperties: false
+      required: [rules]
+      properties:
+        rules: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/Rule" } }
     Target:
       type: object
       additionalProperties: false
@@ -799,6 +919,9 @@ components:
         - UNMATCHED
         - INPUT_TOO_LONG
         - LOCAL_UNAVAILABLE
+        - USER_BLOCK
+        - RULES_UNAVAILABLE
+        - USER_OVERRIDE
     Span:
       type: object
       additionalProperties: false
@@ -809,21 +932,22 @@ components:
         end: { type: integer, minimum: 1 }
         type:
           type: string
-          enum: [TW_NATIONAL_ID, MOBILE_PHONE, EMAIL, CREDIT_CARD, TAX_ID, API_KEY, PASSWORD]
+          enum: [TW_NATIONAL_ID, MOBILE_PHONE, EMAIL, CREDIT_CARD, TAX_ID, API_KEY, PASSWORD, USER_MASK, USER_BLOCK]
     ClassifyResponse:
       type: object
       additionalProperties: false
-      required: [level, categories, spans, reason_code, route]
+      required: [level, categories, spans, highlights, reason_code, route]
       properties:
         level: { $ref: "#/components/schemas/Level" }
         categories: { type: array, items: { $ref: "#/components/schemas/Category" } }
         spans: { type: array, items: { $ref: "#/components/schemas/Span" } }
+        highlights: { type: array, items: { $ref: "#/components/schemas/Highlight" } }
         reason_code: { $ref: "#/components/schemas/ReasonCode" }
         route: { $ref: "#/components/schemas/Route" }
     ChatResponse:
       type: object
       additionalProperties: false
-      required: [answer, level, categories, spans, reason_code, route, requested_provider, sources]
+      required: [answer, level, categories, spans, highlights, reason_code, route, requested_provider, sources]
       allOf:
         # 路由不變量（N16）：違反任一條即實作錯誤，契約測試據此判紅
         - if: { properties: { level: { const: HIGH_RISK } } }
@@ -845,6 +969,7 @@ components:
         level: { $ref: "#/components/schemas/Level" }
         categories: { type: array, items: { $ref: "#/components/schemas/Category" } }
         spans: { type: array, items: { $ref: "#/components/schemas/Span" } }
+        highlights: { type: array, items: { $ref: "#/components/schemas/Highlight" } }
         reason_code: { $ref: "#/components/schemas/ReasonCode" }
         route: { $ref: "#/components/schemas/Route" }
         requested_provider: { $ref: "#/components/schemas/Provider" }
@@ -918,6 +1043,18 @@ components:
           - HISTORY_UNAVAILABLE
           - HISTORY_KEY_UNAVAILABLE
           - HISTORY_CORRUPT
+          - OVERRIDE_STALE
+          - OVERRIDE_CONFIRMATION_REQUIRED
+          - RULES_UNAVAILABLE
+          - RULE_NOT_FOUND
+          - RULE_DUPLICATE
+          - RULE_LIMIT
+    ChatUnprocessableBody:
+      oneOf:
+        - $ref: "#/components/schemas/ValidationErrorBody"
+        - allOf:
+            - $ref: "#/components/schemas/ErrorBody"
+            - properties: { code: { const: OVERRIDE_CONFIRMATION_REQUIRED } }
     ValidationErrorBody:
       type: object
       additionalProperties: false
@@ -1006,6 +1143,13 @@ components:
           maxLength: 11000
         target:
           $ref: '#/components/schemas/Target'
+        marks:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/Mark'
+        override:
+          $ref: '#/components/schemas/Override'
     ConversationTurn:
       type: object
       additionalProperties: false
@@ -1029,6 +1173,13 @@ components:
           maxLength: 11000
         target:
           $ref: '#/components/schemas/Target'
+        marks:
+          type: array
+          maxItems: 200
+          default: []
+          items:
+            $ref: '#/components/schemas/Mark'
+          description: 該輪使用者標記（只存位置與動作）；歷史重判時套用並傳播字面值
         status:
           type: string
           enum:
@@ -1064,6 +1215,8 @@ components:
             - HISTORY_UNAVAILABLE
             - HISTORY_KEY_UNAVAILABLE
             - HISTORY_CORRUPT
+            - OVERRIDE_STALE
+            - OVERRIDE_CONFIRMATION_REQUIRED
           - type: 'null'
         created_at:
           type: string
@@ -1120,6 +1273,8 @@ components:
               - HISTORY_UNAVAILABLE
               - HISTORY_KEY_UNAVAILABLE
               - HISTORY_CORRUPT
+              - OVERRIDE_STALE
+              - OVERRIDE_CONFIRMATION_REQUIRED
     ConversationSummary:
       type: object
       additionalProperties: false

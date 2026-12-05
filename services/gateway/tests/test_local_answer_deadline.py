@@ -60,10 +60,15 @@ def test_local_generation_outlives_conversation_deadline(setup, monkeypatch, pro
             deadlines.append(timer)
         return timer
 
-    async def prepared(*args):
+    async def prepared(*args, **kwargs):
         result = ClassifyResponse(level=level, categories=[], spans=[], reason_code="CLEAN", route=route)
         return SimpleNamespace(
-            decision=Decision(result, "合成問題", {}), original="合成問題", usage=usage(), current_spans=[]
+            decision=Decision(result, "合成問題", {}),
+            original="合成問題",
+            usage=usage(),
+            current_spans=[],
+            current_highlights=[],
+            overridden=False,
         )
 
     async def local_answer(*args):
@@ -177,10 +182,15 @@ def test_cloud_generation_keeps_conversation_deadline(setup, monkeypatch):
             deadlines.append(timer)
         return timer
 
-    async def prepared(*args):
+    async def prepared(*args, **kwargs):
         result = ClassifyResponse(level="SAFE", categories=[], spans=[], reason_code="CLEAN", route="CLOUD")
         return SimpleNamespace(
-            decision=Decision(result, "合成", {}), original="合成", usage=usage(), current_spans=[]
+            decision=Decision(result, "合成", {}),
+            original="合成",
+            usage=usage(),
+            current_spans=[],
+            current_highlights=[],
+            overridden=False,
         )
 
     async def cloud(*args, **kwargs):

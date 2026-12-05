@@ -1,14 +1,20 @@
-"""保留逐則敏感片段，再投影至 JSON 合併；任一異常均禁止出境。"""
+"""保留逐則敏感片段，再投影至 JSON 合併；任一異常均禁止出境。
+
+標記字面值傳播到每一列、合併後才核對覆寫、覆寫時排除從未出境的輪次（block-review-rules D7）。
+"""
 
 import asyncio
 import json
 from dataclasses import dataclass, field
 
 from hybrid_gateway.conversation_models import ContextUsage
+from hybrid_gateway.exposure import EMPTY_RULES, RuleSet, prepare_exposure
 from hybrid_gateway.history_errors import HistoryError
-from hybrid_gateway.models import ClassifyResponse, Span
-from hybrid_gateway.risk import Decision, classify
+from hybrid_gateway.models import ClassifyResponse, Highlight, Mark, Span
+from hybrid_gateway.risk import Decision, OverrideRejected, apply_override, classify
 from hybrid_gateway.rules import mask
+
+UNSENT = {"LOCAL", "BLOCK"}
 
 
 @dataclass
@@ -17,6 +23,9 @@ class Prepared:
     decision: Decision = field(repr=False)
     usage: ContextUsage
     current_spans: list[Span]
+    current_highlights: list[Highlight] = field(default_factory=list)
+    overridden: bool = False
+    original_reason: str | None = None
 
 
 def serialize(rows):
@@ -33,84 +42,138 @@ def serialize(rows):
     return "".join(parts) + "]", boundaries
 
 
-def select_context(conversation, message):
-    completed = [t for t in conversation.turns if t.status == "completed" and t.result is not None]
-    rows = [("user", message)]
+def completed_turns(conversation):
+    return [t for t in conversation.turns if t.status == "completed" and t.result is not None]
+
+
+def select_context(conversation, message, marks=(), *, exclude_unsent=False):
+    """回傳 (rows, row_marks, original, boundaries, usage)；助手列不帶標記。"""
+    completed = completed_turns(conversation)
+    eligible = [t for t in completed if not (exclude_unsent and t.result.route in UNSENT)]
+    rows, row_marks = [("user", message)], [list(marks)]
     included = 0
     original, _ = serialize(rows)
     if len(original) > 12000:
         raise HistoryError("CONTEXT_LIMIT")
-    for turn in reversed(completed[-8:]):
+    for turn in reversed(eligible[-8:]):
         candidate = [("user", turn.message), ("assistant", turn.result.answer or ""), *rows]
         framed, _ = serialize(candidate)
         if len(framed) > 12000:
             break
         rows = candidate
+        row_marks = [list(turn.marks), [], *row_marks]
         included += 1
     original, boundaries = serialize(rows)
-    return (
-        rows,
-        original,
-        boundaries,
-        ContextUsage(
-            included_turns=included, omitted_turns=len(completed) - included, input_characters=len(original)
-        ),
+    usage = ContextUsage(
+        included_turns=included, omitted_turns=len(completed) - included, input_characters=len(original)
     )
+    return rows, row_marks, original, boundaries, usage
 
 
-async def prepare_context(conversation, message, client, action):
-    rows, original, boundaries, usage = select_context(conversation, message)
+def propagated(conversation, message, marks):
+    """全部已完成輪次與當則的遮罩／不出境標記字面值；放行不傳播。"""
+    pairs = [(t.message, t.marks) for t in completed_turns(conversation)] + [(message, marks)]
+
+    def pick(action):
+        return tuple(
+            dict.fromkeys(text[m.start : m.end] for text, ms in pairs for m in ms if m.action == action)
+        )
+
+    return pick("MASK"), pick("BLOCK")
+
+
+def projected_allow(row_marks, boundaries):
+    return [
+        Mark(start=offsets[m.start], end=offsets[m.end], action="ALLOW")
+        for ms, offsets in zip(row_marks, boundaries, strict=True)
+        for m in ms
+        if m.action == "ALLOW"
+    ]
+
+
+def project(rows, original, boundaries, row_spans, aggregate_spans):
+    """把逐列遮罩投影到 JSON 碼位並與整體合併；投影或結構任一不符即拋例外。"""
+    spans = []
+    for (_, text), offsets, items in zip(rows, boundaries, row_spans, strict=True):
+        for span in items:
+            if not 0 <= span.start < span.end <= len(text):
+                raise ValueError()
+            spans.append(Span(start=offsets[span.start], end=offsets[span.end], type=span.type))
+    spans.extend(aggregate_spans)
+    merged = []
+    boundary_sets = [set(offsets) for offsets in boundaries]
+    for span in sorted(spans, key=lambda s: (s.start, -s.end)):
+        if not any(span.start in offsets and span.end in offsets for offsets in boundary_sets):
+            raise ValueError()
+        if merged and span.start < merged[-1].end:
+            old = merged[-1]
+            merged[-1] = Span(start=old.start, end=max(old.end, span.end), type=old.type)
+        else:
+            merged.append(span)
+    masked, encoded_mapping = mask(original, merged)
+    mapping = {key: json.loads('"' + value + '"') for key, value in encoded_mapping.items()}
+    parsed = json.loads(masked)
+    if len(parsed) != len(rows) or any(
+        row["role"] != role or set(row) != {"role", "content"}
+        for row, (role, _) in zip(parsed, rows, strict=True)
+    ):
+        raise ValueError()
+    for span in spans:
+        if not any(part.start <= span.start and part.end >= span.end for part in merged):
+            raise ValueError()
+    return merged, masked, mapping
+
+
+async def prepare_context(
+    conversation,
+    message,
+    client,
+    action,
+    *,
+    rules: RuleSet = EMPTY_RULES,
+    marks=(),
+    override=None,
+    target=None,
+):
+    """OverrideRejected 往上拋，由呼叫端記失敗；其餘例外一律判高危。"""
+    mask_words, deny_words = propagated(conversation, message, marks)
+    context_rules = rules.with_marks(mask_words, deny_words)
+    rows, row_marks, original, boundaries, usage = select_context(conversation, message, marks)
     decisions = []
     current = []
+    highlights = []
 
     def blocked(reason="CLASSIFIER_UNAVAILABLE", categories=None):
         result = ClassifyResponse(
             level="HIGH_RISK", categories=categories or [], spans=[], reason_code=reason, route=action
         )
-        return Prepared(original, Decision(result, original, {}), usage, current)
+        return Prepared(original, Decision(result, original, {}), usage, current, highlights)
 
     try:
         async with asyncio.timeout(120):
-            for _, text in rows:
-                decisions.append(await classify(text, client, action))
+            for (_, text), items in zip(rows, row_marks, strict=True):
+                decisions.append(await classify(text, client, action, rules=context_rules, marks=items))
             current = decisions[-1].result.spans
-            aggregate = await classify(original, client, action)
+            highlights = list(decisions[-1].result.highlights)
+            aggregate = await classify(
+                original, client, action, rules=context_rules, marks=projected_allow(row_marks, boundaries)
+            )
         all_decisions = [*decisions, aggregate]
         severity = {"SAFE": 0, "SENSITIVE": 1, "HIGH_RISK": 2}
         highest = max(all_decisions, key=lambda d: severity[d.result.level])
         categories = sorted({category for d in all_decisions for category in d.result.categories})
         if highest.result.level == "HIGH_RISK":
-            return blocked(highest.result.reason_code, categories)
-        spans = []
-        for (_, text), offsets, decision in zip(rows, boundaries, decisions, strict=True):
-            for span in decision.result.spans:
-                if not 0 <= span.start < span.end <= len(text):
-                    raise ValueError()
-                spans.append(Span(start=offsets[span.start], end=offsets[span.end], type=span.type))
-        spans.extend(aggregate.result.spans)
-        merged = []
-        boundary_sets = [set(offsets) for offsets in boundaries]
-        for span in sorted(spans, key=lambda s: (s.start, -s.end)):
-            if not any(span.start in offsets and span.end in offsets for offsets in boundary_sets):
-                raise ValueError()
-            if merged and span.start < merged[-1].end:
-                old = merged[-1]
-                merged[-1] = Span(start=old.start, end=max(old.end, span.end), type=old.type)
-            else:
-                merged.append(span)
+            if decisions[-1].result.level != "HIGH_RISK":
+                highlights.append(Highlight(start=0, end=len(message), kind="BLOCK", source="HISTORY"))
+            prepared = blocked(highest.result.reason_code, categories)
+            if override is None:
+                return prepared
+            return override_context(prepared, conversation, message, marks, override, target, context_rules)
+        merged, masked, mapping = project(
+            rows, original, boundaries, [d.result.spans for d in decisions], aggregate.result.spans
+        )
         if highest.result.level == "SENSITIVE" and not merged:
             raise ValueError()
-        masked, encoded_mapping = mask(original, merged)
-        mapping = {key: json.loads('"' + value + '"') for key, value in encoded_mapping.items()}
-        parsed = json.loads(masked)
-        if len(parsed) != len(rows) or any(
-            row["role"] != role or set(row) != {"role", "content"}
-            for row, (role, _) in zip(parsed, rows, strict=True)
-        ):
-            raise ValueError()
-        for span in spans:
-            if not any(part.start <= span.start and part.end >= span.end for part in merged):
-                raise ValueError()
         level = "SENSITIVE" if merged else highest.result.level
         result = ClassifyResponse(
             level=level,
@@ -119,6 +182,41 @@ async def prepare_context(conversation, message, client, action):
             reason_code="MASKED" if level == "SENSITIVE" else "CLEAN",
             route="CLOUD_MASKED" if level == "SENSITIVE" else "CLOUD",
         )
-        return Prepared(original, Decision(result, masked, mapping), usage, current)
+        return Prepared(original, Decision(result, masked, mapping), usage, current, highlights)
+    except OverrideRejected:
+        raise
     except Exception:
         return blocked()
+
+
+def override_context(prepared, conversation, message, marks, override, target, context_rules):
+    """核對合併後的判定，再排除未出境輪次並確定性重算；重算失敗維持原高危決定。"""
+    state = {}
+
+    def recompute():
+        rows, row_marks, original, boundaries, usage = select_context(
+            conversation, message, marks, exclude_unsent=True
+        )
+        row_spans = [
+            prepare_exposure(text, context_rules, items).mask_spans(include_red=True)
+            for (_, text), items in zip(rows, row_marks, strict=True)
+        ]
+        aggregate = prepare_exposure(original, context_rules, projected_allow(row_marks, boundaries))
+        merged, masked, mapping = project(
+            rows, original, boundaries, row_spans, aggregate.mask_spans(include_red=True)
+        )
+        state.update(original=original, usage=usage, current=row_spans[-1])
+        return masked, mapping, merged
+
+    decision, overridden = apply_override(prepared.decision, message, marks, override, target, recompute)
+    if not overridden:
+        return prepared
+    return Prepared(
+        state["original"],
+        decision,
+        state["usage"],
+        state["current"],
+        prepared.current_highlights,
+        overridden=True,
+        original_reason=prepared.decision.result.reason_code,
+    )
