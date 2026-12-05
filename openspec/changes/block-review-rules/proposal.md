@@ -1,7 +1,7 @@
 # 人工審閱出境：紅黃標示、人工覆寫與三種自訂名單 v0.3
 
 版本：v0.3
-檔位：S（風險分級口徑、出境路徑、`contracts/` 與 SQLite 結構變更、修訂 ADR-0002／0004 與基本紀律「預設不出境」）；主人：@yue083139；狀態：實作完成，實作輪雙通道已評並回驗；待負責人批准契約差異與 SQLite 結構變更、待補 gate-eval 與真棧實錄。
+檔位：S（風險分級口徑、出境路徑、`contracts/` 與 SQLite 結構變更、修訂 ADR-0002／0004 與基本紀律「預設不出境」）；主人：@yue083139；狀態：實作完成，實作輪雙通道已評並回驗；契約差異與 SQLite 結構變更（`exposure_rules`、`user_version=1`）負責人 2026-12-05 對話批准；gate-eval 未達門檻（dev 基線同樣未達、無系統性退步）；真棧實錄的雲端出境段因三家供應商皆回錯未完成。
 評審閉環否：提案輪紅隊、架構雙通道已評（首評各 2B），v0.2 定點回驗兩通道皆 0B，v0.3 落稿；實作輪雙通道（紅隊 0B1M、架構 0B2M1m，同一主病：本地回答失敗改寫原因碼使名單警示消失）全數落地，開方 agent 回驗兩通道皆 CLEARED；兩輪上限已用完。測試與門禁綠否：gateway 635 passed、web 74 passed、ops 69 passed，lint／typecheck／gate-zh-hant／gate-secrets／gate-agents 綠；gate-openspec 紅在 dev 既有三張舊卡；gate-eval 未跑（本機 Ollama 未停用雲端，前置檢查照設計拒用）。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-087～M-093，皆 uncovered；不改既有行的覆蓋聲明。
 

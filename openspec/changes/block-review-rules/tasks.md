@@ -41,7 +41,9 @@
 ## 8. 整合驗證
 
 - [ ] 8.1 合併態全量 `make gate` 綠（含 `gate-eval` 讀數不退，貼原樣輸出；`gate-openspec` 既有的 3 個紅燈另行登記）
+  - 2026-12-05 讀數：本分支 `gate-eval` FAIL（high_risk_recall 0.938、original_sensitive_safe 4、residual_exposed 2、english_sensitive_safe 1）；同機同模型 dev 5e53ab4 基線 FAIL（high_risk_recall 0.938、original_sensitive_safe 5、masked_cloud_rate 0.733、residual_exposed 1）。差異案例（ZR10、EH07、ZH25、ZH28）兩邊各重跑 6 次分佈一致，屬 qwen3:4b 判定浮動，非本卡退步；未打勾，呈負責人裁
 - [ ] 8.2 真棧實錄：`make dev` 下以合成資料走「被擋→看紅標→改標記重送」「故障→覆寫」「存成規則→下則自動套用」三條路徑，截圖與日誌摘要貼 PR
+  - 2026-12-05 實錄（Gemini 目標、合成資料）：被擋→整則紅、本地回答；改三段為遮罩重送→gateway 放行出境、供應商回 502；存成不出境規則→下則只標「鳳凰計畫」碼位 5–9、`USER_BLOCK`、本地回答；停 Ollama→`LOCAL_UNAVAILABLE` 拒絕、零出境，仍要送出→覆寫被接受、出境、供應商回 502。雲端回答段未完成（OpenAI／Anthropic 列模型即錯，Gemini 連無害訊息也 `PROVIDER_ERROR`）；截圖因瀏覽器擷取逾時未取得。未打勾
 - [x] 8.3 實作輪雙通道評審（紅隊＋架構）派單並收斂；回填 proposal 首屏「評審閉環否」
 
 ## Workflow follow-up
