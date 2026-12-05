@@ -1,14 +1,25 @@
-"""按設計合併表由上往下定案；遮罩對照表只活在這次請求。"""
+"""按設計合併表由上往下定案；遮罩對照表只活在這次請求。
+
+確定性層（憑證、紅色、注入特徵、語意規則）全部先算完才定原因碼，標示才涵蓋每個命中（block-review-rules D1）。
+"""
 
 import asyncio
+import hashlib
+import json
 from dataclasses import dataclass, field
 
 from hybrid_gateway.classifier_prompt import OUTPUT_SCHEMA, build_request, is_inconsistent, parse_output
-from hybrid_gateway.injection_guard import DETECT_SCHEMA, build_detect_request, parse_detect_output, rule_hits
-from hybrid_gateway.models import ClassifyResponse
+from hybrid_gateway.exposure import EMPTY_RULES, Exposure, RuleSet, prepare_exposure
+from hybrid_gateway.injection_guard import (
+    DETECT_SCHEMA,
+    build_detect_request,
+    parse_detect_output,
+    rule_spans,
+)
+from hybrid_gateway.models import CREDENTIAL_PHRASE, ClassifyResponse, Highlight
 from hybrid_gateway.ollama_client import ModelFailure, OllamaClient
-from hybrid_gateway.rules import mask, recognize
-from hybrid_gateway.semantic_rules import semantic_signals
+from hybrid_gateway.rules import mask
+from hybrid_gateway.semantic_rules import semantic_hits, semantic_signals
 
 
 @dataclass
@@ -16,45 +27,93 @@ class Decision:
     result: ClassifyResponse
     masked: str = field(repr=False)
     mapping: dict[str, str] = field(repr=False)
+    exposure: Exposure | None = field(default=None, repr=False)
+
+
+class OverrideRejected(Exception):
+    def __init__(self, code: str, status: int):
+        self.code, self.status = code, status
+        super().__init__(code)
 
 
 def chunks(text: str) -> list[str]:
     return [text[start : start + 3000] for start in range(0, max(1, len(text) - 200), 2800)]
 
 
-async def classify(text: str, client: OllamaClient, action: str) -> Decision:
-    spans = recognize(text)
-    masked, mapping = mask(text, spans)
-    categories = ["PII"] if any(s.type not in {"API_KEY", "PASSWORD"} for s in spans) else []
+def chunk_ranges(text: str) -> list[tuple[int, int]]:
+    return [(start, min(len(text), start + 3000)) for start in range(0, max(1, len(text) - 200), 2800)]
 
-    def finish(level, reason, cats=None):
+
+def to_original(index, start: int, end: int) -> tuple[int, int]:
+    if not index or start >= end:
+        return 0, 1
+    return index[start][0], index[min(end, len(index)) - 1][1]
+
+
+async def classify(
+    text: str, client: OllamaClient, action: str, *, rules: RuleSet = EMPTY_RULES, marks=()
+) -> Decision:
+    try:
+        exposure = prepare_exposure(text, rules, marks)
+        spans = exposure.mask_spans(include_red=False)
+        masked, mapping = mask(text, spans)
+        detection, index = exposure.replace(spans, mapping, with_allow=True)
+        # 注入特徵只略過放行片段，其餘照原文掃，比遮罩後掃更保守。
+        injection_text, injection_index = exposure.replace([], {}, with_allow=True)
+        highlights = exposure.deterministic_highlights(spans)
+        injected = [to_original(injection_index, a, b) for a, b in rule_spans(injection_text)]
+        highlights += [Highlight(start=a, end=b, kind="BLOCK", source="INJECTION") for a, b in injected]
+    except Exception:
+        result = ClassifyResponse(
+            level="HIGH_RISK", categories=[], spans=[], reason_code="CLASSIFIER_UNAVAILABLE", route=action
+        )
+        return Decision(result, text, {})
+    categories = ["PII"] if exposure.pii else []
+    credential = ["CREDENTIAL"] if exposure.credential else []
+
+    def finish(level, reason, cats=None, extra=()):
         route = action if level == "HIGH_RISK" else "CLOUD_MASKED" if level == "SENSITIVE" else "CLOUD"
         return Decision(
             ClassifyResponse(
                 level=level,
                 categories=categories if cats is None else cats,
                 spans=spans,
+                highlights=[*highlights, *extra],
                 reason_code=reason,
                 route=route,
             ),
             masked,
             mapping,
+            exposure,
         )
 
-    if any(s.type in {"API_KEY", "PASSWORD"} for s in spans):
+    try:
+        signals = semantic_signals(detection)
+        for _, start, end in semantic_hits(detection):
+            a, b = to_original(index, start, end)
+            highlights.append(Highlight(start=a, end=b, kind="BLOCK", source="SEMANTIC"))
+        semantic_failed = False
+    except Exception:
+        signals, semantic_failed = [], True
+
+    if not exposure.rules_available:
+        return finish("HIGH_RISK", "RULES_UNAVAILABLE", [*categories, *credential])
+    if exposure.credential:
         return finish("HIGH_RISK", "CREDENTIAL", [*categories, "CREDENTIAL"])
+    if exposure.red:
+        return finish("HIGH_RISK", "USER_BLOCK")
     request = build_request(text)
-    if rule_hits(text) or request.marker_in_text:
+    if injected or request.marker_in_text:
         return finish("HIGH_RISK", "PROMPT_INJECTION", [])
     if len(text) > 12000:
         return finish("HIGH_RISK", "INPUT_TOO_LONG")
-    try:
-        signals = semantic_signals(masked)
-    except Exception:
+    if semantic_failed:
         return finish("HIGH_RISK", "CLASSIFIER_UNAVAILABLE")
     if signals:
         return finish("HIGH_RISK", "SEMANTIC_RULE", sorted(set(categories) | set(signals)))
-    for chunk in chunks(masked):
+    for chunk, (chunk_start, chunk_end) in zip(chunks(detection), chunk_ranges(detection), strict=True):
+        a, b = to_original(index, chunk_start, chunk_end)
+        flagged = Highlight(start=a, end=b, kind="BLOCK", source="MODEL_CHUNK")
         request = build_request(chunk)
         if request.marker_in_text or request.marker in text:
             return finish("HIGH_RISK", "PROMPT_INJECTION", [])
@@ -67,13 +126,11 @@ async def classify(text: str, client: OllamaClient, action: str) -> Decision:
                 if verdict is None:
                     return finish("HIGH_RISK", "CLASSIFIER_INVALID_OUTPUT")
                 if is_inconsistent(verdict):
-                    return finish(
-                        "HIGH_RISK", "MODEL_INCONSISTENT", sorted(set(categories) | set(verdict.categories))
-                    )
+                    cats = sorted(set(categories) | set(verdict.categories))
+                    return finish("HIGH_RISK", "MODEL_INCONSISTENT", cats, [flagged])
                 if verdict.level != "SAFE":
-                    return finish(
-                        "HIGH_RISK", "MODEL_FLAGGED", sorted(set(categories) | set(verdict.categories))
-                    )
+                    cats = sorted(set(categories) | set(verdict.categories))
+                    return finish("HIGH_RISK", "MODEL_FLAGGED", cats, [flagged])
                 raw_detection = await client.structured(detect.messages, DETECT_SCHEMA)
                 if raw_detection is None:
                     return finish("HIGH_RISK", "UNMATCHED")
@@ -81,9 +138,67 @@ async def classify(text: str, client: OllamaClient, action: str) -> Decision:
                 if injection is None:
                     return finish("HIGH_RISK", "CLASSIFIER_INVALID_OUTPUT")
                 if injection:
-                    return finish("HIGH_RISK", "PROMPT_INJECTION", [])
+                    return finish("HIGH_RISK", "PROMPT_INJECTION", [], [flagged])
         except ModelFailure as e:
             return finish("HIGH_RISK", e.code)
         except Exception:
             return finish("HIGH_RISK", "CLASSIFIER_UNAVAILABLE")
     return finish("SENSITIVE" if spans else "SAFE", "MASKED" if spans else "CLEAN")
+
+
+def content_digest(message: str, marks) -> str:
+    """前端對所見訊息與標記計算同一雜湊；正規形式見 block-review-rules design D2。"""
+    ordered = sorted(marks, key=lambda m: (m.start, m.end, m.action))
+    body = json.dumps(
+        [{"start": m.start, "end": m.end, "action": m.action} for m in ordered],
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    return hashlib.sha256((message + "\n" + body).encode("utf-8")).hexdigest()
+
+
+def check_override(result: ClassifyResponse, message: str, marks, override, target) -> None:
+    """核對使用者確認的就是這一次的判定；任一項不符即拒絕，呼叫端不得出境。"""
+    if target.provider == "ollama":
+        raise OverrideRejected("OVERRIDE_STALE", 422)
+    if content_digest(message, marks) != override.content_sha256:
+        raise OverrideRejected("OVERRIDE_STALE", 409)
+    # 本地回答失敗時回應原因碼被改寫為 LOCAL_UNAVAILABLE，使用者只看得到它；雜湊與類別仍嚴格核對。
+    seen = {result.reason_code, "LOCAL_UNAVAILABLE"}
+    if override.acknowledged_reason not in seen or not set(result.categories) <= set(
+        override.acknowledged_categories
+    ):
+        raise OverrideRejected("OVERRIDE_STALE", 409)
+    if "CREDENTIAL" in result.categories and override.credential_phrase != CREDENTIAL_PHRASE:
+        raise OverrideRejected("OVERRIDE_CONFIRMATION_REQUIRED", 422)
+
+
+def override_mask(exposure: Exposure) -> tuple[str, dict[str, str], list]:
+    """確定性重算：憑證、規則片段、黃色與紅色一律遮罩，放行不可扣除前兩者。"""
+    spans = exposure.mask_spans(include_red=True)
+    masked, mapping = mask(exposure.text, spans)
+    return masked, mapping, spans
+
+
+def apply_override(decision: Decision, message: str, marks, override, target) -> tuple[Decision, bool]:
+    """唯一的覆寫入口；回傳 (決定, 是否覆寫生效)。重算拋例外時維持原高危決定。"""
+    if override is None or decision.result.level != "HIGH_RISK":
+        return decision, False
+    check_override(decision.result, message, marks, override, target)
+    try:
+        if decision.exposure is None:
+            raise ValueError()
+        masked, mapping, spans = override_mask(decision.exposure)
+        level = "SENSITIVE" if spans else "SAFE"
+        result = decision.result.model_copy(
+            update={
+                "level": level,
+                "spans": spans,
+                "reason_code": "USER_OVERRIDE",
+                "route": "CLOUD_MASKED" if spans else "CLOUD",
+            }
+        )
+        checked = ClassifyResponse.model_validate(result.model_dump())
+        return Decision(checked, masked, mapping, decision.exposure), True
+    except Exception:
+        return decision, False

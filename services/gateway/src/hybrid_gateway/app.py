@@ -14,6 +14,7 @@ from hybrid_gateway.api.conversations import HistoryGuard
 from hybrid_gateway.api.conversations import router as conversations_router
 from hybrid_gateway.api.keys import KeyMediaGuard
 from hybrid_gateway.api.keys import router as keys_router
+from hybrid_gateway.api.rules import load_rules
 from hybrid_gateway.api.rules import router as rules_router
 from hybrid_gateway.api_guard import OriginGuard, validation_no_echo
 from hybrid_gateway.config import Settings, get_settings
@@ -32,7 +33,7 @@ from hybrid_gateway.models import (
     ProviderModels,
 )
 from hybrid_gateway.ollama_client import OllamaClient
-from hybrid_gateway.risk import classify
+from hybrid_gateway.risk import OverrideRejected, apply_override, classify
 from hybrid_gateway.storage_lock import LifecycleLock
 from hybrid_gateway.storage_paths import secure_directory
 from hybrid_gateway.vault import Vault
@@ -155,24 +156,44 @@ def create_app(
 
     @app.post("/v1/classify", response_model=ClassifyResponse)
     async def classify_request(body: ClassifyRequest):
-        decision = await classify(body.text, ollama, settings.high_risk_action)
+        decision = await classify(body.text, ollama, settings.high_risk_action, rules=load_rules(app.state))
         return decision.result
 
     @app.post("/v1/chat", response_model=ChatResponse)
     async def chat(body: ChatRequest):
-        decision = await classify(body.message, ollama, settings.high_risk_action)
+        decision = await classify(
+            body.message, ollama, settings.high_risk_action, rules=load_rules(app.state), marks=body.marks
+        )
+        original_reason = decision.result.reason_code
+        try:
+            decision, overridden = apply_override(
+                decision, body.message, body.marks, body.override, body.target
+            )
+        except OverrideRejected as e:
+            return JSONResponse({"code": e.code}, status_code=e.status)
         try:
             result = await dispatch(decision, body.message, body.target, ollama, vault=app.state.vault)
         except DispatchFailure as e:
             return JSONResponse({"code": e.code}, status_code=e.status)
-        logging.getLogger("hybrid_gateway.request").info(
+        request_id = secrets.token_hex(8)
+        log = logging.getLogger("hybrid_gateway.request")
+        log.info(
             "id=%s level=%s categories=%s reason_code=%s route=%s",
-            secrets.token_hex(8),
+            request_id,
             result.level,
             ",".join(result.categories),
             result.reason_code,
             result.route,
         )
+        if overridden:
+            # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
+            log.info(
+                "id=%s override=true original_reason=%s categories=%s route=%s",
+                request_id,
+                original_reason,
+                ",".join(result.categories),
+                result.route,
+            )
         return result
 
     @app.get("/healthz")
