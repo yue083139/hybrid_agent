@@ -160,10 +160,12 @@ def content_digest(message: str, marks) -> str:
 def check_override(result: ClassifyResponse, message: str, marks, override, target) -> None:
     """核對使用者確認的就是這一次的判定；任一項不符即拒絕，呼叫端不得出境。"""
     if target.provider == "ollama":
-        raise OverrideRejected("OVERRIDE_STALE", 422)
+        # 請求模型已先擋下本地目標；這裡是縱深防禦，狀態碼與契約的 409 一致。
+        raise OverrideRejected("OVERRIDE_STALE", 409)
     if content_digest(message, marks) != override.content_sha256:
         raise OverrideRejected("OVERRIDE_STALE", 409)
-    # 本地回答失敗時回應原因碼被改寫為 LOCAL_UNAVAILABLE，使用者只看得到它；雜湊與類別仍嚴格核對。
+    # 本地回答失敗時 egress 把回應原因碼改寫為 LOCAL_UNAVAILABLE，使用者只看得到它；雜湊與類別仍嚴格核對。
+    # 名單無法讀取的警示另由 source=RULES 的標示帶給前端，不依賴原因碼（design D2）。
     seen = {result.reason_code, "LOCAL_UNAVAILABLE"}
     if override.acknowledged_reason not in seen or not set(result.categories) <= set(
         override.acknowledged_categories

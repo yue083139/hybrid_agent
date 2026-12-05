@@ -125,6 +125,8 @@ export function ReviewActions({ message, result, review }: { message: string; re
   const whole = result.highlights.some((h) => h.kind === "BLOCK" && h.start === 0 && h.end >= chars.length);
   const fragments = result.highlights.filter((h) => h.kind !== "ALLOW").length;
   const canOverride = result.level === "HIGH_RISK" && result.requested_provider !== "ollama";
+  // 本地回答失敗時原因碼會被改寫為 LOCAL_UNAVAILABLE，名單警示改看 gateway 的 RULES 標示。
+  const rulesUnavailable = result.reason_code === "RULES_UNAVAILABLE" || result.highlights.some((h) => h.source === "RULES");
   async function confirm() {
     const override: Override = {
       content_sha256: await contentDigest(message, review.judgedMarks),
@@ -150,7 +152,7 @@ export function ReviewActions({ message, result, review }: { message: string; re
       <p>判定原因：{REASONS[result.reason_code]}</p>
       <p>命中類別：{result.categories.filter((c) => c !== "NONE").map((c) => CATEGORIES[c]).join("、") || "無"}</p>
       <p>標示片段 {fragments} 處；系統認得的憑證、個資與紅色片段會以遮罩送出，回答在本機還原。</p>
-      {result.reason_code === "RULES_UNAVAILABLE" && <p role="alert">名單無法讀取，這次不會套用你的遮罩與不出境名單</p>}
+      {rulesUnavailable && <p role="alert">名單無法讀取，這次不會套用你的遮罩與不出境名單</p>}
       {whole && <p>整則將以遮罩送出</p>}
       {(review.unsentTurns ?? 0) > 0 && <p>先前未出境的 {review.unsentTurns} 輪不會一起送出</p>}
       {credential && <>

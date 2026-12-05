@@ -204,11 +204,12 @@ def prepare_exposure(text: str, rules: RuleSet, marks=()) -> Exposure:
             if not complete:
                 unlocatable = unlocatable or source
 
+    # 傳播來的標記字面值存在會話歷史、不在金鑰庫，名單讀不出時照樣套用。
+    loose(rules.mark_deny, "USER_MARK", red)
+    loose(rules.mark_mask, "USER_MARK", list_mask)
     if rules.available:
         loose(rules.deny, "DENY_LIST", red)
-        loose(rules.mark_deny, "USER_MARK", red)
         loose(rules.mask, "MASK_LIST", list_mask)
-        loose(rules.mark_mask, "USER_MARK", list_mask)
         list_allow = [(a, b, "ALLOW_LIST") for word in rules.allow for a, b in find_exact(text, word)]
     red += [(m.start, m.end, "USER_MARK") for m in marks if m.action == "BLOCK"]
     mark_mask = [(m.start, m.end, "USER_MARK") for m in marks if m.action == "MASK"]

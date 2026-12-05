@@ -487,3 +487,47 @@ def test_override_accepts_local_unavailable_alias(stack):
     result = chat(client, message, override=ack(message, "LOCAL_UNAVAILABLE", blocked["categories"]))
     assert result.status_code == 200 and result.json()["reason_code"] == "USER_OVERRIDE" and len(sent) == 1
     assert "synthetic@example.test" not in sent[0]
+
+
+def test_propagated_marks_apply_even_when_rules_unavailable():
+    text = "助手：鳳凰計畫 王小明"
+    exposure_ = exposure.prepare_exposure(
+        text, RuleSet.unavailable().with_marks(mask=("王小明",), deny=("鳳凰計畫",))
+    )
+    masked = {text[s.start : s.end] for s in exposure_.mask_spans(include_red=True)}
+    assert {"鳳凰計畫", "王小明"} <= masked
+
+
+def test_local_target_override_rejected_with_validation_body(stack):
+    client, sent, state, _ = stack
+    state["down"] = True
+    result = chat(client, "文字", provider="ollama", override=ack("文字", "CLASSIFIER_UNAVAILABLE"))
+    assert result.status_code == 422 and "detail" in result.json() and sent == []
+
+
+def test_defensive_local_target_check_uses_contract_status():
+    from hybrid_gateway.models import ClassifyResponse, Override, Target
+
+    result = ClassifyResponse(
+        level="HIGH_RISK", categories=[], spans=[], reason_code="MODEL_FLAGGED", route="BLOCK"
+    )
+    override = Override(
+        content_sha256="0" * 64, acknowledged_reason="MODEL_FLAGGED", acknowledged_categories=[]
+    )
+    with pytest.raises(risk.OverrideRejected) as error:
+        risk.check_override(result, "文字", [], override, Target(provider="ollama", model="m"))
+    assert (error.value.code, error.value.status) == ("OVERRIDE_STALE", 409)
+
+
+def test_rules_warning_survives_local_unavailable(stack):
+    import sqlite3
+    from contextlib import closing
+
+    client, sent, state, vault = stack
+    state["down"] = state["local_down"] = True
+    vault.add_rule("deny", "鳳凰計畫")
+    with closing(sqlite3.connect(vault.path)) as conn, conn:
+        conn.execute("UPDATE exposure_rules SET ciphertext = ?", (b"synthetic-garbage",))
+    body = chat(client, "普通文字").json()
+    assert body["reason_code"] == "LOCAL_UNAVAILABLE" and sent == []
+    assert any(h["source"] == "RULES" for h in body["highlights"])

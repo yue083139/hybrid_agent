@@ -249,3 +249,11 @@ test("會話送出前可標記，請求帶 marks", async () => {
   await waitFor(() => expect(calls.some((c) => c.url.endsWith("/chat"))).toBe(true));
   expect(calls.find((c) => c.url.endsWith("/chat"))!.body!.marks).toEqual([{ start: 0, end: 3, action: "MASK" }]);
 });
+
+test("原因碼被改寫為本地無法使用時，仍依 RULES 標示顯示名單警示", async () => {
+  chatReplies = [{ ...blocked, reason_code: "LOCAL_UNAVAILABLE", categories: [], highlights: [{ start: 0, end: Array.from(MESSAGE).length, kind: "BLOCK", source: "RULES" }] }];
+  install();
+  await sendCloud();
+  await userEvent.click(screen.getByRole("button", { name: "仍要送出" }));
+  expect(screen.getByRole("dialog", { name: "確認送出" })).toHaveTextContent("名單無法讀取，這次不會套用你的遮罩與不出境名單");
+});
