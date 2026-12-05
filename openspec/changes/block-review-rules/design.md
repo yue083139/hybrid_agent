@@ -49,7 +49,7 @@
   - 目標為雲端，否則回 422。
   - 伺服器重算的雜湊等於 `content_sha256`，否則回 409 `OVERRIDE_STALE`。
   - 原因碼等於 `acknowledged_reason`，類別為 `acknowledged_categories` 的子集，否則回 409 `OVERRIDE_STALE`。
-    - 例外（實作輪回稿）：高危走本地且本地回答失敗時，`egress` 把回應原因碼改寫為 `LOCAL_UNAVAILABLE`，使用者只看得到它，因此 `acknowledged_reason=LOCAL_UNAVAILABLE` 也視為相符；雜湊與類別照樣嚴格核對。名單無法讀取的警示不靠原因碼，前端改看 `source=RULES` 的標示。
+    - 例外（實作輪回稿）：高危走本地且本地回答失敗時，`egress` 把回應原因碼改寫為 `LOCAL_UNAVAILABLE`，使用者只看得到它，因此高危路由為 `LOCAL` 時 `acknowledged_reason=LOCAL_UNAVAILABLE` 也視為相符（`BLOCK` 模式不會改寫，不收別名）；雜湊與類別照樣嚴格核對。名單無法讀取的警示不靠原因碼，前端改看 `source=RULES` 的標示。
     - 目標為本地模型的覆寫由請求模型先以驗證錯誤 422 擋下；`check_override` 內的同條件只是縱深防禦，回 409 `OVERRIDE_STALE`。
   - 類別含 `CREDENTIAL` 時，`credential_phrase` 須恰為「我確認送出憑證」，否則回 422 `OVERRIDE_CONFIRMATION_REQUIRED`。
 - 全部成立時，以確定性重算產出新的 `Decision`：遮罩集合＝憑證＋規則片段＋黃色＋**紅色**，扣掉放行（憑證與紅色不可扣）。有遮罩片段時等級為 `SENSITIVE`，否則為 `SAFE`；原因碼 `USER_OVERRIDE`；類別保留原判定。

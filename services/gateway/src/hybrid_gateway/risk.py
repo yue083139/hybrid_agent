@@ -166,7 +166,8 @@ def check_override(result: ClassifyResponse, message: str, marks, override, targ
         raise OverrideRejected("OVERRIDE_STALE", 409)
     # 本地回答失敗時 egress 把回應原因碼改寫為 LOCAL_UNAVAILABLE，使用者只看得到它；雜湊與類別仍嚴格核對。
     # 名單無法讀取的警示另由 source=RULES 的標示帶給前端，不依賴原因碼（design D2）。
-    seen = {result.reason_code, "LOCAL_UNAVAILABLE"}
+    # 高危路由（=設定的處置）為 LOCAL 才可能被改寫，BLOCK 模式不收別名。
+    seen = {result.reason_code} | ({"LOCAL_UNAVAILABLE"} if result.route == "LOCAL" else set())
     if override.acknowledged_reason not in seen or not set(result.categories) <= set(
         override.acknowledged_categories
     ):
