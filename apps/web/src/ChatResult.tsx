@@ -29,6 +29,10 @@ export default function ChatResult({ message, result }: { message: string; resul
       <span>{route}</span>
     </div>
     <p className="reason">{REASONS[result.reason_code]}</p>
+    {result.thinking && <details className="thinking">
+      <summary>思考過程</summary>
+      <div className="thinking-body">{result.thinking}</div>
+    </details>}
     {result.answer !== null && <div className="answer">{result.answer}</div>}
     {result.sources.length > 0 && <div className="sources">
       <p>來源</p>

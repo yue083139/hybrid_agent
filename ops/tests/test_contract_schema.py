@@ -190,7 +190,13 @@ LOCAL_CHAT = {**OK_CHAT, "route": "LOCAL", "requested_provider": "ollama"}
     "instance",
     [
         {**OK_CHAT, "thinking": "合成思考"},
-        {**OK_CHAT, "route": "CLOUD_MASKED", "level": "SENSITIVE", "reason_code": "MASKED", "thinking": "合成思考"},
+        {
+            **OK_CHAT,
+            "route": "CLOUD_MASKED",
+            "level": "SENSITIVE",
+            "reason_code": "MASKED",
+            "thinking": "合成思考",
+        },
         {**OK_CHAT, "level": "HIGH_RISK", "route": "BLOCK", "answer": None, "thinking": "合成思考"},
         {**LOCAL_CHAT, "thinking": "思" * 32001},
         {**LOCAL_CHAT, "thinking": 123},

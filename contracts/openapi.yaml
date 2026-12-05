@@ -1,3 +1,4 @@
+# local-thinking-fold：ChatResponse 新增選填 thinking（只在 route=LOCAL 可為字串、上限 32000 字），待負責人批准；未批准前不得合入。
 # chat-history-persistence：負責人 2026-10-10 原話「批准 v0.2 契約草案」，新增會話入口及固定錯誤。
 # hybrid_agent gateway 對外介面契約 v0.4（ChatResponse 增加雲端搜尋引用來源 sources）
 # 負責人2026-10-05原話「批准」：批准 cloud-web-search/contract-delta.md 的五項差異。
@@ -838,6 +839,8 @@ components:
           then: { properties: { route: { enum: [LOCAL, BLOCK] } } }
         - if: { properties: { route: { enum: [LOCAL, BLOCK] } } }
           then: { properties: { sources: { maxItems: 0 } } }
+        - if: { properties: { route: { enum: [CLOUD, CLOUD_MASKED, BLOCK] } } }
+          then: { properties: { thinking: { type: "null" } } }
       properties:
         answer:
           type: [string, "null"]
@@ -853,6 +856,10 @@ components:
           maxItems: 20
           items: { $ref: "#/components/schemas/Source" }
           description: 雲端搜尋引用來源；非雲端路由為空陣列，不做占位符還原
+        thinking:
+          type: [string, "null"]
+          maxLength: 32000
+          description: 本地模型的思考過程，只在 route=LOCAL 時可為字串；超過上限由 gateway 截斷；永不出境、不入日誌
     Source:
       type: object
       additionalProperties: false

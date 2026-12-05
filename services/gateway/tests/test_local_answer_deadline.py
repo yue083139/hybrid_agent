@@ -16,7 +16,7 @@ from hybrid_gateway.api import conversations
 from hybrid_gateway.history import ConversationStore
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.models import ClassifyResponse
-from hybrid_gateway.ollama_client import OllamaClient
+from hybrid_gateway.ollama_client import LocalAnswer, OllamaClient
 from hybrid_gateway.risk import Decision
 
 
@@ -68,7 +68,7 @@ def test_local_generation_outlives_conversation_deadline(setup, monkeypatch, pro
 
     async def local_answer(*args):
         await asyncio.sleep(0.03)
-        return "合成長回答"
+        return LocalAnswer("合成長回答", None)
 
     monkeypatch.setattr(conversations.asyncio, "timeout", short_deadline)
     monkeypatch.setattr(conversations, "prepare_context", prepared)

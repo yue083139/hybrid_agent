@@ -4,6 +4,7 @@ import json
 import pytest
 
 from hybrid_gateway.models import Target
+from hybrid_gateway.ollama_client import LocalAnswer
 from hybrid_gateway.providers import ProviderAnswer
 from hybrid_gateway.risk import chunks, classify
 
@@ -21,7 +22,7 @@ class FakeLocal:
         return json.dumps(self.verdict)
 
     async def answer(self, message, model=None):
-        return "本地回答"
+        return LocalAnswer("本地回答", None)
 
 
 @pytest.mark.parametrize(

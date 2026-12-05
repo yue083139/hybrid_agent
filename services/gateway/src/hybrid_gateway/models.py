@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Provider = Literal["openai", "gemini", "anthropic", "ollama"]
 CloudProvider = Literal["openai", "gemini", "anthropic"]
@@ -81,10 +81,32 @@ class Source(StrictModel):
     title: Annotated[str, Field(min_length=1, max_length=300)]
 
 
+THINKING_LIMIT = 32000
+
+
+def clip_thinking(value) -> str | None:
+    # 只截不擋：超長思考若在驗證時才擋，ValidationError 會把原值開頭寫進例外訊息與日誌。
+    if not isinstance(value, str) or not value:
+        return None
+    return value[:THINKING_LIMIT]
+
+
 class ChatResponse(ClassifyResponse):
     answer: str | None
     requested_provider: Provider
     sources: Annotated[list[Source], Field(max_length=20)]
+    thinking: str | None = None
+
+    @field_validator("thinking", mode="before")
+    @classmethod
+    def clip(cls, value):
+        return clip_thinking(value)
+
+    @model_validator(mode="after")
+    def thinking_only_local(self):
+        if self.route != "LOCAL":
+            self.thinking = None
+        return self
 
     @model_validator(mode="after")
     def local_routes_have_no_sources(self):

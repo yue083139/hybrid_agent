@@ -123,16 +123,21 @@ def test_model_normalizes_without_raising():
     base = {"level": "SAFE", "categories": [], "spans": [], "reason_code": "CLEAN", "sources": []}
     cloud = ChatResponse(**base, route="CLOUD", answer="合成", requested_provider="openai", thinking=THINKING)
     assert cloud.thinking is None
-    local = ChatResponse(**base, route="LOCAL", answer="合成", requested_provider="ollama", thinking="思" * 40000)
-    assert len(local.thinking) == 32000
-    legacy = ChatResponse(**base, route="LOCAL", answer="合成", requested_provider="ollama")
+    local = {**base, "route": "LOCAL", "answer": "合成", "requested_provider": "ollama"}
+    assert len(ChatResponse(**local, thinking="思" * 40000).thinking) == 32000
+    legacy = ChatResponse(**local)
     assert legacy.thinking is None
 
 
 def send(client, cid, revision, target, message):
     return client.post(
         f"/v1/conversations/{cid}/chat",
-        json={"request_id": str(uuid4()), "expected_revision": revision, "message": message, "target": target},
+        json={
+            "request_id": str(uuid4()),
+            "expected_revision": revision,
+            "message": message,
+            "target": target,
+        },
     )
 
 

@@ -67,11 +67,13 @@ async def probe_capabilities(provider: str, model: str, *, vault=None) -> dict:
 async def dispatch(decision: Decision, original: str, target: Target, client: OllamaClient, *, vault=None):
     result = decision.result.model_copy(deep=True)
     answer = None
+    thinking = None
     sources = []
     if target.provider == "ollama" or result.level == "HIGH_RISK":
         if result.level != "HIGH_RISK" or result.route != "BLOCK":
             try:
-                answer = await client.answer(original, target.model if target.provider == "ollama" else None)
+                local = await client.answer(original, target.model if target.provider == "ollama" else None)
+                answer, thinking = local.text, local.thinking
                 result.route = "LOCAL"
             except Exception:
                 result.route = "BLOCK"
@@ -105,5 +107,9 @@ async def dispatch(decision: Decision, original: str, target: Target, client: Ol
         result.route = "BLOCK"
         result.reason_code = "UNMATCHED"
     return ChatResponse(
-        **result.model_dump(), answer=answer, requested_provider=target.provider, sources=sources
+        **result.model_dump(),
+        answer=answer,
+        requested_provider=target.provider,
+        sources=sources,
+        thinking=thinking,
     )
