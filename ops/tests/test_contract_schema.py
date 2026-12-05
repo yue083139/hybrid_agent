@@ -120,12 +120,14 @@ def test_cloud_metadata_contract_accepts_all_cloud_providers(provider):
         "ProviderModels",
         {
             "provider": provider,
-            "models": [{
-                "id": "synthetic-model",
-                "tier": "other",
-                "supported_reasoning_efforts": [],
-                "default_reasoning_effort": None,
-            }],
+            "models": [
+                {
+                    "id": "synthetic-model",
+                    "tier": "other",
+                    "supported_reasoning_efforts": [],
+                    "default_reasoning_effort": None,
+                }
+            ],
         },
     )
     assert valid("ProviderConnection", {"provider": provider, "connected": True})
@@ -199,7 +201,10 @@ TARGET = {"provider": "openai", "model": "m"}
         ("Mark", {"start": 0, "end": 2, "action": "SEND"}),
         ("ChatRequest", {"message": "hi", "target": TARGET, "override": {**OVERRIDE, "content_sha256": "x"}}),
         ("ChatRequest", {"message": "hi", "target": TARGET, "override": {**OVERRIDE, "note": "原文"}}),
-        ("ChatRequest", {"message": "hi", "target": TARGET, "marks": [{"start": 0, "end": 1, "action": "MASK"}] * 201}),
+        (
+            "ChatRequest",
+            {"message": "hi", "target": TARGET, "marks": [{"start": 0, "end": 1, "action": "MASK"}] * 201},
+        ),
         ("Rule", {"id": "0" * 32, "list": "allow", "text": "x", "created_at": "2026-12-05T00:00:00Z"}),
         ("RuleCreate", {"list": "allow", "text": "兩行\n文字"}),
         ("RuleCreate", {"list": "regex", "text": "鳳凰計畫"}),
@@ -241,7 +246,13 @@ def test_block_review_contract_rejects(schema, instance):
         ),
         (
             "ChatResponse",
-            {**OK_CHAT, "level": "HIGH_RISK", "route": "BLOCK", "answer": None, "reason_code": "RULES_UNAVAILABLE"},
+            {
+                **OK_CHAT,
+                "level": "HIGH_RISK",
+                "route": "BLOCK",
+                "answer": None,
+                "reason_code": "RULES_UNAVAILABLE",
+            },
         ),
         (
             "ChatRequest",
@@ -253,10 +264,24 @@ def test_block_review_contract_rejects(schema, instance):
             },
         ),
         ("RuleCreate", {"list": "deny", "text": "鳳凰計畫"}),
-        ("RuleList", {"rules": [{"id": "a" * 32, "list": "mask", "text": "王小明", "created_at": "2026-12-05T00:00:00Z"}]}),
+        (
+            "RuleList",
+            {
+                "rules": [
+                    {"id": "a" * 32, "list": "mask", "text": "王小明", "created_at": "2026-12-05T00:00:00Z"}
+                ]
+            },
+        ),
         ("ErrorBody", {"code": "RULES_UNAVAILABLE"}),
     ],
-    ids=["override-response", "rules-unavailable", "chat-marks-override", "rule-create", "rule-list", "rules-error"],
+    ids=[
+        "override-response",
+        "rules-unavailable",
+        "chat-marks-override",
+        "rule-create",
+        "rule-list",
+        "rules-error",
+    ],
 )
 def test_block_review_contract_accepts(schema, instance):
     assert valid(schema, instance)
