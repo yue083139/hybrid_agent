@@ -1,6 +1,7 @@
 """會話路徑的標記傳播、覆寫排除未出境輪次與合併後核對；只用合成字詞，假雲端記錄收到的上下文。"""
 
 import json
+import logging
 import re
 from uuid import uuid4
 
@@ -257,3 +258,20 @@ def test_current_mark_literal_masks_earlier_rows(stack):
     session.send("王小明是誰")
     session.send("王小明請假", marks=[{"start": 0, "end": 3, "action": "MASK"}])
     assert len(sent) == 2 and "王小明" in sent[0] and "王小明" not in sent[1]
+
+
+def test_conversation_override_audited_even_when_provider_fails(stack, caplog, monkeypatch):
+    session, _, _, vault = stack
+
+    async def failing(provider, model, message, secret, **kwargs):
+        raise RuntimeError("合成供應商故障")
+
+    monkeypatch.setattr(egress, "call_provider", failing)
+    caplog.set_level(logging.INFO)
+    vault.add_rule("deny", "鳳凰計畫")
+    message = "鳳凰計畫的簡介"
+    blocked, _ = session.send(message)
+    failed, _ = session.send(message, override=ack(message, "USER_BLOCK", result(blocked)["categories"]))
+    assert failed.status_code == 502 and failed.json() == {"code": "PROVIDER_ERROR"}
+    assert "override=true" in caplog.text and "original_reason=USER_BLOCK" in caplog.text
+    assert "鳳凰計畫" not in caplog.text

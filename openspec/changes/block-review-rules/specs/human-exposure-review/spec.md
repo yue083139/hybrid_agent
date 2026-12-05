@@ -93,3 +93,7 @@
 #### Scenario: 覆寫日誌不含原文
 - **WHEN** 含「鳳凰計畫」的請求經有效覆寫送出
 - **THEN** 日誌 MUST 含 `override=true` 與原原因碼，MUST NOT 含「鳳凰計畫」
+
+#### Scenario: 供應商失敗仍留稽核
+- **WHEN** 有效覆寫的請求已交給雲端轉接器，供應商回錯（502 `PROVIDER_ERROR`）
+- **THEN** 日誌 MUST 仍含該次 `override=true` 與原原因碼；稽核行 MUST 在出境前寫出，不得依賴出境成功

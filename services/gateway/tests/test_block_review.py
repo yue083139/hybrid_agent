@@ -478,6 +478,24 @@ def test_override_audit_log_has_only_allowed_fields(stack, caplog):
     assert "鳳凰計畫" not in caplog.text and value["content_sha256"] not in caplog.text
 
 
+def test_override_audited_even_when_provider_fails(stack, caplog, monkeypatch):
+    from hybrid_gateway import egress
+
+    async def failing(provider, model, message, secret, **kwargs):
+        raise RuntimeError("合成供應商故障")
+
+    monkeypatch.setattr(egress, "call_provider", failing)
+    caplog.set_level(logging.INFO)
+    client, _, _, vault = stack
+    vault.add_rule("deny", "鳳凰計畫")
+    message = "幫我潤飾鳳凰計畫的簡介"
+    response = chat(client, message, override=ack(message, "USER_BLOCK"))
+    # 內容已交給雲端轉接器，即使供應商回錯也必須留下覆寫稽核。
+    assert response.status_code == 502 and response.json() == {"code": "PROVIDER_ERROR"}
+    assert "override=true" in caplog.text and "original_reason=USER_BLOCK" in caplog.text
+    assert "鳳凰計畫" not in caplog.text
+
+
 def test_override_accepts_local_unavailable_alias(stack):
     client, sent, state, _ = stack
     state["down"] = state["local_down"] = True

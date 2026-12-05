@@ -171,12 +171,22 @@ def create_app(
             )
         except OverrideRejected as e:
             return JSONResponse({"code": e.code}, status_code=e.status)
+        request_id = secrets.token_hex(8)
+        log = logging.getLogger("hybrid_gateway.request")
+        if overridden:
+            # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
+            # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
+            log.info(
+                "id=%s override=true original_reason=%s categories=%s route=%s",
+                request_id,
+                original_reason,
+                ",".join(decision.result.categories),
+                decision.result.route,
+            )
         try:
             result = await dispatch(decision, body.message, body.target, ollama, vault=app.state.vault)
         except DispatchFailure as e:
             return JSONResponse({"code": e.code}, status_code=e.status)
-        request_id = secrets.token_hex(8)
-        log = logging.getLogger("hybrid_gateway.request")
         log.info(
             "id=%s level=%s categories=%s reason_code=%s route=%s",
             request_id,
@@ -185,15 +195,6 @@ def create_app(
             result.reason_code,
             result.route,
         )
-        if overridden:
-            # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
-            log.info(
-                "id=%s override=true original_reason=%s categories=%s route=%s",
-                request_id,
-                original_reason,
-                ",".join(result.categories),
-                result.route,
-            )
         return result
 
     @app.get("/healthz")

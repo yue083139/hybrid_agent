@@ -135,6 +135,16 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                 raise
             await store.start(conversation_id, work.token)
             started = True
+            if prepared.overridden:
+                # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
+                # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
+                logging.getLogger("hybrid_gateway.request").info(
+                    "id=%s override=true original_reason=%s categories=%s route=%s",
+                    secrets.token_hex(8),
+                    prepared.original_reason,
+                    ",".join(prepared.decision.result.categories),
+                    prepared.decision.result.route,
+                )
             try:
 
                 async def generate():
@@ -165,15 +175,6 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                 raise
             result.spans = prepared.current_spans
             result.highlights = prepared.current_highlights
-            if prepared.overridden:
-                # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
-                logging.getLogger("hybrid_gateway.request").info(
-                    "id=%s override=true original_reason=%s categories=%s route=%s",
-                    secrets.token_hex(8),
-                    prepared.original_reason,
-                    ",".join(result.categories),
-                    result.route,
-                )
             completed = await store.complete(conversation_id, work.token, result, prepared.usage)
             return ConversationChatResponse(
                 conversation_id=completed.conversation.id,
