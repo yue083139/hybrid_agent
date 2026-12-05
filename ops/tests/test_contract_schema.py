@@ -308,3 +308,41 @@ def test_chat_paths_use_unprocessable_body():
     assert conversation["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/ChatUnprocessableBody"
     }
+
+
+LOCAL_CHAT = {**OK_CHAT, "route": "LOCAL", "requested_provider": "ollama"}
+
+
+@pytest.mark.parametrize(
+    "instance",
+    [
+        {**OK_CHAT, "thinking": "合成思考"},
+        {
+            **OK_CHAT,
+            "route": "CLOUD_MASKED",
+            "level": "SENSITIVE",
+            "reason_code": "MASKED",
+            "thinking": "合成思考",
+        },
+        {**OK_CHAT, "level": "HIGH_RISK", "route": "BLOCK", "answer": None, "thinking": "合成思考"},
+        {**LOCAL_CHAT, "thinking": "思" * 32001},
+        {**LOCAL_CHAT, "thinking": 123},
+    ],
+    ids=["cloud-thinking", "masked-thinking", "block-thinking", "too-long", "not-string"],
+)
+def test_chat_thinking_contract_rejects(instance):
+    assert not valid("ChatResponse", instance)
+
+
+@pytest.mark.parametrize(
+    "instance",
+    [
+        {**LOCAL_CHAT, "thinking": "思" * 32000},
+        {**LOCAL_CHAT, "thinking": None},
+        LOCAL_CHAT,
+        {**OK_CHAT, "thinking": None},
+    ],
+    ids=["local-max", "local-null", "local-absent", "cloud-null"],
+)
+def test_chat_thinking_contract_accepts(instance):
+    assert valid("ChatResponse", instance)

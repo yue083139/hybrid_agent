@@ -1,0 +1,7 @@
+version {'version': '0.40.21'}
+status {'cloud': {'disabled': True, 'source': 'env'}}
+capabilities qwen3:4b ['completion', 'tools', 'thinking']
+think=False: thinking_chars=0 content_chars=1321
+think=None: thinking_chars=787 content_chars=131
+think=True: thinking_chars=2425 content_chars=26
+non-thinking model think=True: 400 {"error":"\"bge-m3\" does not support thinking"}

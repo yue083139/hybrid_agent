@@ -1,11 +1,19 @@
 """本地 Ollama：不追蹤轉址、不採環境代理，不將回應或例外寫入日誌。"""
 
 import asyncio
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 import httpx
 
 from hybrid_gateway.classifier_prompt import OUTPUT_SCHEMA, build_request, parse_output
+from hybrid_gateway.models import clip_thinking
+
+
+@dataclass(frozen=True)
+class LocalAnswer:
+    text: str
+    thinking: str | None
 
 
 class ModelFailure(Exception):
@@ -99,16 +107,17 @@ class OllamaClient:
         except Exception:
             self.ready = False
 
-    async def answer(self, message: str, model: str | None = None) -> str:
+    async def answer(self, message: str, model: str | None = None) -> LocalAnswer:
+        # 不帶 think：think:false 時思考型模型仍推理並混入正文；think:true 對不支援思考的模型回 400。
         data = await self._call(
             {
                 "model": model or self.model,
                 "messages": [{"role": "user", "content": message}],
                 "stream": False,
-                "think": False,
                 "keep_alive": -1,
                 "options": {"num_ctx": 16384},
             },
             read_timeout=None,
         )
-        return data["message"]["content"]
+        message = data["message"]
+        return LocalAnswer(text=message["content"], thinking=clip_thinking(message.get("thinking")))

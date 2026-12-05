@@ -9,6 +9,7 @@ import yaml
 
 from hybrid_gateway import egress, risk
 from hybrid_gateway.models import Target
+from hybrid_gateway.ollama_client import LocalAnswer
 
 
 class Local:
@@ -29,7 +30,7 @@ class Local:
         )
 
     async def answer(self, message, model=None):
-        return "本地合成回答"
+        return LocalAnswer("本地合成回答", None)
 
 
 @pytest.mark.parametrize("action", ["BLOCK", "LOCAL"])

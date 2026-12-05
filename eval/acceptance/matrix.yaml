@@ -330,3 +330,13 @@ rows:
     守門: services/gateway/tests/test_block_review.py（計畫新增）；services/gateway/tests/test_exposure_rules.py（計畫新增）
     狀態: uncovered
     卡: block-review-rules
+  - id: M-094
+    聲明: 本地回答的思考與正文分欄；ChatResponse.thinking 只在 LOCAL 路由可為字串、上限 32000 字，雲端與拒絕路由為 null
+    守門: services/gateway/tests/test_local_thinking.py；ops/tests/test_contract_schema.py
+    狀態: covered
+    卡: local-thinking-fold
+  - id: M-095
+    聲明: 本地思考不進後續輪次上下文、不經雲端轉接器、不入日誌；介面以預設收合的「思考過程」純文字呈現
+    守門: services/gateway/tests/test_local_thinking.py；apps/web/src/Thinking.test.tsx
+    狀態: covered
+    卡: local-thinking-fold

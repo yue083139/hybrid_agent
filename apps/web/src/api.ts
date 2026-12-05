@@ -34,6 +34,7 @@ export interface ChatResponse {
   route: "CLOUD" | "CLOUD_MASKED" | "LOCAL" | "BLOCK";
   requested_provider: CloudProvider | "ollama";
   sources: Source[];
+  thinking: string | null;
 }
 export interface Settings { high_risk_action: "LOCAL" | "BLOCK"; classifier_model: string }
 export interface KeyStatus { provider: CloudProvider; configured: boolean; last4: string | null; updated_at: string | null }
@@ -82,6 +83,8 @@ export function parseChat(value: unknown): ChatResponse {
   if (level === "SENSITIVE" && route === "CLOUD") throw invalid();
   if (route === "BLOCK" && v.answer !== null) throw invalid();
   if ((route === "CLOUD" || route === "CLOUD_MASKED") && typeof v.answer !== "string") throw invalid();
+  const thinking = v.thinking ?? null;
+  if (!(thinking === null || typeof thinking === "string") || (thinking !== null && route !== "LOCAL")) throw invalid();
   const range = (item: Record<string, unknown>) => {
     if (!Number.isInteger(item.start) || !Number.isInteger(item.end) || (item.start as number) < 0 || (item.end as number) <= (item.start as number)) throw invalid();
     return { start: item.start as number, end: item.end as number };
@@ -98,7 +101,7 @@ export function parseChat(value: unknown): ChatResponse {
     return { ...range(item), kind: member(item.kind, HIGHLIGHT_KINDS), source: member(item.source, HIGHLIGHT_SOURCES) };
   });
   return {
-    answer: v.answer, level, route, requested_provider: provider, spans, highlights, sources: parseSources(v.sources, route),
+    answer: v.answer, level, route, requested_provider: provider, spans, highlights, sources: parseSources(v.sources, route), thinking,
     categories: v.categories.map((c) => member(c, Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[])),
     reason_code: member(v.reason_code, Object.keys(REASONS) as (keyof typeof REASONS)[]),
   };

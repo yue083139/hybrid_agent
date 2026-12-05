@@ -14,6 +14,7 @@ from hybrid_gateway.conversation_context import prepare_context
 from hybrid_gateway.conversation_models import ContextUsage, ConversationChat
 from hybrid_gateway.history import ConversationStore
 from hybrid_gateway.models import ChatResponse, Target
+from hybrid_gateway.ollama_client import LocalAnswer
 from hybrid_gateway.providers import ProviderAnswer
 
 
@@ -33,7 +34,7 @@ class Local:
         )
 
     async def answer(self, *args):
-        return "本機答案"
+        return LocalAnswer("本機答案", None)
 
 
 async def history(messages):
