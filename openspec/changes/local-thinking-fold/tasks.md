@@ -14,7 +14,8 @@
 - [x] 2.5 矩陣新增 M-087、M-088。
 
 ## 3 驗證與交付
-- [ ] 3.1 合併態全量 `make gate`，貼原樣輸出。
+- [x] 3.1 合併態全量 `make gate`，貼原樣輸出。
 - [x] 3.2 真棧實錄：`make dev` 下以合成問題問本地模型，確認思考收合、正文乾淨。
   - 2026-12-05：`make dev` 因本機 `vault.db` 已被 PR #36 分支升到 `user_version=1`，本分支（dev 基線）照設計拒用，未動使用者金鑰庫；改以 gateway 程式本體＋暫存金鑰庫對真本機 Ollama（qwen3:4b、雲端停用）實錄：`status 200 route LOCAL seconds 9.1`、`answer_chars 113 thinking_chars 769`、正文不以思考開頭。介面摺疊由 `Thinking.test.tsx` 守；負責人本機驗證需待 #36 合入、本分支解衝突後
-- [ ] 3.3 實作輪雙通道評審並收斂，回填 proposal 首屏。
+- [x] 3.3 實作輪雙通道評審並收斂，回填 proposal 首屏。
+  - 實作輪：紅隊 CLEARED（0 發現；變異實驗因權限未跑，以讀碼推論）、架構 CLEARED（0 發現）
