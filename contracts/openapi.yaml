@@ -1,4 +1,4 @@
-# local-thinking-fold：ChatResponse 新增選填 thinking（只在 route=LOCAL 可為字串、上限 32000 字），待負責人批准；未批准前不得合入。
+# local-thinking-fold：ChatResponse 新增選填 thinking（只在 route=LOCAL 可為字串、上限 32000 字），負責人 2026-12-05 於對話中原話「批准契約差異」。
 # chat-history-persistence：負責人 2026-10-10 原話「批准 v0.2 契約草案」，新增會話入口及固定錯誤。
 # hybrid_agent gateway 對外介面契約 v0.4（ChatResponse 增加雲端搜尋引用來源 sources）
 # 負責人2026-10-05原話「批准」：批准 cloud-web-search/contract-delta.md 的五項差異。

@@ -1,6 +1,6 @@
 # 本地回答思考過程分欄摺疊 v1.1
 
-檔位：S（`contracts/` 的 `ChatResponse` 新增欄位；本地回答進會話歷史，牽涉出境上下文）；主人：@yue083139；狀態：提案中。
+檔位：S（`contracts/` 的 `ChatResponse` 新增欄位；本地回答進會話歷史，牽涉出境上下文）；主人：@yue083139；狀態：實作完成；契約差異負責人 2026-12-05 對話原話「批准契約差異」。
 選了本地回答不帶 `think` 參數、讀 Ollama 的 `message.thinking` 分欄／代價是不支援思考的模型拿不到思考欄位／可被 `probes/results/ollama-thinking.txt` 證偽（三種 `think` 值的欄位落點）。
 選了 `ChatResponse.thinking` 選填欄位，只在 `route=LOCAL` 時可為字串，上限 32000 字／代價是契約變更需負責人批准、超長思考在 `OllamaClient.answer` 與模型驗證前各截一次、不拋例外／可被契約測試與 `test_local_thinking.py` 證偽。
 選了思考過程只存本機加密歷史、永不進會話上下文／代價是雲端後續輪次看不到本地推理／可被「下一輪雲端收到的上下文不含思考文字」測試證偽。
