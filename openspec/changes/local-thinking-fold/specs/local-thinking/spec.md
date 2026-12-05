@@ -1,4 +1,4 @@
-# 本地回答思考過程分欄摺疊 v1.0
+# 本地回答思考過程分欄摺疊 v1.1
 
 ## ADDED Requirements
 
@@ -22,7 +22,7 @@
 
 #### Scenario: 超長思考
 - **WHEN** 本地模型回傳 40000 字的思考
-- **THEN** 回應的 `thinking` 長度 MUST 為 32000
+- **THEN** 回應的 `thinking` 長度 MUST 為 32000，請求 MUST 正常完成（單則 200、會話輪次保存），日誌 MUST NOT 含思考內容
 
 ### Requirement: 思考過程不得出境、不得記錄於日誌
 本地回答的思考 MAY 隨會話輪次存入本機加密歷史，但 MUST NOT 進入任何後續輪次的上下文，MUST NOT 經任何雲端轉接器送出，MUST NOT 出現在日誌。

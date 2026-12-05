@@ -297,7 +297,7 @@ rows:
     卡: dev-environment-doctor
   - id: M-087
     聲明: 本地回答的思考與正文分欄；ChatResponse.thinking 只在 LOCAL 路由可為字串、上限 32000 字，雲端與拒絕路由為 null
-    守門: services/gateway/tests/test_local_thinking.py；ops/tests/test_contract_schema.py；probes/ollama_thinking_probe.py
+    守門: services/gateway/tests/test_local_thinking.py；ops/tests/test_contract_schema.py
     狀態: uncovered
     卡: local-thinking-fold
   - id: M-088

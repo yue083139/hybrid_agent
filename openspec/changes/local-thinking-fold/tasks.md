@@ -1,7 +1,8 @@
-# 本地回答思考過程分欄摺疊 v1.0
+# 本地回答思考過程分欄摺疊 v1.1
 
 ## 1 提案與驗收
-- [ ] 1.1 提案輪雙通道（紅隊＋架構）派單並收斂；負責人批准 `contracts/openapi.yaml` 差異。
+- [ ] 1.1 提案輪雙通道（紅隊＋架構）派單並收斂；負責人批准 `contracts/openapi.yaml` 差異（檔頭版本與批准註記同批改）。
+  - 提案輪：紅隊 CLEARED（1M 截斷落點）、架構 CLEARED（3m）；藥方落 v1.1，交開方 agent 定點回驗
 - [ ] 1.2 先寫永久驗收（`services/gateway/tests/test_local_thinking.py`、契約測試、`apps/web/src/Thinking.test.tsx`），記錄原碼紅燈。
 
 ## 2 實作
