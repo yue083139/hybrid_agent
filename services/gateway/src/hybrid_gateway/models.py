@@ -30,7 +30,11 @@ Reason = Literal[
     "UNMATCHED",
     "INPUT_TOO_LONG",
     "LOCAL_UNAVAILABLE",
+    "USER_BLOCK",
+    "RULES_UNAVAILABLE",
+    "USER_OVERRIDE",
 ]
+CREDENTIAL_PHRASE = "我確認送出憑證"
 
 
 class StrictModel(BaseModel):
@@ -52,9 +56,40 @@ class Target(StrictModel):
         return self
 
 
+class Mark(StrictModel):
+    start: int = Field(ge=0)
+    end: int = Field(ge=1)
+    action: Literal["MASK", "BLOCK", "ALLOW"]
+
+
+class Override(StrictModel):
+    content_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    acknowledged_reason: Reason
+    acknowledged_categories: Annotated[list[Category], Field(max_length=5)]
+    credential_phrase: Annotated[str, Field(max_length=32)] | None = None
+
+
+def check_marks(message: str, marks: list[Mark]):
+    # 碼位計（契約 N12）；重疊無法定義優先序，一律拒收。
+    previous = 0
+    for mark in sorted(marks, key=lambda m: (m.start, m.end)):
+        if mark.start >= mark.end or mark.end > len(message) or mark.start < previous:
+            raise ValueError("標記範圍不合法")
+        previous = mark.end
+
+
 class ChatRequest(StrictModel):
     message: Annotated[str, Field(min_length=1)]
     target: Target
+    marks: Annotated[list[Mark], Field(max_length=200)] = []
+    override: Override | None = None
+
+    @model_validator(mode="after")
+    def valid_review(self):
+        check_marks(self.message, self.marks)
+        if self.override is not None and self.target.provider == "ollama":
+            raise ValueError("本地模型不需覆寫")
+        return self
 
 
 class ClassifyRequest(StrictModel):
@@ -64,13 +99,42 @@ class ClassifyRequest(StrictModel):
 class Span(StrictModel):
     start: int = Field(ge=0)
     end: int = Field(ge=1)
-    type: Literal["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD"]
+    type: Literal[
+        "TW_NATIONAL_ID",
+        "MOBILE_PHONE",
+        "EMAIL",
+        "CREDIT_CARD",
+        "TAX_ID",
+        "API_KEY",
+        "PASSWORD",
+        "USER_MASK",
+        "USER_BLOCK",
+    ]
+
+
+class Highlight(StrictModel):
+    start: int = Field(ge=0)
+    end: int = Field(ge=1)
+    kind: Literal["BLOCK", "MASK", "ALLOW"]
+    source: Literal[
+        "RULE",
+        "SEMANTIC",
+        "INJECTION",
+        "DENY_LIST",
+        "MASK_LIST",
+        "ALLOW_LIST",
+        "USER_MARK",
+        "MODEL_CHUNK",
+        "RULES",
+        "HISTORY",
+    ]
 
 
 class ClassifyResponse(StrictModel):
     level: Level
     categories: list[Category]
     spans: list[Span]
+    highlights: list[Highlight] = []
     reason_code: Reason
     route: Route
 

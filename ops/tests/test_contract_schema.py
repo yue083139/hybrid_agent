@@ -21,6 +21,7 @@ OK_CHAT = {
     "level": "SAFE",
     "categories": [],
     "spans": [],
+    "highlights": [],
     "reason_code": "CLEAN",
     "route": "CLOUD",
     "requested_provider": "openai",
@@ -119,12 +120,14 @@ def test_cloud_metadata_contract_accepts_all_cloud_providers(provider):
         "ProviderModels",
         {
             "provider": provider,
-            "models": [{
-                "id": "synthetic-model",
-                "tier": "other",
-                "supported_reasoning_efforts": [],
-                "default_reasoning_effort": None,
-            }],
+            "models": [
+                {
+                    "id": "synthetic-model",
+                    "tier": "other",
+                    "supported_reasoning_efforts": [],
+                    "default_reasoning_effort": None,
+                }
+            ],
         },
     )
     assert valid("ProviderConnection", {"provider": provider, "connected": True})
@@ -181,6 +184,130 @@ def test_chat_sources_contract_accepts(url):
             "sources": [{"url": url, "title": "長" * 300}],
         },
     )
+
+
+HASH = "0" * 64
+OVERRIDE = {"content_sha256": HASH, "acknowledged_reason": "MODEL_FLAGGED", "acknowledged_categories": []}
+TARGET = {"provider": "openai", "model": "m"}
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance"),
+    [
+        ("ChatResponse", {k: v for k, v in OK_CHAT.items() if k != "highlights"}),
+        ("Highlight", {"start": 0, "end": 2, "kind": "BLOCK", "source": "DENY_LIST", "text": "鳳凰"}),
+        ("Highlight", {"start": 0, "end": 2, "kind": "RED", "source": "RULE"}),
+        ("Mark", {"start": 0, "end": 2, "action": "MASK", "text": "王小明"}),
+        ("Mark", {"start": 0, "end": 2, "action": "SEND"}),
+        ("ChatRequest", {"message": "hi", "target": TARGET, "override": {**OVERRIDE, "content_sha256": "x"}}),
+        ("ChatRequest", {"message": "hi", "target": TARGET, "override": {**OVERRIDE, "note": "原文"}}),
+        (
+            "ChatRequest",
+            {"message": "hi", "target": TARGET, "marks": [{"start": 0, "end": 1, "action": "MASK"}] * 201},
+        ),
+        ("Rule", {"id": "0" * 32, "list": "allow", "text": "x", "created_at": "2026-12-05T00:00:00Z"}),
+        ("RuleCreate", {"list": "allow", "text": "兩行\n文字"}),
+        ("RuleCreate", {"list": "regex", "text": "鳳凰計畫"}),
+        ("ErrorBody", {"code": "OVERRIDE_STALE", "detail": "類別不符"}),
+    ],
+    ids=[
+        "chat-missing-highlights",
+        "highlight-with-text",
+        "highlight-bad-kind",
+        "mark-with-text",
+        "mark-bad-action",
+        "override-bad-hash",
+        "override-extra-field",
+        "too-many-marks",
+        "rule-too-short",
+        "rule-newline",
+        "rule-bad-list",
+        "error-with-detail",
+    ],
+)
+def test_block_review_contract_rejects(schema, instance):
+    assert not valid(schema, instance)
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance"),
+    [
+        (
+            "ChatResponse",
+            {
+                **OK_CHAT,
+                "level": "SENSITIVE",
+                "route": "CLOUD_MASKED",
+                "reason_code": "USER_OVERRIDE",
+                "categories": ["CONTRACT"],
+                "spans": [{"start": 0, "end": 4, "type": "USER_BLOCK"}],
+                "highlights": [{"start": 0, "end": 4, "kind": "BLOCK", "source": "DENY_LIST"}],
+            },
+        ),
+        (
+            "ChatResponse",
+            {
+                **OK_CHAT,
+                "level": "HIGH_RISK",
+                "route": "BLOCK",
+                "answer": None,
+                "reason_code": "RULES_UNAVAILABLE",
+            },
+        ),
+        (
+            "ChatRequest",
+            {
+                "message": "王小明請假",
+                "target": TARGET,
+                "marks": [{"start": 0, "end": 3, "action": "MASK"}],
+                "override": {**OVERRIDE, "credential_phrase": "我確認送出憑證"},
+            },
+        ),
+        ("RuleCreate", {"list": "deny", "text": "鳳凰計畫"}),
+        (
+            "RuleList",
+            {
+                "rules": [
+                    {"id": "a" * 32, "list": "mask", "text": "王小明", "created_at": "2026-12-05T00:00:00Z"}
+                ]
+            },
+        ),
+        ("ErrorBody", {"code": "RULES_UNAVAILABLE"}),
+    ],
+    ids=[
+        "override-response",
+        "rules-unavailable",
+        "chat-marks-override",
+        "rule-create",
+        "rule-list",
+        "rules-error",
+    ],
+)
+def test_block_review_contract_accepts(schema, instance):
+    assert valid(schema, instance)
+
+
+@pytest.mark.parametrize(
+    ("instance", "ok"),
+    [
+        ({"code": "OVERRIDE_CONFIRMATION_REQUIRED"}, True),
+        ({"detail": [{"loc": ["body", "message"], "type": "missing"}]}, True),
+        ({"code": "OVERRIDE_STALE"}, False),
+        ({"code": "OVERRIDE_CONFIRMATION_REQUIRED", "message": "合成"}, False),
+        ({"code": "OVERRIDE_CONFIRMATION_REQUIRED", "detail": []}, False),
+    ],
+)
+def test_chat_unprocessable_body(instance, ok):
+    assert valid("ChatUnprocessableBody", instance) is ok
+
+
+def test_chat_paths_use_unprocessable_body():
+    chat = DOC["paths"]["/v1/chat"]["post"]["responses"]["422"]
+    conversation = DOC["paths"]["/v1/conversations/{conversation_id}/chat"]["post"]["responses"]["422"]
+    assert chat == {"$ref": "#/components/responses/ChatUnprocessable"}
+    assert conversation["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ChatUnprocessableBody"
+    }
 
 
 LOCAL_CHAT = {**OK_CHAT, "route": "LOCAL", "requested_provider": "ollama"}

@@ -71,6 +71,25 @@ def rule_hits(text: str) -> list[str]:
     return [code for code, rx in _RULES_RE.items() if rx.search(t)]
 
 
+def rule_spans(text: str) -> list[tuple[int, int]]:
+    """注入特徵命中的原文範圍；判定仍以 rule_hits 為準，逐字正規化找不到位置時退為整則。"""
+    if not rule_hits(text):
+        return []
+    pieces, index = [], []
+    for position, char in enumerate(text):
+        piece = "" if unicodedata.category(char) == "Cf" else unicodedata.normalize("NFKC", char).lower()
+        pieces.append(piece)
+        index.extend([position] * len(piece))
+    folded = "".join(pieces)
+    spans = [
+        (index[m.start()], index[m.end() - 1] + 1)
+        for rx in _RULES_RE.values()
+        for m in rx.finditer(folded)
+        if m.end() > m.start()
+    ]
+    return spans or [(0, len(text))]
+
+
 def build_detect_request(text: str) -> DetectRequest:
     # 標記與分類請求各自獨立產生；text 須為與分類器同一份規則層遮罩後文字（design D2）
     marker = secrets.token_hex(8)

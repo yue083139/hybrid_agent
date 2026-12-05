@@ -11,7 +11,7 @@
 - [x] 2.3 思考不進上下文、不記日誌的負例（D3）。
 - [x] 2.4 前端 `parseChat` 驗證與 `ChatResult` 摺疊區塊、樣式（D4）。
   - 測試替身 `test_conversation_egress.py`、`test_merge_routing.py`、`test_semantic_rules.py`、`test_local_answer_deadline.py` 的假 `answer` 只改回傳型別為 `LocalAnswer`
-- [x] 2.5 矩陣新增 M-087、M-088。
+- [x] 2.5 矩陣新增 M-094、M-095（原擬 M-087、M-088，與 #36 撞號，合併 dev 時改號）。
 
 ## 3 驗證與交付
 - [x] 3.1 合併態全量 `make gate`，貼原樣輸出。

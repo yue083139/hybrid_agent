@@ -112,7 +112,7 @@ test("畸形末四碼不得回顯金鑰；可刪除已設定金鑰", async () =>
   vi.mocked(fetch).mockImplementation(async (url) => response(url === "/v1/settings" ? settings : { keys: keys.keys.map((k) => k.provider === "openai" ? { ...k, configured: true, last4: key } : k) }));
   render(<App />);
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
-  expect(await screen.findByText("回應格式不符契約，請稍後重試")).toBeInTheDocument();
+  expect(await within(screen.getByRole("region", { name: "供應商金鑰" })).findByText("回應格式不符契約，請稍後重試")).toBeInTheDocument();
   expect(document.body.innerHTML).not.toContain(key);
   vi.mocked(fetch).mockImplementation(async (url) => response(url === "/v1/settings" ? settings : { keys: keys.keys.map((k) => k.provider === "openai" ? { ...k, configured: true, last4: "0000" } : k) }));
   await userEvent.click(screen.getByRole("button", { name: "重新載入金鑰狀態" }));

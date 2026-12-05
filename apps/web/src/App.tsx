@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { errorText, jsonBody, parseChat, parseModels, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider, type ProviderModel } from "./api";
+import { errorText, jsonBody, parseChat, parseModels, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider, type Mark, type Override, type ProviderModel } from "./api";
+import { MarkEditor } from "./BlockReview";
 import ChatResult from "./ChatResult";
 import Conversations from "./Conversations";
 import SettingsPage from "./SettingsPage";
@@ -26,7 +27,10 @@ export default function App() {
   const cloudModelRef = useRef("");
   const [modelError, setModelError] = useState("");
   const [modelReload, setModelReload] = useState(0);
-  const [entries, setEntries] = useState<{ message: string; result?: ChatResponse; error?: string }[]>([]);
+  type Target = { provider: "ollama" | CloudProvider; model: string; reasoning_effort?: string };
+  const [entries, setEntries] = useState<{ message: string; marks: Mark[]; target: Target; result?: ChatResponse; error?: string }[]>([]);
+  const [marking, setMarking] = useState(false);
+  const [draftMarks, setDraftMarks] = useState<Mark[]>([]);
   const [busy, setBusy] = useState(false);
   const targetModel = provider === "ollama" ? model : cloudModel;
   const cloudSelectionReady = provider === "ollama" || Boolean(models?.some((item) => item.id === targetModel));
@@ -65,20 +69,27 @@ export default function App() {
   }
   async function send() {
     if (busy || !message.trim() || !targetModel || !cloudSelectionReady) return;
+    const selected = models?.find((item) => item.id === targetModel);
+    const target: Target = provider === "ollama"
+      ? { provider, model: targetModel }
+      : { provider, model: targetModel, ...(selected?.default_reasoning_effort ? { reasoning_effort: selected.default_reasoning_effort } : {}) };
     const text = message;
+    const marks = marking ? draftMarks : [];
+    setMessage(""); setMarking(false); setDraftMarks([]);
+    await dispatch(text, marks, target);
+  }
+  // 依標記重送與人工覆寫都另起一則，原判定保留在畫面上。
+  async function dispatch(text: string, marks: Mark[], target: Target, override?: Override) {
+    if (busy) return;
     const index = entries.length;
-    setMessage("");
     setBusy(true);
-    setEntries((previous) => [...previous, { message: text }]);
+    setEntries((previous) => [...previous, { message: text, marks, target }]);
     try {
-      const selected = models?.find((item) => item.id === targetModel);
-      const target = provider === "ollama"
-        ? { provider, model: targetModel }
-        : { provider, model: targetModel, ...(selected?.default_reasoning_effort ? { reasoning_effort: selected.default_reasoning_effort } : {}) };
-      const result = parseChat(await request("/v1/chat", jsonBody("POST", { message: text, target })));
-      setEntries((previous) => previous.map((entry, i) => i === index ? { message: text, result } : entry));
+      const body = { message: text, target, ...(marks.length ? { marks } : {}), ...(override ? { override } : {}) };
+      const result = parseChat(await request("/v1/chat", jsonBody("POST", body)));
+      setEntries((previous) => previous.map((entry, i) => i === index ? { ...entry, result } : entry));
     } catch (e) {
-      setEntries((previous) => previous.map((entry, i) => i === index ? { message: text, error: errorText(e) } : entry));
+      setEntries((previous) => previous.map((entry, i) => i === index ? { ...entry, error: errorText(e) } : entry));
     } finally { setBusy(false); }
   }
   return (
@@ -99,7 +110,7 @@ export default function App() {
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}
             {entries.map((entry, i) => <article className="panel" key={i} aria-label={`第 ${i + 1} 則訊息`}>
               <h2>你</h2>
-              {entry.result ? <ChatResult message={entry.message} result={entry.result} /> : <><p className="message">{entry.message}</p>{entry.error ? <p role="alert">{entry.error}</p> : <p role="status">正在等待 gateway…</p>}</>}
+              {entry.result ? <ChatResult message={entry.message} result={entry.result} review={{ judgedMarks: entry.marks, disabled: busy, onResend: (marks, override) => dispatch(entry.message, marks, entry.target, override) }} /> : <><p className="message">{entry.message}</p>{entry.error ? <p role="alert">{entry.error}</p> : <p role="status">正在等待 gateway…</p>}</>}
             </article>)}
           </div>
           <form className="composer panel" onSubmit={(e) => { e.preventDefault(); void send(); }}>
@@ -124,8 +135,9 @@ export default function App() {
               <button className="secondary" type="button" disabled={busy} onClick={reloadModels}>重新載入模型</button>
             </div>}
             <label htmlFor="message">訊息</label>
-            <textarea id="message" value={message} onChange={(e) => setMessage(e.target.value)} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
-            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="submit" disabled={busy || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
+            <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
+            {marking && message && <div className="mark-preview"><p className="muted">選取文字標記：黃色遮罩後出境、紅色整則不出境、綠色放行。</p><MarkEditor text={message} highlights={[]} spans={[]} marks={draftMarks} onChange={setDraftMarks} /></div>}
+            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={busy || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
           </form>
         </>}
       </main>

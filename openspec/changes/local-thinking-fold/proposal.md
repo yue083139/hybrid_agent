@@ -5,7 +5,7 @@
 選了 `ChatResponse.thinking` 選填欄位，只在 `route=LOCAL` 時可為字串，上限 32000 字／代價是契約變更需負責人批准、超長思考在 `OllamaClient.answer` 與模型驗證前各截一次、不拋例外／可被契約測試與 `test_local_thinking.py` 證偽。
 選了思考過程只存本機加密歷史、永不進會話上下文／代價是雲端後續輪次看不到本地推理／可被「下一輪雲端收到的上下文不含思考文字」測試證偽。
 選了前端以預設收合的「思考過程」區塊呈現在回答上方／代價是多一次點擊才看得到推理／屬取捨，對標 Claude、ChatGPT、Gemini 的摺疊思考區段。
-矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-087（分欄與契約）、M-088（思考不出境與前端摺疊）。
+矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-094（分欄與契約）、M-095（思考不出境與前端摺疊）。
 
 ## Why
 

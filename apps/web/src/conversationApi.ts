@@ -1,7 +1,7 @@
-import { ApiError, parseChat, PROVIDERS, type ChatResponse, type CloudProvider, type ReasoningEffort } from './api';
+import { ApiError, MARK_ACTIONS, parseChat, PROVIDERS, type ChatResponse, type CloudProvider, type Mark, type ReasoningEffort } from './api';
 export interface Target { provider: CloudProvider | 'ollama'; model: string; reasoning_effort?: ReasoningEffort | null }
 export interface ContextUsage { included_turns: number; omitted_turns: number; input_characters: number }
-export interface Turn { request_id:string; message:string; target:Target; status:'pending'|'completed'|'failed'|'unknown'; result:ChatResponse|null; context:ContextUsage|null; error_code:string|null; created_at:string }
+export interface Turn { request_id:string; message:string; target:Target; marks:Mark[]; status:'pending'|'completed'|'failed'|'unknown'; result:ChatResponse|null; context:ContextUsage|null; error_code:string|null; created_at:string }
 export interface Summary { id:string;title:string;target:Target;revision:number;created_at:string;updated_at:string;pending_request_id:string|null }
 export interface Conversation extends Summary { turns:Turn[] }
 const invalid=()=>new ApiError('回應格式不符契約，請重新載入會話');
@@ -20,16 +20,21 @@ export function parseTarget(value:unknown):Target{
  return {provider:v.provider as Target['provider'],model:v.model,reasoning_effort:v.reasoning_effort as Target['reasoning_effort']};
 }
 function usage(value:unknown):ContextUsage{const v=object(value,['included_turns','omitted_turns','input_characters']);return {included_turns:integer(v.included_turns,8),omitted_turns:integer(v.omitted_turns),input_characters:integer(v.input_characters,12000)};}
-const codes=['ORIGIN_REJECTED','UNSUPPORTED_MEDIA_TYPE','VAULT_UNAVAILABLE','KEY_NOT_CONFIGURED','PROVIDER_ERROR','NOT_READY','CONVERSATION_NOT_FOUND','REVISION_CONFLICT','CONVERSATION_BUSY','REQUEST_CONFLICT','REQUEST_OUTCOME_UNKNOWN','CONTEXT_LIMIT','HISTORY_LIMIT','HISTORY_UNAVAILABLE','HISTORY_KEY_UNAVAILABLE','HISTORY_CORRUPT'];
+const codes=['ORIGIN_REJECTED','UNSUPPORTED_MEDIA_TYPE','VAULT_UNAVAILABLE','KEY_NOT_CONFIGURED','PROVIDER_ERROR','NOT_READY','CONVERSATION_NOT_FOUND','REVISION_CONFLICT','CONVERSATION_BUSY','REQUEST_CONFLICT','REQUEST_OUTCOME_UNKNOWN','CONTEXT_LIMIT','HISTORY_LIMIT','HISTORY_UNAVAILABLE','HISTORY_KEY_UNAVAILABLE','HISTORY_CORRUPT','OVERRIDE_STALE','OVERRIDE_CONFIRMATION_REQUIRED'];
+function marks(v:unknown,message:string):Mark[]{
+ if(v===undefined)return [];if(!Array.isArray(v)||v.length>200)throw invalid();const size=Array.from(message).length;
+ return v.map(item=>{const m=object(item,['start','end','action']);const start=integer(m.start),end=integer(m.end);if(end<=start||end>size||!MARK_ACTIONS.includes(m.action as Mark['action']))throw invalid();return {start,end,action:m.action as Mark['action']};});
+}
 export function parseTurn(value:unknown):Turn{
- const v=object(value,['request_id','message','target','status','result','context','error_code','created_at']);
+ const v=object(value,['request_id','message','target','marks','status','result','context','error_code','created_at']);
  if(!['pending','completed','failed','unknown'].includes(v.status as string))throw invalid();
  const result=v.result===null?null:parseChat(v.result);const context=v.context===null?null:usage(v.context);
  if(v.error_code!==null&&!codes.includes(v.error_code as string))throw invalid();
  if(v.status==='completed'&&(!result||!context||v.error_code!==null))throw invalid();
  if(v.status==='pending'&&(result||v.error_code!==null))throw invalid();
  if(['failed','unknown'].includes(v.status as string)&&(result||v.error_code===null))throw invalid();
- return {request_id:id(v.request_id),message:text(v.message,11000),target:parseTarget(v.target),status:v.status as Turn['status'],result,context,error_code:v.error_code as string|null,created_at:date(v.created_at)};
+ const message=text(v.message,11000);
+ return {request_id:id(v.request_id),message,target:parseTarget(v.target),marks:marks(v.marks,message),status:v.status as Turn['status'],result,context,error_code:v.error_code as string|null,created_at:date(v.created_at)};
 }
 const summaryFields=['id','title','target','revision','created_at','updated_at','pending_request_id'];
 function summary(v:Record<string,unknown>):Summary{return {id:id(v.id),title:text(v.title,80),target:parseTarget(v.target),revision:integer(v.revision),created_at:date(v.created_at),updated_at:date(v.updated_at),pending_request_id:v.pending_request_id===null?null:id(v.pending_request_id)};}
