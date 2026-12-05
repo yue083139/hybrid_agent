@@ -1,4 +1,4 @@
-# 自訂出境名單 v0.2
+# 自訂出境名單 v0.3
 
 ## Purpose
 
@@ -56,11 +56,19 @@
 
 ### Requirement: 名單加密保存且故障時不出境
 
-名單 MUST 存於金鑰庫資料庫，規則文字 MUST 以金鑰庫主密鑰加密，寫入 MUST 在交易耐久提交後才回成功。資料庫結構 MUST 以版本標記區分「尚未建立名單表的舊庫」與「已建立」；已建立卻缺表或結構不符時，金鑰庫 MUST 判為不可用。任一規則無法解密或格式不符，或金鑰庫不可用時，每則請求的最終等級 MUST 為 `HIGH_RISK`、原因碼 MUST 為 `RULES_UNAVAILABLE`，`/v1/rules` MUST 回 503 `RULES_UNAVAILABLE`。日誌與錯誤回應 MUST NOT 含規則文字。
+名單 MUST 存於金鑰庫資料庫，規則文字 MUST 以金鑰庫主密鑰加密，寫入 MUST 在交易耐久提交後才回成功。資料庫結構 MUST 以版本標記區分「尚未建立名單表的舊庫」與「已建立」；已建立卻缺表或結構不符時，金鑰庫 MUST 判為不可用。金鑰庫尚未初始化時名單 MUST 視為空；判斷是否已有資料時 MUST 同時計入 API 金鑰與名單，有資料而主密鑰缺失時 MUST 拒絕初始化、MUST NOT 產生替代主密鑰。金鑰庫存在但不可用，或任一規則無法解密或格式不符時，每則請求的最終等級 MUST 為 `HIGH_RISK`、原因碼 MUST 為 `RULES_UNAVAILABLE`，`/v1/rules` MUST 回 503 `RULES_UNAVAILABLE`。日誌與錯誤回應 MUST NOT 含規則文字。
 
 #### Scenario: 名單密文損壞
 - **WHEN** 某列名單密文被竄改而無法解密
 - **THEN** 每則請求最終等級 MUST 為 `HIGH_RISK`、原因碼 MUST 為 `RULES_UNAVAILABLE`，雲端轉接器呼叫次數 MUST 為 0
+
+#### Scenario: 金鑰庫尚未初始化
+- **WHEN** 金鑰庫檔案不存在，目標為本地模型，請求為一般文字
+- **THEN** 最終等級 MUST 為 `SAFE`，原因碼 MUST NOT 為 `RULES_UNAVAILABLE`
+
+#### Scenario: 只有名單而主密鑰遺失
+- **WHEN** 金鑰庫只有名單列、沒有 API 金鑰，主密鑰缺失，操作者執行初始化
+- **THEN** 初始化 MUST 拒絕，MUST NOT 產生新主密鑰，名單列 MUST 保持不變
 
 #### Scenario: 名單表被刪
 - **WHEN** 資料庫版本標記表示名單表已建立，但名單表不存在

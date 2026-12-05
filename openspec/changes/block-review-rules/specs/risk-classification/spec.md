@@ -1,4 +1,4 @@
-# 風險分類規格 delta v0.2
+# 風險分類規格 delta v0.3
 
 ## MODIFIED Requirements
 

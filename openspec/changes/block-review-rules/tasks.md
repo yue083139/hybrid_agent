@@ -1,4 +1,4 @@
-# Tasks v0.2
+# Tasks v0.3
 
 ## 1. 契約與治理文件（先於實作）
 
@@ -14,8 +14,8 @@
 
 ## 3. 名單儲存與 API（先寫驗收）
 
-- [ ] 3.1 先寫 `tests/test_exposure_rules.py`：CRUD、409 重複、422 長度與憑證形狀、404、金鑰庫不可用時 503、密文竄改時判定 `RULES_UNAVAILABLE` 且零出境、`user_version=1` 缺表時 `VaultUnavailable`、舊庫升級後金鑰仍可解密、日誌不含規則文字；確認紅
-- [ ] 3.2 改 `vault.py`（建表、`user_version`、`validate_existing` 兩狀態、名單 CRUD）、新增 `api/rules.py`（同源防線、`no-store`）；3.1 綠，既有 `test_vault_*.py`、`test_storage_*.py` 不退
+- [ ] 3.1 先寫 `tests/test_exposure_rules.py`：CRUD、409 重複、422 長度與憑證形狀、404、金鑰庫不可用時 503、密文竄改時判定 `RULES_UNAVAILABLE` 且零出境、`user_version=1` 缺表時 `VaultUnavailable`、舊庫升級後金鑰仍可解密、金鑰庫未初始化時名單視為空、只有名單而主密鑰缺失時拒絕初始化、日誌不含規則文字；確認紅
+- [ ] 3.2 改 `vault.py`（建表、`user_version`、`validate_existing` 兩狀態並逐列解密名單、名單 CRUD）與 `storage_ops.py`（有資料判斷計入名單）、新增 `api/rules.py`（同源防線、`no-store`）；3.1 綠，既有 `test_vault_*.py`、`test_storage_*.py` 不退
 
 ## 4. 判定鏈：前處理、標示、名單、標記（先寫驗收）
 
@@ -30,12 +30,12 @@
 
 ## 6. 會話路徑（先寫驗收）
 
-- [ ] 6.1 先寫：上一輪標黃且雲端回答引用占位符、下一輪不出境原文；上一輪標紅下一輪高危；覆寫時歷史個資仍遮罩；合併後才核對覆寫（歷史 `SEMANTIC_RULE`＋當則 `MODEL_FLAGGED` 的情境依合併結果判有效）；`current_highlights` 以當則碼位表示；歷史高危帶 `HISTORY` 標示；`marks` 不同的冪等重送回 `REQUEST_CONFLICT`；舊輪次無新欄位可讀；確認紅
+- [ ] 6.1 先寫：上一輪標黃且雲端回答引用占位符、下一輪不出境原文；標記輪次滑出窗口（第 10 輪）仍不出境原文；覆寫時先前走本地的輪次不進上下文；上一輪標紅下一輪高危；覆寫時歷史個資仍遮罩；合併後才核對覆寫（歷史 `SEMANTIC_RULE`＋當則 `MODEL_FLAGGED` 的情境依合併結果判有效）；`current_highlights` 以當則碼位表示；歷史高危帶 `HISTORY` 標示；`marks` 不同的冪等重送回 `REQUEST_CONFLICT`；舊輪次無新欄位可讀；確認紅
 - [ ] 6.2 實作 D7：`ConversationChat`／`ConversationTurn` 新欄位、`prepare_context` 套標記、字面值傳播、合併後呼叫 `apply_override`、`current_highlights`、`history.reserve` 比對 `marks`；6.1 綠，`test_conversation_*.py` 不退
 
 ## 7. 前端（先寫驗收）
 
-- [ ] 7.1 先寫 `apps/web/src/BlockReview.test.tsx`：紅黃綠上色、選取後工具列改標記、依標記重送帶 `marks`、「仍要送出」帶正確 `override`（原因、類別、雜湊）且使用新 `request_id`、憑證確認詞未填則停用、`RULES_UNAVAILABLE` 與整則紅色的固定文案、存成規則呼叫 `/v1/rules`、設定頁名單列出新增刪除；確認紅
+- [ ] 7.1 先寫 `apps/web/src/BlockReview.test.tsx`：雜湊固定測試向量與後端一致、紅黃綠上色、選取後工具列改標記、依標記重送帶 `marks`、「仍要送出」帶正確 `override`（原因、類別、雜湊）且使用新 `request_id`、憑證確認詞未填則停用、`RULES_UNAVAILABLE` 與整則紅色的固定文案、存成規則呼叫 `/v1/rules`、設定頁名單列出新增刪除；確認紅
 - [ ] 7.2 實作 `ChatResult.tsx`、`Conversations.tsx`、`SettingsPage.tsx`、`api.ts`、`conversationApi.ts`；`npm test` 與 `npm run lint` 綠，`npm run build` 成功
 
 ## 8. 整合驗證

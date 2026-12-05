@@ -1,4 +1,4 @@
-# Design：人工審閱出境 v0.2
+# Design：人工審閱出境 v0.3
 
 ## Context
 
@@ -40,7 +40,7 @@
 
 ### D2 人工覆寫：無狀態、綁內容雜湊、唯一的 `apply_override`
 
-`override = {content_sha256, acknowledged_reason, acknowledged_categories, credential_phrase?}`，其中 `content_sha256` 是前端對「畫面上看到的訊息＋標記」算出的 SHA-256。正規形式為 `message` 的 UTF-8，接一個 `\n`，再接 `marks` 依 `(start, end, action)` 排序後的緊湊 JSON。
+`override = {content_sha256, acknowledged_reason, acknowledged_categories, credential_phrase?}`，其中 `content_sha256` 是前端對「畫面上看到的訊息＋標記」算出的 SHA-256。正規形式為 `message` 的 UTF-8，接一個 `\n`，再接 `marks` 依 `(start, end, action)` 排序後的 JSON 陣列：每項鍵序固定為 `start`、`end`、`action`，分隔符為 `,` 與 `:`、不含空白，非 ASCII 不跳脫。前後端各有一組固定測試向量，兩邊以同一向量斷言相同雜湊。
 
 `risk.apply_override(decision, exposures, override, target)` 是唯一的覆寫入口。`/v1/chat` 直接呼叫它，會話路徑則在 `prepare_context` 合併各列與整體結果**之後**呼叫，核對的是使用者實際看到的合併結果：
 
@@ -81,12 +81,16 @@
 - 結構：`exposure_rules(id TEXT PRIMARY KEY, list TEXT NOT NULL, ciphertext BLOB NOT NULL, created_at TEXT NOT NULL)`。規則文字以金鑰庫主密鑰 Fernet 加密，`list` 為 `allow|mask|deny`。
 - 版本標記：建表時同一交易內設 `PRAGMA user_version = 1`。`validate_existing` 接受兩種狀態：`user_version=0` 且只有 `api_keys`（舊庫，啟動時在同一交易建表並升版），或 `user_version=1` 且恰為 `api_keys` 與 `exposure_rules`，兩表結構都要逐欄核對。其他狀態一律 `VaultUnavailable`。
 - 讀取：每次判定在同一連線讀出並解密全部規則（上限 500 條）；任一列解密或格式不符就 `RULES_UNAVAILABLE`。
-- 金鑰庫不可用（`app.state.vault is None`）：判定回 `RULES_UNAVAILABLE`。此時雲端本來就拿不到 API 金鑰，因此不存在「名單讀不到但仍出境」的組合；覆寫同樣會因 `VAULT_UNAVAILABLE` 而無法出境。
+- 金鑰庫狀態分三種（沿用 secure-key-persistence「明確區分未初始化、不可存取」）：
+  - 未初始化（`vault.db` 不存在）：名單視為空，判定照常。此時雲端拿不到 API 金鑰，`egress.dispatch` 會回 `VAULT_UNAVAILABLE` 或 `KEY_NOT_CONFIGURED`，不存在出境路徑；只用 Ollama 的使用者行為不變。
+  - 庫存在但不可用（`vault.db` 存在而 `app.state.vault is None`，或任一名單列解密、格式不符）：判定回 `RULES_UNAVAILABLE`。
+  - 可用：正常讀名單。
+- 「既有資料」的判斷：`storage_ops` 決定能否生成新主密鑰時（現行只數 `api_keys`），改為 `api_keys` 與 `exposure_rules` 任一有列即算有資料，有資料而主密鑰缺失時拒絕初始化；`validate_existing` 也要逐列解密名單，任一列失敗即 `VaultUnavailable`。`storage_ops` 呼叫 `validate_existing` 的各處（初始化、移轉、驗證）因此一併涵蓋名單。
 - 寫入沿用 `Vault.connect()`（`PRAGMA synchronous=FULL`），在交易提交後才回成功。
 
 **為何不用獨立加密檔**（v0.1 的做法）：獨立檔被刪除時，分不出是「從未建立」還是「遺失」，只能當成空名單，等於不出境名單在使用者不知情下被清空（紅隊提案輪發現）。放進 `vault.db` 之後，刪除名單就等於刪除金鑰庫，API 金鑰會一起消失，使用者必然察覺；只刪表需要直接改 SQLite，屬於同一 OS 使用者的蓄意竄改，落在 ADR-0004 已接受的信任邊界內，而且 `user_version` 會讓這種竄改被判為 `VaultUnavailable`。
 **代價**：這是一條 SQLite 結構變更（S 檔、須負責人批准），也推翻了 ADR-0004「無 SQLite schema 變更」的範圍陳述，ADR-0005 會記錄。
-**證偽欄**：可證偽。`test_rules_row_corrupt_fails_closed`：竄改一列密文，斷言回 `RULES_UNAVAILABLE` 且假轉接器呼叫次數為 0。`test_vault_dropped_rules_table_unavailable`：`user_version=1` 但缺表時，斷言 `VaultUnavailable`。`test_legacy_vault_upgrades`：舊庫只有 `api_keys`，啟動後兩表都在、金鑰仍可解密。
+**證偽欄**：可證偽。`test_rules_row_corrupt_fails_closed`：竄改一列密文，斷言回 `RULES_UNAVAILABLE` 且假轉接器呼叫次數為 0。`test_uninitialized_vault_rules_empty`：`vault.db` 不存在時，一般文字判 `SAFE`。`test_init_refuses_when_only_rules_exist`：庫裡只有名單、主密鑰缺失時，初始化拒絕且不生成新主密鑰。`test_vault_dropped_rules_table_unavailable`：`user_version=1` 但缺表時，斷言 `VaultUnavailable`。`test_legacy_vault_upgrades`：舊庫只有 `api_keys`，啟動後兩表都在、金鑰仍可解密。
 
 ### D5 比對口徑：放行嚴格、遮罩與不出境寬鬆、命中次數不符就整則不出境
 
@@ -128,14 +132,15 @@ v0.1 的逐碼位比對在「預組與分解並存」只定位到一處，「零
 ### D7 會話路徑
 
 - 每一列都跑 `prepare_exposure` 與 `classify`：當則帶本次的 `marks`；歷史使用者列帶該輪保存的 `marks`。
-- **標記的字面值會傳播**：每個歷史輪次的 `MASK` 與 `BLOCK` 標記，取其原文字面值，當成該次上下文的臨時遮罩名單與臨時不出境名單，套用到上下文的**每一列**，包括同輪與之後的助手列。這樣一來，雲端回答引用占位符、在本機還原成原文並存進歷史之後，下一輪仍然會被遮住或擋下。`ALLOW` 標記不傳播，只作用於原列的原範圍。
+- **標記的字面值會傳播**：本會話**全部已完成輪次**（不限於進入上下文的最近 8 輪，會話上限 100 輪）的 `MASK` 與 `BLOCK` 標記，取其原文字面值，當成該次上下文的臨時遮罩名單與臨時不出境名單，套用到上下文的**每一列**，包括助手列。標記所在的輪次滑出上下文窗口之後，傳播仍然有效。這樣一來，雲端回答引用占位符、在本機還原成原文並存進歷史之後，下一輪仍然會被遮住或擋下。`ALLOW` 標記不傳播，只作用於原列的原範圍。
 - 整體 JSON 判定時，把各列的遮罩集合投影到 JSON 碼位上（沿用既有 `boundaries` 投影）。
-- 合併後才呼叫 `apply_override`（D2）。有效覆寫時，每一列與整體都改走確定性重算，遮罩合併邏輯不變。
+- 合併後才呼叫 `apply_override`（D2）。有效覆寫時，先把路由為 `LOCAL` 或 `BLOCK` 的歷史輪次（從未出境過）整輪移出上下文，再對剩下的每一列與整體改走確定性重算，遮罩合併邏輯不變。覆寫只放行使用者確認的這一則，不會連帶放行先前被擋的輪次與它們的本地回答；確認畫面顯示「先前未出境的 N 輪不會一起送出」。
 - `Prepared` 新增 `current_highlights`（當則的標示，以當則原文碼位表示），`api/conversations.py` 比照 `current_spans` 寫回。判高危時 `blocked()` 也保留它。若高危來自歷史列，追加一筆整則範圍、`source=HISTORY` 的 BLOCK 標示，前端據此顯示「高危來自先前輪次」。
 - 覆寫不隨輪次保存。下一輪若因歷史再度判高危，要重新確認。
 
 **證偽欄**：
-- 標記傳播可證偽：`test_masked_value_quoted_by_cloud_answer_not_resent`。第一輪標黃「王小明」，假雲端回答引用占位符；第二輪斷言假轉接器收到的上下文不含「王小明」。
+- 標記傳播可證偽：`test_masked_value_quoted_by_cloud_answer_not_resent`。第一輪標黃「王小明」，假雲端回答引用占位符；第二輪斷言假轉接器收到的上下文不含「王小明」。`test_masked_value_propagates_beyond_window`：同樣情境推到第 10 輪（第 1 輪已滑出窗口），斷言仍不含「王小明」。
+- 覆寫排除未出境輪次可證偽：`test_override_excludes_local_turns`。第一輪判高危走本地，第二輪覆寫，斷言假轉接器收到的上下文不含第一輪的訊息與本地回答。
 - 覆寫不保存屬取捨：每輪重新確認會增加摩擦，換來的是「整體 JSON 判定」這道跨輪組合防線不被永久關閉；摩擦可以靠把片段存成放行規則消除，這也是產品要的回饋迴路。
 
 ### D8 前端互動
@@ -167,4 +172,4 @@ v0.1 的逐碼位比對在「預組與分解並存」只定位到一處，「零
 - 回滾風險有兩項：
   - 舊版 `validate_existing` 要求資料表恰為 `api_keys`，遇到新表會判 `VaultUnavailable`，結果是雲端完全不可用（fail-closed，不會外洩）。
   - 舊版 `StrictModel` 拒絕未知欄位，存了 `marks` 或 `highlights` 的會話輪次會判 `HISTORY_CORRUPT`。
-- 回滾步驟（寫進 PR 回滾段）：備份 `vault.db` → `DROP TABLE exposure_rules; PRAGMA user_version=0;` → 備份並清除會話資料 → 退版。
+- 回滾步驟（寫進 PR 回滾段）：先以 `GET /v1/rules` 匯出名單 → 備份 `vault.db` → `DROP TABLE exposure_rules; PRAGMA user_version=0;` → 備份並清除會話資料 → 退版。回滾後再升版時，新版會把它當成舊庫建空表，名單必須手動匯回；PR 回滾段明示「回滾會清空名單」。
