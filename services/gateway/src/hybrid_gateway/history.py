@@ -205,7 +205,7 @@ class ConversationStore:
         c = e.conversation
         found = next((t for t in c.turns if t.request_id == body.request_id.lower()), None)
         if found:
-            if found.message != body.message or found.target != body.target:
+            if found.message != body.message or found.target != body.target or found.marks != body.marks:
                 raise HistoryError("REQUEST_CONFLICT")
             if found.status == "completed":
                 # 讀得到不代表前次已取得耐久確認；同密文 CAS 再確認且不改 revision。
@@ -233,6 +233,7 @@ class ConversationStore:
                 request_id=body.request_id.lower(),
                 message=body.message,
                 target=body.target,
+                marks=body.marks,
                 status="pending",
                 result=None,
                 context=None,

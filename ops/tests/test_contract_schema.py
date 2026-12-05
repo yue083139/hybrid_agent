@@ -260,3 +260,26 @@ def test_block_review_contract_rejects(schema, instance):
 )
 def test_block_review_contract_accepts(schema, instance):
     assert valid(schema, instance)
+
+
+@pytest.mark.parametrize(
+    ("instance", "ok"),
+    [
+        ({"code": "OVERRIDE_CONFIRMATION_REQUIRED"}, True),
+        ({"detail": [{"loc": ["body", "message"], "type": "missing"}]}, True),
+        ({"code": "OVERRIDE_STALE"}, False),
+        ({"code": "OVERRIDE_CONFIRMATION_REQUIRED", "message": "合成"}, False),
+        ({"code": "OVERRIDE_CONFIRMATION_REQUIRED", "detail": []}, False),
+    ],
+)
+def test_chat_unprocessable_body(instance, ok):
+    assert valid("ChatUnprocessableBody", instance) is ok
+
+
+def test_chat_paths_use_unprocessable_body():
+    chat = DOC["paths"]["/v1/chat"]["post"]["responses"]["422"]
+    conversation = DOC["paths"]["/v1/conversations/{conversation_id}/chat"]["post"]["responses"]["422"]
+    assert chat == {"$ref": "#/components/responses/ChatUnprocessable"}
+    assert conversation["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ChatUnprocessableBody"
+    }

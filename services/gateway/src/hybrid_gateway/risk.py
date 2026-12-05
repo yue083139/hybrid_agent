@@ -180,15 +180,23 @@ def override_mask(exposure: Exposure) -> tuple[str, dict[str, str], list]:
     return masked, mapping, spans
 
 
-def apply_override(decision: Decision, message: str, marks, override, target) -> tuple[Decision, bool]:
-    """唯一的覆寫入口；回傳 (決定, 是否覆寫生效)。重算拋例外時維持原高危決定。"""
+def apply_override(
+    decision: Decision, message: str, marks, override, target, recompute=None
+) -> tuple[Decision, bool]:
+    """唯一的覆寫入口；回傳 (決定, 是否覆寫生效)。重算拋例外時維持原高危決定。
+
+    會話路徑以 recompute 傳入多列確定性重算（D7），核對與失敗處理仍只在這裡。
+    """
     if override is None or decision.result.level != "HIGH_RISK":
         return decision, False
     check_override(decision.result, message, marks, override, target)
     try:
-        if decision.exposure is None:
+        if recompute is not None:
+            masked, mapping, spans = recompute()
+        elif decision.exposure is not None:
+            masked, mapping, spans = override_mask(decision.exposure)
+        else:
             raise ValueError()
-        masked, mapping, spans = override_mask(decision.exposure)
         level = "SENSITIVE" if spans else "SAFE"
         result = decision.result.model_copy(
             update={

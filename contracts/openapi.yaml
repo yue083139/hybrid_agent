@@ -129,7 +129,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorBody" }
-        "422": { $ref: "#/components/responses/ValidationError" }
+        "422": { $ref: "#/components/responses/ChatUnprocessable" }
         "502":
           description: 已判可出境，雲端供應商回錯或無回應（N10）；不轉傳上游訊息（可能含金鑰）
           content:
@@ -659,7 +659,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
         '422':
-          description: ValidationErrorBody
+          description: ChatUnprocessableBody
           headers:
             Cache-Control:
               schema:
@@ -668,7 +668,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationErrorBody'
+                $ref: '#/components/schemas/ChatUnprocessableBody'
         '429':
           description: ErrorBody
           headers:
@@ -726,6 +726,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ValidationErrorBody" }
+    ChatUnprocessable:
+      description: 請求格式錯誤（不回顯內容），或憑證類覆寫缺少逐字確認詞（OVERRIDE_CONFIRMATION_REQUIRED）；皆未發出對外請求
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ChatUnprocessableBody" }
     RulesUnavailable:
       description: 金鑰庫存在但名單無法讀取，或金鑰庫不可用（RULES_UNAVAILABLE）
       content:
@@ -1044,6 +1049,12 @@ components:
           - RULE_NOT_FOUND
           - RULE_DUPLICATE
           - RULE_LIMIT
+    ChatUnprocessableBody:
+      oneOf:
+        - $ref: "#/components/schemas/ValidationErrorBody"
+        - allOf:
+            - $ref: "#/components/schemas/ErrorBody"
+            - properties: { code: { const: OVERRIDE_CONFIRMATION_REQUIRED } }
     ValidationErrorBody:
       type: object
       additionalProperties: false
