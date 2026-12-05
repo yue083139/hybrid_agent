@@ -10,15 +10,26 @@ export const REASONS = {
   CLASSIFIER_TRUNCATED: "分類結果不完整", MODEL_INCONSISTENT: "分類結果不一致",
   MODEL_FLAGGED: "模型標記為高危", SEMANTIC_RULE: "本地語意規則判定高危", MASKED: "敏感片段已遮罩", CLEAN: "判定完成",
   UNMATCHED: "敏感內容無法完整遮罩", INPUT_TOO_LONG: "訊息過長", LOCAL_UNAVAILABLE: "本地模型無法使用",
+  USER_BLOCK: "命中你的不出境名單或標記", RULES_UNAVAILABLE: "出境名單無法讀取", USER_OVERRIDE: "已由你確認送出",
 } as const;
-const SPAN_TYPES = ["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD"];
+const SPAN_TYPES = ["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD", "USER_MASK", "USER_BLOCK"];
+const HIGHLIGHT_KINDS = ["BLOCK", "MASK", "ALLOW"] as const;
+const HIGHLIGHT_SOURCES = ["RULE", "SEMANTIC", "INJECTION", "DENY_LIST", "MASK_LIST", "ALLOW_LIST", "USER_MARK", "MODEL_CHUNK", "RULES", "HISTORY"] as const;
+export const MARK_ACTIONS = ["MASK", "BLOCK", "ALLOW"] as const;
+export type MarkAction = typeof MARK_ACTIONS[number];
 export interface Span { start: number; end: number; type: string }
+export interface Highlight { start: number; end: number; kind: typeof HIGHLIGHT_KINDS[number]; source: typeof HIGHLIGHT_SOURCES[number] }
+export interface Mark { start: number; end: number; action: MarkAction }
+export interface Override { content_sha256: string; acknowledged_reason: keyof typeof REASONS; acknowledged_categories: (keyof typeof CATEGORIES)[]; credential_phrase?: string }
+export const RULE_LISTS = ["allow", "mask", "deny"] as const;
+export interface Rule { id: string; list: typeof RULE_LISTS[number]; text: string; created_at: string }
 export interface Source { url: string; title: string }
 export interface ChatResponse {
   answer: string | null;
   level: keyof typeof LEVELS;
   categories: (keyof typeof CATEGORIES)[];
   spans: Span[];
+  highlights: Highlight[];
   reason_code: keyof typeof REASONS;
   route: "CLOUD" | "CLOUD_MASKED" | "LOCAL" | "BLOCK";
   requested_provider: CloudProvider | "ollama";
@@ -71,16 +82,38 @@ export function parseChat(value: unknown): ChatResponse {
   if (level === "SENSITIVE" && route === "CLOUD") throw invalid();
   if (route === "BLOCK" && v.answer !== null) throw invalid();
   if ((route === "CLOUD" || route === "CLOUD_MASKED") && typeof v.answer !== "string") throw invalid();
+  const range = (item: Record<string, unknown>) => {
+    if (!Number.isInteger(item.start) || !Number.isInteger(item.end) || (item.start as number) < 0 || (item.end as number) <= (item.start as number)) throw invalid();
+    return { start: item.start as number, end: item.end as number };
+  };
   const spans = v.spans.map((value) => {
     const span = object(value);
-    if (!Number.isInteger(span.start) || !Number.isInteger(span.end) || (span.start as number) < 0 || (span.end as number) <= (span.start as number)) throw invalid();
-    return { start: span.start as number, end: span.end as number, type: member(span.type, SPAN_TYPES) };
+    return { ...range(span), type: member(span.type, SPAN_TYPES) };
+  });
+  // 舊版 gateway 不帶 highlights，視為無標示。
+  if (v.highlights !== undefined && !Array.isArray(v.highlights)) throw invalid();
+  const highlights = ((v.highlights ?? []) as unknown[]).map((value) => {
+    const item = object(value);
+    if (Object.keys(item).some((k) => !["start", "end", "kind", "source"].includes(k))) throw invalid();
+    return { ...range(item), kind: member(item.kind, HIGHLIGHT_KINDS), source: member(item.source, HIGHLIGHT_SOURCES) };
   });
   return {
-    answer: v.answer, level, route, requested_provider: provider, spans, sources: parseSources(v.sources, route),
+    answer: v.answer, level, route, requested_provider: provider, spans, highlights, sources: parseSources(v.sources, route),
     categories: v.categories.map((c) => member(c, Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[])),
     reason_code: member(v.reason_code, Object.keys(REASONS) as (keyof typeof REASONS)[]),
   };
+}
+
+export function parseRule(value: unknown): Rule {
+  const v = object(value);
+  if (Object.keys(v).some((k) => !["id", "list", "text", "created_at"].includes(k))) throw invalid();
+  if (typeof v.id !== "string" || !/^[0-9a-f]{32}$/.test(v.id) || typeof v.text !== "string" || !v.text || typeof v.created_at !== "string") throw invalid();
+  return { id: v.id, list: member(v.list, RULE_LISTS), text: v.text, created_at: v.created_at };
+}
+export function parseRules(value: unknown): Rule[] {
+  const v = object(value);
+  if (!Array.isArray(v.rules)) throw invalid();
+  return v.rules.map(parseRule);
 }
 
 export function parseSettings(value: unknown): Settings {
@@ -144,7 +177,7 @@ export async function request(path: string, init?: RequestInit): Promise<unknown
     };
     let code: unknown;
     try { code = object(await res.json()).code; } catch { /* 不呈現無法解析的回應。 */ }
-    const historyMessages: Record<string,string> = { CONVERSATION_NOT_FOUND: "會話已刪除或不存在，請重新載入", REVISION_CONFLICT: "會話已被更新，已重新讀取；請確認後再送出", CONVERSATION_BUSY: "此會話仍在處理其他請求，請稍後確認", REQUEST_CONFLICT: "相同請求識別碼的內容不同，請重新載入", REQUEST_OUTCOME_UNKNOWN: "生成結果未知；不會自動重送，請明確以新請求重試", CONTEXT_LIMIT: "完整訊息超過上下文限額，請縮短後重試", HISTORY_LIMIT: "會話儲存限額已滿，請刪除不需要的會話或檢查容量", HISTORY_UNAVAILABLE: "未確認保存，會話儲存目前無法使用；請恢復後重新確認", HISTORY_KEY_UNAVAILABLE: "會話金鑰不可用，未確認保存；請檢查本機金鑰設定", HISTORY_CORRUPT: "會話資料無法驗證，已停止讀寫；請檢查備份" };
+    const historyMessages: Record<string,string> = { OVERRIDE_STALE: "判定已變更，請重新檢視後再確認送出", OVERRIDE_CONFIRMATION_REQUIRED: "請逐字輸入確認詞後再送出", RULES_UNAVAILABLE: "出境名單目前無法讀取，請檢查本機金鑰庫", RULE_DUPLICATE: "名單已有相同規則", RULE_LIMIT: "名單已達 500 條上限", RULE_NOT_FOUND: "規則已不存在，請重新載入", CONVERSATION_NOT_FOUND: "會話已刪除或不存在，請重新載入", REVISION_CONFLICT: "會話已被更新，已重新讀取；請確認後再送出", CONVERSATION_BUSY: "此會話仍在處理其他請求，請稍後確認", REQUEST_CONFLICT: "相同請求識別碼的內容不同，請重新載入", REQUEST_OUTCOME_UNKNOWN: "生成結果未知；不會自動重送，請明確以新請求重試", CONTEXT_LIMIT: "完整訊息超過上下文限額，請縮短後重試", HISTORY_LIMIT: "會話儲存限額已滿，請刪除不需要的會話或檢查容量", HISTORY_UNAVAILABLE: "未確認保存，會話儲存目前無法使用；請恢復後重新確認", HISTORY_KEY_UNAVAILABLE: "會話金鑰不可用，未確認保存；請檢查本機金鑰設定", HISTORY_CORRUPT: "會話資料無法驗證，已停止讀寫；請檢查備份" };
     if (typeof code === "string" && historyMessages[code]) throw new ApiError(historyMessages[code]);
     throw new ApiError(code === "VAULT_UNAVAILABLE" ? "金鑰庫目前無法使用，請稍後重試" : messages[res.status] ?? "請求未完成，請稍後重試");
   }

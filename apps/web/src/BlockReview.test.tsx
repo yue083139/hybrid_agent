@@ -1,0 +1,251 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
+import App from "./App";
+import Conversations from "./Conversations";
+import { contentDigest } from "./BlockReview";
+import SettingsPage from "./SettingsPage";
+
+const response = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status });
+const blocked = {
+  answer: null, level: "HIGH_RISK", categories: ["CONTRACT"], spans: [], route: "BLOCK", requested_provider: "openai", sources: [],
+  reason_code: "SEMANTIC_RULE",
+  highlights: [{ start: 2, end: 4, kind: "BLOCK", source: "SEMANTIC" }, { start: 5, end: 7, kind: "MASK", source: "RULE" }, { start: 8, end: 10, kind: "ALLOW", source: "ALLOW_LIST" }],
+};
+const ok = { answer: "雲端回答", level: "SAFE", categories: [], spans: [], highlights: [], reason_code: "USER_OVERRIDE", route: "CLOUD", requested_provider: "openai", sources: [] };
+const models = { provider: "openai", models: [{ id: "m1", tier: "primary", supported_reasoning_efforts: [], default_reasoning_effort: null }] };
+const MESSAGE = "請看合約與王小明的簡介內容";
+
+type Call = { url: string; body: Record<string, unknown> | null; method: string };
+let calls: Call[] = [];
+let chatReplies: unknown[] = [];
+
+function install(extra: (url: string, init?: RequestInit) => Response | undefined = () => undefined) {
+  calls = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const body = init?.body ? JSON.parse(init.body as string) : null;
+    calls.push({ url, body, method: init?.method ?? "GET" });
+    const custom = extra(url, init);
+    if (custom) return custom;
+    if (url === "/v1/providers/openai/models") return response(models);
+    if (url === "/v1/chat") return response(chatReplies.shift() ?? ok);
+    if (url === "/v1/rules" && init?.method === "POST") return response({ id: "0".repeat(32), list: body.list, text: body.text, created_at: "2026-12-05T00:00:00Z" }, 201);
+    return response({});
+  }));
+}
+afterEach(() => vi.unstubAllGlobals());
+
+async function sendCloud(message = MESSAGE) {
+  render(<App />);
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "供應商" }), "openai");
+  await screen.findByRole("option", { name: "m1" });
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "OpenAI 模型" }), "m1");
+  await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), message);
+  await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
+  return screen.findByLabelText("標記原文");
+}
+
+function select(editor: HTMLElement, start: number, end: number) {
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let seen = 0;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const points = Array.from(node.textContent ?? "");
+    const units = (n: number) => points.slice(0, n).join("").length;
+    if (start >= seen && start <= seen + points.length) range.setStart(node, units(start - seen));
+    if (end >= seen && end <= seen + points.length) { range.setEnd(node, units(end - seen)); break; }
+    seen += points.length;
+  }
+  const selection = window.getSelection()!;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  fireEvent.mouseUp(editor);
+}
+
+test("雜湊與後端固定向量一致", async () => {
+  expect(await contentDigest("王小明請假", [{ start: 0, end: 3, action: "MASK" }])).toBe("f09b2ba2c497c07abf1cd4febc85159d49e64f652bc8b80e9d6fc5baf09c87c1");
+  expect(await contentDigest("普通文字", [])).toBe("8b4183bfb589ea15eea8dfddc0f11a972ee8d38ffebdbec6aec616e5e584c162");
+  expect(await contentDigest("a😀b", [{ start: 2, end: 3, action: "BLOCK" }, { start: 0, end: 1, action: "ALLOW" }])).toBe("22f98ecce689b8abaf7e97c1846a0428b2659532249f19890e3bf4d61acee34c");
+});
+
+test("依 highlights 上紅黃綠", async () => {
+  chatReplies = [blocked];
+  install();
+  const editor = await sendCloud();
+  expect(editor.querySelector(".hl-block")).toHaveTextContent("合約");
+  expect(editor.querySelector(".hl-mask")).toHaveTextContent("王小");
+  expect(editor.querySelector(".hl-allow")).toHaveTextContent("的簡");
+});
+
+test("選取後改標記並依標記重新送出", async () => {
+  chatReplies = [blocked, ok];
+  install();
+  const editor = await sendCloud();
+  select(editor, 5, 8);
+  await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "遮罩" }));
+  await userEvent.click(screen.getByRole("button", { name: "依標記重新送出" }));
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
+  const resent = calls.filter((c) => c.url === "/v1/chat")[1].body!;
+  expect(resent.message).toBe(MESSAGE);
+  expect(resent.marks).toEqual([{ start: 5, end: 8, action: "MASK" }]);
+  expect(resent.override).toBeUndefined();
+});
+
+test("送出前可在預覽標記", async () => {
+  install();
+  render(<App />);
+  await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), "王小明請假");
+  await userEvent.click(screen.getByRole("button", { name: "標記後送出" }));
+  select(screen.getByLabelText("標記原文"), 0, 3);
+  await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "不出境" }));
+  await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
+  await waitFor(() => expect(calls.some((c) => c.url === "/v1/chat")).toBe(true));
+  expect(calls.find((c) => c.url === "/v1/chat")!.body!.marks).toEqual([{ start: 0, end: 3, action: "BLOCK" }]);
+});
+
+test("仍要送出帶正確 override", async () => {
+  chatReplies = [blocked, ok];
+  install();
+  await sendCloud();
+  await userEvent.click(screen.getByRole("button", { name: "仍要送出" }));
+  const dialog = screen.getByRole("dialog", { name: "確認送出" });
+  expect(dialog).toHaveTextContent("本地語意規則判定高危");
+  expect(dialog).toHaveTextContent("合約");
+  await userEvent.click(within(dialog).getByRole("button", { name: "確認送出" }));
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
+  const body = calls.filter((c) => c.url === "/v1/chat")[1].body!;
+  expect(body.override).toEqual({
+    content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"],
+  });
+  expect(await screen.findByText("雲端回答")).toBeInTheDocument();
+});
+
+test("憑證類未輸入確認詞時停用", async () => {
+  chatReplies = [{ ...blocked, reason_code: "CREDENTIAL", categories: ["CREDENTIAL"] }, ok];
+  install();
+  await sendCloud();
+  await userEvent.click(screen.getByRole("button", { name: "仍要送出" }));
+  const dialog = screen.getByRole("dialog", { name: "確認送出" });
+  expect(dialog).toHaveTextContent("系統只能遮住它認得的憑證格式");
+  const confirm = within(dialog).getByRole("button", { name: "確認送出" });
+  expect(confirm).toBeDisabled();
+  await userEvent.type(within(dialog).getByRole("textbox", { name: /確認詞/ }), "我確認送出憑證");
+  expect(confirm).toBeEnabled();
+  await userEvent.click(confirm);
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
+  expect((calls.filter((c) => c.url === "/v1/chat")[1].body!.override as Record<string, unknown>).credential_phrase).toBe("我確認送出憑證");
+});
+
+test("名單無法讀取與整則紅色的固定文案", async () => {
+  chatReplies = [{ ...blocked, reason_code: "RULES_UNAVAILABLE", categories: [], highlights: [{ start: 0, end: Array.from(MESSAGE).length, kind: "BLOCK", source: "RULES" }] }];
+  install();
+  await sendCloud();
+  await userEvent.click(screen.getByRole("button", { name: "仍要送出" }));
+  const dialog = screen.getByRole("dialog", { name: "確認送出" });
+  expect(dialog).toHaveTextContent("名單無法讀取，這次不會套用你的遮罩與不出境名單");
+  expect(dialog).toHaveTextContent("整則將以遮罩送出");
+});
+
+test("本地模型的結果不提供仍要送出", async () => {
+  chatReplies = [{ ...blocked, route: "LOCAL", answer: "本地回答", requested_provider: "ollama" }];
+  install();
+  render(<App />);
+  await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), MESSAGE);
+  await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
+  await screen.findByLabelText("標記原文");
+  expect(screen.queryByRole("button", { name: "仍要送出" })).not.toBeInTheDocument();
+});
+
+test("存成規則呼叫 /v1/rules", async () => {
+  chatReplies = [blocked];
+  install();
+  const editor = await sendCloud();
+  select(editor, 5, 8);
+  await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "不出境" }));
+  await userEvent.click(screen.getByRole("button", { name: "將「王小明」存成不出境規則" }));
+  await waitFor(() => expect(calls.some((c) => c.url === "/v1/rules" && c.method === "POST")).toBe(true));
+  expect(calls.find((c) => c.url === "/v1/rules")!.body).toEqual({ list: "deny", text: "王小明" });
+  expect(await screen.findByText("已存成規則")).toBeInTheDocument();
+});
+
+test("設定頁名單列出、新增、刪除", async () => {
+  const rule = { id: "a".repeat(32), list: "mask", text: "王小明", created_at: "2026-12-05T00:00:00Z" };
+  let rules = [rule];
+  install((url, init) => {
+    if (url === "/v1/settings") return response({ high_risk_action: "LOCAL", classifier_model: "qwen3:14b" });
+    if (url === "/v1/keys") return response({ keys: ["openai", "gemini", "anthropic"].map((provider) => ({ provider, configured: false, last4: null, updated_at: null })) });
+    if (url === "/v1/rules" && !init?.method) return response({ rules });
+    if (url === "/v1/rules" && init?.method === "POST") {
+      const created = { id: "b".repeat(32), ...JSON.parse(init.body as string), created_at: "2026-12-05T00:00:00Z" };
+      rules = [...rules, created];
+      return response(created, 201);
+    }
+    if (url.startsWith("/v1/rules/") && init?.method === "DELETE") { rules = rules.filter((r) => !url.endsWith(r.id)); return response(null, 204); }
+    return undefined;
+  });
+  render(<SettingsPage />);
+  const section = await screen.findByRole("region", { name: "出境名單" });
+  expect(await within(section).findByText("王小明")).toBeInTheDocument();
+  await userEvent.selectOptions(within(section).getByRole("combobox", { name: "名單" }), "deny");
+  await userEvent.type(within(section).getByRole("textbox", { name: "字詞" }), "鳳凰計畫");
+  await userEvent.click(within(section).getByRole("button", { name: "新增規則" }));
+  expect(await within(section).findByText("鳳凰計畫")).toBeInTheDocument();
+  expect(calls.find((c) => c.url === "/v1/rules" && c.method === "POST")!.body).toEqual({ list: "deny", text: "鳳凰計畫" });
+  await userEvent.click(within(section).getByRole("button", { name: "刪除「王小明」" }));
+  await waitFor(() => expect(within(section).queryByText("王小明")).not.toBeInTheDocument());
+});
+
+test("會話最後一輪可覆寫，使用新請求識別碼並帶 override", async () => {
+  const cid = "00000000-0000-4000-8000-000000000001";
+  const blockedId = "00000000-0000-4000-8000-0000000000aa";
+  const target = { provider: "openai", model: "m1", reasoning_effort: null };
+  const turn = (id: string, message: string, result: unknown, route = "BLOCK") => ({
+    request_id: id, message, target, marks: [], status: "completed", result: { ...(result as object), route }, error_code: null,
+    context: { included_turns: 0, omitted_turns: 0, input_characters: 20 }, created_at: "2026-12-05T00:00:00Z",
+  });
+  const row = { id: cid, title: "會話", target, revision: 1, created_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", pending_request_id: null,
+    turns: [turn("00000000-0000-4000-8000-0000000000a0", "先前本地", { ...blocked, answer: "本地", route: "LOCAL" }, "LOCAL"), turn(blockedId, MESSAGE, blocked)] };
+  install((url, init) => {
+    if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: row.title, target, revision: row.revision, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
+    if (url === `/v1/conversations/${cid}/chat`) {
+      const body = JSON.parse(init!.body as string);
+      return response({ conversation_id: cid, revision: 2, turn: { ...turn(body.request_id, body.message, ok, "CLOUD"), marks: body.marks ?? [] } });
+    }
+    if (url === `/v1/conversations/${cid}`) return response(row);
+    return undefined;
+  });
+  render(<Conversations />);
+  await userEvent.click(await screen.findByRole("button", { name: "仍要送出" }));
+  const dialog = screen.getByRole("dialog", { name: "確認送出" });
+  expect(dialog).toHaveTextContent("先前未出境的 1 輪不會一起送出");
+  await userEvent.click(within(dialog).getByRole("button", { name: "確認送出" }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/chat"))).toBe(true));
+  const body = calls.find((c) => c.url.endsWith("/chat"))!.body!;
+  expect(body.request_id).not.toBe(blockedId);
+  expect(body.message).toBe(MESSAGE);
+  expect(body.override).toEqual({ content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"] });
+});
+
+test("會話送出前可標記，請求帶 marks", async () => {
+  const cid = "00000000-0000-4000-8000-000000000002";
+  const target = { provider: "openai", model: "m1", reasoning_effort: null };
+  const row = { id: cid, title: "會話", target, revision: 0, created_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", pending_request_id: null, turns: [] };
+  install((url, init) => {
+    if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: "會話", target, revision: 0, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
+    if (url === `/v1/conversations/${cid}/chat`) {
+      const body = JSON.parse(init!.body as string);
+      return response({ conversation_id: cid, revision: 1, turn: { request_id: body.request_id, message: body.message, target, marks: body.marks ?? [], status: "completed", result: ok, context: { included_turns: 0, omitted_turns: 0, input_characters: 20 }, error_code: null, created_at: row.created_at } });
+    }
+    if (url === `/v1/conversations/${cid}`) return response(row);
+    return undefined;
+  });
+  render(<Conversations />);
+  await screen.findByRole("option", { name: /m1/ });
+  await userEvent.type(screen.getByLabelText("會話訊息"), "王小明請假");
+  await userEvent.click(screen.getByRole("button", { name: "標記後送出" }));
+  select(screen.getByLabelText("標記原文"), 0, 3);
+  await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "遮罩" }));
+  await userEvent.click(screen.getByRole("button", { name: "送出會話訊息" }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/chat"))).toBe(true));
+  expect(calls.find((c) => c.url.endsWith("/chat"))!.body!.marks).toEqual([{ start: 0, end: 3, action: "MASK" }]);
+});

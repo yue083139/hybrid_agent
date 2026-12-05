@@ -59,3 +59,19 @@ dd { margin: 0; overflow-wrap: anywhere; }
  .history-sidebar { position: fixed; z-index: 5; left: .5rem; top: 7rem; width: min(17rem, calc(100vw - 2rem)); max-height: calc(100vh - 8rem); box-shadow: 0 0 0 100vmax rgb(0 0 0 / .35); }
  .history-page > button { position: relative; z-index: 6; }
 }
+/* 人工審閱出境：紅＝不出境、黃＝遮罩後出境、綠＝放行 */
+mark.hl-block, .hl-block { background: #6b2a2a; color: #ffd9d9; border-radius: 3px; }
+mark.hl-mask, .hl-mask { background: #68572c; color: #fff0bf; border-radius: 3px; }
+mark.hl-allow, .hl-allow { background: transparent; color: inherit; text-decoration: underline 2px #82c7aa; text-underline-offset: 3px; }
+.message.markable { cursor: text; user-select: text; }
+.message.markable mark { cursor: pointer; }
+.mark-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.mark-toolbar .mark-block { border-color: #b65454; }
+.mark-toolbar .mark-mask { border-color: #b39545; }
+.mark-toolbar .mark-allow { border-color: #82c7aa; }
+.mark-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+.mark-list li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mark-preview { margin: 8px 0; }
+button.danger { background: #8a3434; border-color: #b65454; color: #fff; }
+button.danger:disabled { opacity: 0.5; }
+.review-dialog { border: 1px solid #b65454; margin-top: 8px; }
