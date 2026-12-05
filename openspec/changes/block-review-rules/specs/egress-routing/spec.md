@@ -1,4 +1,4 @@
-# 出境路由規格 delta
+# 出境路由規格 delta v0.1
 
 ## MODIFIED Requirements
 

@@ -1,4 +1,4 @@
-# 持久會話規格 delta
+# 持久會話規格 delta v0.1
 
 ## MODIFIED Requirements
 
