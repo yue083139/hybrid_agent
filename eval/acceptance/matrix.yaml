@@ -306,17 +306,17 @@ rows:
     狀態: uncovered
     卡: block-review-rules
   - id: M-089
-    聲明: 名單以金鑰庫主密鑰加密存單檔、耐久寫入後才回成功；名單檔損壞或主密鑰不可用時每則高危且雲端呼叫零次
+    聲明: 名單存入金鑰庫資料庫且文字加密、耐久提交後才回成功；任一列損壞、名單表被刪或金鑰庫不可用時每則高危且雲端呼叫零次；舊庫升級後金鑰仍可解密
     守門: services/gateway/tests/test_exposure_rules.py（計畫新增）
     狀態: uncovered
     卡: block-review-rules
   - id: M-090
-    聲明: 逐則黃／紅／放行標記生效，紅標優先，越界或重疊 422 且零出境；標記隨會話輪次保存並在歷史重判時套用
+    聲明: 逐則黃／紅／放行標記生效，紅標優先，越界或重疊 422 且零出境；標記隨會話輪次保存，黃紅字面值傳播到之後上下文每一列（含還原後的助手回答）
     守門: services/gateway/tests/test_block_review.py（計畫新增）；services/gateway/tests/test_conversation_egress.py
     狀態: uncovered
     卡: block-review-rules
   - id: M-091
-    聲明: 人工覆寫須原因與類別相符，憑證另須確認詞；不符時零出境，有效時以確定性層重算遮罩出境，憑證原文永不出境
+    聲明: 人工覆寫須內容雜湊、原因與類別相符，憑證另須確認詞；不符或重算例外時零出境，有效時以確定性層重算遮罩出境，紅色與規則層認得的憑證（含私鑰本體）不以原文出境
     守門: services/gateway/tests/test_block_review.py（計畫新增）；services/gateway/tests/test_egress_failclosed.py
     狀態: uncovered
     卡: block-review-rules

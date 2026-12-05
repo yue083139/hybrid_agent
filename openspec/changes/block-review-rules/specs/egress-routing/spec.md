@@ -1,10 +1,10 @@
-# 出境路由規格 delta v0.1
+# 出境路由規格 delta v0.2
 
 ## MODIFIED Requirements
 
 ### Requirement: 路由必須依最終風險等級與使用者選擇決定
 
-`SAFE` MUST 路由至使用者選定的雲端供應商並送原文；`SENSITIVE` MUST 只送遮罩後文字；`HIGH_RISK` MUST 依設定路由至本地模型回答或拒絕，MUST NOT 呼叫任何雲端轉接器；使用者選定本地模型時 MUST 一律本地回答、不呼叫雲端轉接器；本地模型不可用而設定為本地回答時 MUST 改為拒絕並附可辨識原因碼。經 human-exposure-review 有效人工覆寫的請求，最終等級 MUST 已重算為 `SAFE` 或 `SENSITIVE`，並依上述規則路由；憑證片段 MUST 一律遮罩。
+`SAFE` MUST 路由至使用者選定的雲端供應商並送原文；`SENSITIVE` MUST 只送遮罩後文字；`HIGH_RISK` MUST 依設定路由至本地模型回答或拒絕，MUST NOT 呼叫任何雲端轉接器；使用者選定本地模型時 MUST 一律本地回答、不呼叫雲端轉接器；本地模型不可用而設定為本地回答時 MUST 改為拒絕並附可辨識原因碼。經 human-exposure-review 有效人工覆寫的請求，最終等級 MUST 已重算為 `SAFE` 或 `SENSITIVE`，並依上述規則路由；規則層辨識到的憑證片段與紅色片段 MUST 一律遮罩。
 
 #### Scenario: 高危請求不出境
 - **WHEN** 最終等級為 `HIGH_RISK`

@@ -1,4 +1,4 @@
-# 風險分類規格 delta v0.1
+# 風險分類規格 delta v0.2
 
 ## MODIFIED Requirements
 
@@ -26,7 +26,7 @@
 
 ### Requirement: 名單與逐則標記併入合併表
 
-合併表 MUST 依序判定：名單檔不可讀（`RULES_UNAVAILABLE`）、憑證（`CREDENTIAL`）、紅標或 `deny` 命中（`USER_BLOCK`）、注入特徵規則、超長輸入、語意規則、本地分類器、注入偵測器。`allow` 名單與 `ALLOW` 標記的片段 MUST 在送入憑證以外各層之前換成不帶原文的中性占位符；`mask` 名單與 `MASK` 標記的片段 MUST 與規則層片段一同遮罩後才送入語意規則與本地模型層。所有確定性層（憑證、紅標、`deny`、注入特徵、語意規則）MUST 在決定原因碼之前全部算完，使 `highlights` 涵蓋每一個命中，而不只是第一個命中。
+合併表 MUST 依序判定：名單不可讀或金鑰庫不可用（`RULES_UNAVAILABLE`）、憑證（`CREDENTIAL`）、紅標或 `deny` 命中（`USER_BLOCK`）、注入特徵規則、超長輸入、語意規則、本地分類器、注入偵測器。`allow` 名單與 `ALLOW` 標記的片段 MUST 在送入憑證以外各層之前換成不帶原文的中性占位符；`mask`、`deny` 名單與 `MASK`、`BLOCK` 標記的片段 MUST 與規則層片段一同遮罩後才送入注入特徵規則、語意規則與本地模型層。所有確定性層（憑證、紅標、`deny`、注入特徵、語意規則）MUST 在決定原因碼之前全部算完，使 `highlights` 涵蓋每一個命中，而不只是第一個命中。
 
 #### Scenario: 同時命中多層
 - **WHEN** 請求同時含 API 金鑰形狀與「合約付款條款每月 30 萬元」

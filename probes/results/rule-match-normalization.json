@@ -14,7 +14,8 @@
    "ＰＲＯＪ－Ａ",
    "proj-a"
   ],
-  "whole_nfkc_equal": true
+  "whole_count": 2,
+  "fallback": false
  },
  "大小寫": {
   "hits": [
@@ -31,7 +32,8 @@
    "Project Falcon",
    "project falcon"
   ],
-  "whole_nfkc_equal": true
+  "whole_count": 2,
+  "fallback": false
  },
  "ß 展開": {
   "hits": [
@@ -43,7 +45,8 @@
   "slices": [
    "Straße"
   ],
-  "whole_nfkc_equal": true
+  "whole_count": 1,
+  "fallback": false
  },
  "合字 ﬁ": {
   "hits": [
@@ -55,19 +58,78 @@
   "slices": [
    "ﬁnance"
   ],
-  "whole_nfkc_equal": true
+  "whole_count": 1,
+  "fallback": false
  },
- "組合附加符號": {
+ "預組與分解並存": {
   "hits": [
+   [
+    0,
+    5
+   ],
    [
     8,
     12
    ]
   ],
   "slices": [
+   "café",
    "café"
   ],
-  "whole_nfkc_equal": false
+  "whole_count": 2,
+  "fallback": false
+ },
+ "只有分解": {
+  "hits": [
+   [
+    3,
+    8
+   ]
+  ],
+  "slices": [
+   "café"
+  ],
+  "whole_count": 1,
+  "fallback": false
+ },
+ "零寬空白切開": {
+  "hits": [
+   [
+    0,
+    5
+   ]
+  ],
+  "slices": [
+   "鳳​凰計畫"
+  ],
+  "whole_count": 1,
+  "fallback": false
+ },
+ "軟連字號切開": {
+  "hits": [
+   [
+    0,
+    7
+   ]
+  ],
+  "slices": [
+   "Fal­con"
+  ],
+  "whole_count": 1,
+  "fallback": false
+ },
+ "異體字選擇符": {
+  "hits": [
+   [
+    0,
+    5
+   ]
+  ],
+  "slices": [
+   "鳳︀凰計畫"
+  ],
+  "whole_count": 1,
+  "fallback": false
  },
  "中文不變": {
   "hits": [
@@ -79,6 +141,7 @@
   "slices": [
    "甲乙丙"
   ],
-  "whole_nfkc_equal": true
+  "whole_count": 1,
+  "fallback": false
  }
 }
