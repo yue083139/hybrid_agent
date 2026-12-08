@@ -125,10 +125,9 @@ def test_wire_hostile_environment_and_resource_close(monkeypatch, caplog, provid
     monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
     monkeypatch.setenv("GOOGLE_GENAI_USE_ENTERPRISE", "true")
     with caplog.at_level(logging.DEBUG):
-        assert (
-            asyncio.run(providers.call_provider(provider, "synthetic-model", message, SecretStr(KEY)))
-            == providers.ProviderAnswer("合成回答")
-        )
+        assert asyncio.run(
+            providers.call_provider(provider, "synthetic-model", message, SecretStr(KEY))
+        ) == providers.ProviderAnswer("合成回答")
     assert len(calls) == 2 and all(client.is_closed for client in clients)
     assert KEY not in caplog.text and message not in caplog.text
 
@@ -257,10 +256,9 @@ def test_gemini_filters_actions_and_thoughts(monkeypatch):
 
     install_transport(monkeypatch, "gemini", handler)
     assert asyncio.run(providers.list_provider_models("gemini", SecretStr(KEY))) == ["synthetic-model"]
-    assert (
-        asyncio.run(providers.call_provider("gemini", "synthetic-model", "一般合成問題", SecretStr(KEY)))
-        == providers.ProviderAnswer("合成回答")
-    )
+    assert asyncio.run(
+        providers.call_provider("gemini", "synthetic-model", "一般合成問題", SecretStr(KEY))
+    ) == providers.ProviderAnswer("合成回答")
 
 
 def test_gemini_sdk_diagnostics_never_emit_untrusted_values(monkeypatch, caplog):
@@ -283,15 +281,12 @@ def test_gemini_sdk_diagnostics_never_emit_untrusted_values(monkeypatch, caplog)
         stage = "chat"
         with pytest.raises(RuntimeError, match="^PROVIDER_ERROR$"):
             asyncio.run(
-                providers.call_provider(
-                    "gemini", "synthetic-model", "synthetic-private-text", SecretStr(KEY)
-                )
+                providers.call_provider("gemini", "synthetic-model", "synthetic-private-text", SecretStr(KEY))
             )
     assert [request.method for request in calls] == ["GET", "GET", "POST"]
     assert KEY not in caplog.text and "synthetic-private-text" not in caplog.text
     assert all(
-        KEY not in str(item.message) and "synthetic-private-text" not in str(item.message)
-        for item in caught
+        KEY not in str(item.message) and "synthetic-private-text" not in str(item.message) for item in caught
     )
 
 

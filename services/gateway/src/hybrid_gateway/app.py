@@ -10,15 +10,18 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from hybrid_gateway import __version__
-from hybrid_gateway.api.conversations import HistoryGuard
+from hybrid_gateway.api.conversations import HistoryGuard, store_for_app
 from hybrid_gateway.api.conversations import router as conversations_router
+from hybrid_gateway.api.data_controls import router as data_controls_router
 from hybrid_gateway.api.keys import KeyMediaGuard
 from hybrid_gateway.api.keys import router as keys_router
 from hybrid_gateway.api.rules import load_rules
 from hybrid_gateway.api.rules import router as rules_router
+from hybrid_gateway.api.settings import router as settings_router
 from hybrid_gateway.api_guard import OriginGuard, validation_no_echo
 from hybrid_gateway.config import Settings, get_settings
 from hybrid_gateway.egress import DispatchFailure, dispatch, provider_metadata
+from hybrid_gateway.history_controls import Sweeper
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_ops import prune_backups
 from hybrid_gateway.history_redis import RedisBackend
@@ -34,6 +37,7 @@ from hybrid_gateway.models import (
 )
 from hybrid_gateway.ollama_client import OllamaClient
 from hybrid_gateway.risk import OverrideRejected, apply_override, classify
+from hybrid_gateway.runtime_settings import RiskActionSetting
 from hybrid_gateway.storage_lock import LifecycleLock
 from hybrid_gateway.storage_paths import secure_directory
 from hybrid_gateway.vault import Vault
@@ -56,6 +60,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app):
         lock = LifecycleLock()
+        settings_folder = None
         try:
             lock.acquire()
             paths = settings.storage_paths
@@ -64,6 +69,8 @@ def create_app(
             secure_directory(paths.backups)
             if paths.vault.with_name(paths.vault.name + ".migration-incomplete").exists():
                 raise VaultUnavailable()
+            # 只有本次通過 secure_directory 的設定目錄才可把「檔不存在」視為預設（D3）。
+            settings_folder = secure_directory(paths.settings)
             try:
                 prune_backups(paths.backups)
             except HistoryError:
@@ -71,6 +78,8 @@ def create_app(
         except VaultUnavailable:
             app.state.storage_available = False
             app.state.vault = None
+            settings_folder = None
+        app.state.risk_action.load(settings_folder)
         if app.state.vault is None and app.state.storage_available:
             try:
                 if not settings.vault_path.is_file():
@@ -79,12 +88,22 @@ def create_app(
             except VaultUnavailable:
                 app.state.vault = None
         warmup = asyncio.create_task(ollama.warmup())
+        # 啟動即清掃並重寫一次，之後每小時；失敗只記狀態，不阻塞服務（D3、D5）。
+        sweeping = (
+            asyncio.create_task(app.state.sweeper.loop(lambda: store_for_app(app)))
+            if app.state.storage_available
+            else None
+        )
         # 先啟動 HTTP；預熱中 readyz 為 503，不阻塞行程存活端點。
         await asyncio.sleep(0)
         try:
             yield
         finally:
             warmup.cancel()
+            if sweeping is not None:
+                sweeping.cancel()
+                with suppress(asyncio.CancelledError):
+                    await sweeping
             with suppress(asyncio.CancelledError):
                 await warmup
             try:
@@ -98,8 +117,10 @@ def create_app(
     app = FastAPI(title="hybrid_agent gateway", version=__version__, lifespan=lifespan)
     app.state.ollama = ollama
     app.state.settings = settings
+    app.state.risk_action = RiskActionSetting(settings)
     app.state.vault = vault
     app.state.history = history
+    app.state.sweeper = Sweeper()
     app.state.history_backup_error = False
     app.state.storage_available = True
     app.state.history_backend = RedisBackend(settings.history_redis_port)
@@ -109,6 +130,9 @@ def create_app(
     app.add_exception_handler(RequestValidationError, validation_no_echo)
     app.include_router(keys_router)
     app.include_router(rules_router)
+    app.include_router(settings_router)
+    # 資料控制的固定路徑須先於 /{conversation_id}，否則 GET /retention 會被當成會話 ID 驗證。
+    app.include_router(data_controls_router)
     app.include_router(conversations_router)
 
     @app.exception_handler(HistoryError)
@@ -147,22 +171,21 @@ def create_app(
             else JSONResponse({"code": "NOT_READY"}, status_code=503)
         )
 
-    @app.get("/v1/settings")
-    def current_settings():
-        return {
-            "high_risk_action": settings.high_risk_action,
-            "classifier_model": settings.ollama_classifier_model,
-        }
-
     @app.post("/v1/classify", response_model=ClassifyResponse)
     async def classify_request(body: ClassifyRequest):
-        decision = await classify(body.text, ollama, settings.high_risk_action, rules=load_rules(app.state))
+        decision = await classify(
+            body.text, ollama, app.state.risk_action.current(), rules=load_rules(app.state)
+        )
         return decision.result
 
     @app.post("/v1/chat", response_model=ChatResponse)
     async def chat(body: ChatRequest):
         decision = await classify(
-            body.message, ollama, settings.high_risk_action, rules=load_rules(app.state), marks=body.marks
+            body.message,
+            ollama,
+            app.state.risk_action.current(),
+            rules=load_rules(app.state),
+            marks=body.marks,
         )
         original_reason = decision.result.reason_code
         try:
@@ -177,8 +200,9 @@ def create_app(
             # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
             # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
             log.info(
-                "id=%s override=true original_reason=%s categories=%s route=%s",
+                "id=%s override=true mode=%s original_reason=%s categories=%s route=%s",
                 request_id,
+                body.override.mode,
                 original_reason,
                 ",".join(decision.result.categories),
                 decision.result.route,

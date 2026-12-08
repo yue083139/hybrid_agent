@@ -42,12 +42,16 @@ class DataPaths:
     root: Path
     vault: Path
     backups: Path
+    settings: Path
 
 
 def data_paths(root=None, vault=None, backups=None):
     root = checked_path(root if root is not None else profile_root())
     return DataPaths(
-        root, checked_path(vault or root / "vault.db"), checked_path(backups or root / "history-backups")
+        root,
+        checked_path(vault or root / "vault.db"),
+        checked_path(backups or root / "history-backups"),
+        checked_path(root / "settings"),
     )
 
 

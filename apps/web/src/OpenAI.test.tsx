@@ -10,7 +10,7 @@ const keys = { keys: ["openai", "gemini", "anthropic"].map((provider) => ({ prov
 const answer = { answer: "OpenAI 合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: "openai", sources: [] };
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn(async (path: string) => json(path.endsWith("/models") ? models : path === "/v1/chat" ? answer : path === "/v1/settings" ? { high_risk_action: "LOCAL", classifier_model: "qwen3:4b" } : keys)));
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => json(path.endsWith("/models") ? models : path === "/v1/chat" ? answer : path === "/v1/settings" ? { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" } : keys)));
 });
 afterEach(() => vi.unstubAllGlobals());
 

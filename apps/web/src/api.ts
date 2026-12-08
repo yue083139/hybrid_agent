@@ -10,17 +10,18 @@ export const REASONS = {
   CLASSIFIER_TRUNCATED: "分類結果不完整", MODEL_INCONSISTENT: "分類結果不一致",
   MODEL_FLAGGED: "模型標記為高危", SEMANTIC_RULE: "本地語意規則判定高危", MASKED: "敏感片段已遮罩", CLEAN: "判定完成",
   UNMATCHED: "敏感內容無法完整遮罩", INPUT_TOO_LONG: "訊息過長", LOCAL_UNAVAILABLE: "本地模型無法使用",
-  USER_BLOCK: "命中你的不出境名單或標記", RULES_UNAVAILABLE: "出境名單無法讀取", USER_OVERRIDE: "已由你確認送出",
+  USER_BLOCK: "命中你的黑名單或標為高危的片段", RULES_UNAVAILABLE: "出境名單無法讀取", USER_OVERRIDE: "已由你確認送出",
 } as const;
-const SPAN_TYPES = ["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD", "USER_MASK", "USER_BLOCK"];
+const SPAN_TYPES = ["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD", "USER_MASK", "USER_BLOCK", "BLOCK_MASKED"];
 const HIGHLIGHT_KINDS = ["BLOCK", "MASK", "ALLOW"] as const;
-const HIGHLIGHT_SOURCES = ["RULE", "SEMANTIC", "INJECTION", "DENY_LIST", "MASK_LIST", "ALLOW_LIST", "USER_MARK", "MODEL_CHUNK", "RULES", "HISTORY"] as const;
+const HIGHLIGHT_SOURCES = ["RULE", "SEMANTIC", "INJECTION", "DENY_LIST", "MASK_LIST", "ALLOW_LIST", "USER_MARK", "MODEL_CHUNK", "RULES", "HISTORY", "CREDENTIAL", "UNJUDGED"] as const;
 export const MARK_ACTIONS = ["MASK", "BLOCK", "ALLOW"] as const;
 export type MarkAction = typeof MARK_ACTIONS[number];
 export interface Span { start: number; end: number; type: string }
 export interface Highlight { start: number; end: number; kind: typeof HIGHLIGHT_KINDS[number]; source: typeof HIGHLIGHT_SOURCES[number] }
 export interface Mark { start: number; end: number; action: MarkAction }
-export interface Override { content_sha256: string; acknowledged_reason: keyof typeof REASONS; acknowledged_categories: (keyof typeof CATEGORIES)[]; credential_phrase?: string }
+export type OverrideMode = "RAW" | "MASK_ALL";
+export interface Override { mode: OverrideMode; content_sha256: string; acknowledged_reason: keyof typeof REASONS; acknowledged_categories: (keyof typeof CATEGORIES)[]; credential_phrase?: string }
 export const RULE_LISTS = ["allow", "mask", "deny"] as const;
 export interface Rule { id: string; list: typeof RULE_LISTS[number]; text: string; created_at: string }
 export interface Source { url: string; title: string }
@@ -36,7 +37,14 @@ export interface ChatResponse {
   sources: Source[];
   thinking: string | null;
 }
-export interface Settings { high_risk_action: "LOCAL" | "BLOCK"; classifier_model: string }
+export const RISK_ACTION_SOURCES = ["DEFAULT", "RUNTIME", "ENV", "FALLBACK"] as const;
+export interface Settings { high_risk_action: "LOCAL" | "BLOCK"; high_risk_action_source: typeof RISK_ACTION_SOURCES[number]; classifier_model: string }
+// history-data-controls：欄位照 contracts/openapi.yaml RetentionSettings／PurgeResult／HistoryExport。
+export const RETENTION_OPTIONS = [null, 30, 90, 365] as const;
+export type RetentionDays = typeof RETENTION_OPTIONS[number];
+export interface Retention { retention_days: RetentionDays; revision: number; last_sweep: { status: "never" | "ok" | "failed"; at: string | null; deleted: number; compacted: boolean } }
+export interface PurgeResult { deleted: number; compacted: boolean; backups: "ok" | "failed" | "none" }
+export interface HistoryExport { format: "hybrid_agent.history-export"; version: 1; mode: "masked" | "original"; exported_at: string; conversations: unknown[] }
 export interface KeyStatus { provider: CloudProvider; configured: boolean; last4: string | null; updated_at: string | null }
 export type ReasoningEffort = "low" | "medium" | "high";
 export interface ProviderModel {
@@ -122,7 +130,32 @@ export function parseRules(value: unknown): Rule[] {
 export function parseSettings(value: unknown): Settings {
   const v = object(value);
   if (typeof v.classifier_model !== "string") throw invalid();
-  return { high_risk_action: member(v.high_risk_action, ["LOCAL", "BLOCK"] as const), classifier_model: v.classifier_model };
+  return { high_risk_action: member(v.high_risk_action, ["LOCAL", "BLOCK"] as const), high_risk_action_source: member(v.high_risk_action_source, RISK_ACTION_SOURCES), classifier_model: v.classifier_model };
+}
+const count = (value: unknown) => {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) throw invalid();
+  return value;
+};
+export function parseRetention(value: unknown): Retention {
+  const v = object(value);
+  const sweep = object(v.last_sweep);
+  if (!RETENTION_OPTIONS.includes(v.retention_days as RetentionDays)) throw invalid();
+  if (typeof sweep.compacted !== "boolean" || (sweep.at !== null && typeof sweep.at !== "string")) throw invalid();
+  return {
+    retention_days: v.retention_days as RetentionDays,
+    revision: count(v.revision),
+    last_sweep: { status: member(sweep.status, ["never", "ok", "failed"] as const), at: sweep.at as string | null, deleted: count(sweep.deleted), compacted: sweep.compacted },
+  };
+}
+export function parsePurge(value: unknown): PurgeResult {
+  const v = object(value);
+  if (typeof v.compacted !== "boolean") throw invalid();
+  return { deleted: count(v.deleted), compacted: v.compacted, backups: member(v.backups, ["ok", "failed", "none"] as const) };
+}
+export function parseExport(value: unknown): HistoryExport {
+  const v = object(value);
+  if (v.format !== "hybrid_agent.history-export" || v.version !== 1 || typeof v.exported_at !== "string" || !Array.isArray(v.conversations)) throw invalid();
+  return { format: v.format, version: 1, mode: member(v.mode, ["masked", "original"] as const), exported_at: v.exported_at, conversations: v.conversations };
 }
 export function parseKey(value: unknown): KeyStatus {
   const v = object(value);
@@ -180,7 +213,7 @@ export async function request(path: string, init?: RequestInit): Promise<unknown
     };
     let code: unknown;
     try { code = object(await res.json()).code; } catch { /* 不呈現無法解析的回應。 */ }
-    const historyMessages: Record<string,string> = { OVERRIDE_STALE: "判定已變更，請重新檢視後再確認送出", OVERRIDE_CONFIRMATION_REQUIRED: "請逐字輸入確認詞後再送出", RULES_UNAVAILABLE: "出境名單目前無法讀取，請檢查本機金鑰庫", RULE_DUPLICATE: "名單已有相同規則", RULE_LIMIT: "名單已達 500 條上限", RULE_NOT_FOUND: "規則已不存在，請重新載入", CONVERSATION_NOT_FOUND: "會話已刪除或不存在，請重新載入", REVISION_CONFLICT: "會話已被更新，已重新讀取；請確認後再送出", CONVERSATION_BUSY: "此會話仍在處理其他請求，請稍後確認", REQUEST_CONFLICT: "相同請求識別碼的內容不同，請重新載入", REQUEST_OUTCOME_UNKNOWN: "生成結果未知；不會自動重送，請明確以新請求重試", CONTEXT_LIMIT: "完整訊息超過上下文限額，請縮短後重試", HISTORY_LIMIT: "會話儲存限額已滿，請刪除不需要的會話或檢查容量", HISTORY_UNAVAILABLE: "未確認保存，會話儲存目前無法使用；請恢復後重新確認", HISTORY_KEY_UNAVAILABLE: "會話金鑰不可用，未確認保存；請檢查本機金鑰設定", HISTORY_CORRUPT: "會話資料無法驗證，已停止讀寫；請檢查備份" };
+    const historyMessages: Record<string,string> = { OVERRIDE_STALE: "判定已變更，請重新檢視後再確認送出", OVERRIDE_CONFIRMATION_REQUIRED: "請逐字輸入確認詞後再送出", RULES_UNAVAILABLE: "出境名單目前無法讀取，請檢查本機金鑰庫", RULE_DUPLICATE: "名單已有相同規則", RULE_LIMIT: "名單已達 500 條上限", RULE_NOT_FOUND: "規則已不存在，請重新載入", SETTING_LOCKED: "高危處置由環境變數 HYBRID_HIGH_RISK_ACTION 鎖定，無法在此修改", SETTINGS_UNAVAILABLE: "資料目錄無法存取，請檢查後重啟", CONVERSATION_NOT_FOUND: "會話已刪除或不存在，請重新載入", REVISION_CONFLICT: "會話已被更新，已重新讀取；請確認後再送出", CONVERSATION_BUSY: "此會話仍在處理其他請求，請稍後確認", REQUEST_CONFLICT: "相同請求識別碼的內容不同，請重新載入", REQUEST_OUTCOME_UNKNOWN: "生成結果未知；不會自動重送，請明確以新請求重試", CONTEXT_LIMIT: "完整訊息超過上下文限額，請縮短後重試", HISTORY_LIMIT: "會話儲存限額已滿，請刪除不需要的會話或檢查容量", HISTORY_UNAVAILABLE: "未確認保存，會話儲存目前無法使用；請恢復後重新確認", HISTORY_KEY_UNAVAILABLE: "會話金鑰不可用，未確認保存；請檢查本機金鑰設定", HISTORY_CORRUPT: "會話資料無法驗證，已停止讀寫；請檢查備份", HISTORY_CONFIRMATION_REQUIRED: "需要先確認才能執行此操作" };
     if (typeof code === "string" && historyMessages[code]) throw new ApiError(historyMessages[code]);
     throw new ApiError(code === "VAULT_UNAVAILABLE" ? "金鑰庫目前無法使用，請稍後重試" : messages[res.status] ?? "請求未完成，請稍後重試");
   }

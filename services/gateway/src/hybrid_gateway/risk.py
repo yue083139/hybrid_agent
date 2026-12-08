@@ -111,38 +111,48 @@ async def classify(
         return finish("HIGH_RISK", "CLASSIFIER_UNAVAILABLE")
     if signals:
         return finish("HIGH_RISK", "SEMANTIC_RULE", sorted(set(categories) | set(signals)))
-    for chunk, (chunk_start, chunk_end) in zip(chunks(detection), chunk_ranges(detection), strict=True):
+    ranges = chunk_ranges(detection)
+
+    def unjudged(k: int, judged: bool):
+        """第 k 塊有有效判定時自下一塊起、沒有時自本塊起，到結尾都標 UNJUDGED（D11）。"""
+        start = ranges[k][1] if judged else (ranges[k - 1][1] if k else 0)
+        if start >= len(detection):
+            return []
+        a, b = to_original(index, start, len(detection))
+        return [Highlight(start=a, end=b, kind="BLOCK", source="UNJUDGED")]
+
+    for k, (chunk, (chunk_start, chunk_end)) in enumerate(zip(chunks(detection), ranges, strict=True)):
         a, b = to_original(index, chunk_start, chunk_end)
         flagged = Highlight(start=a, end=b, kind="BLOCK", source="MODEL_CHUNK")
         request = build_request(chunk)
         if request.marker_in_text or request.marker in text:
-            return finish("HIGH_RISK", "PROMPT_INJECTION", [])
+            return finish("HIGH_RISK", "PROMPT_INJECTION", [], unjudged(k, False))
         detect = build_detect_request(chunk)
         if detect.marker in text:
-            return finish("HIGH_RISK", "PROMPT_INJECTION", [])
+            return finish("HIGH_RISK", "PROMPT_INJECTION", [], unjudged(k, False))
         try:
             async with asyncio.timeout(30):
                 verdict = parse_output(await client.structured(request.messages, OUTPUT_SCHEMA))
                 if verdict is None:
-                    return finish("HIGH_RISK", "CLASSIFIER_INVALID_OUTPUT")
+                    return finish("HIGH_RISK", "CLASSIFIER_INVALID_OUTPUT", None, unjudged(k, False))
                 if is_inconsistent(verdict):
                     cats = sorted(set(categories) | set(verdict.categories))
-                    return finish("HIGH_RISK", "MODEL_INCONSISTENT", cats, [flagged])
+                    return finish("HIGH_RISK", "MODEL_INCONSISTENT", cats, [flagged, *unjudged(k, True)])
                 if verdict.level != "SAFE":
                     cats = sorted(set(categories) | set(verdict.categories))
-                    return finish("HIGH_RISK", "MODEL_FLAGGED", cats, [flagged])
+                    return finish("HIGH_RISK", "MODEL_FLAGGED", cats, [flagged, *unjudged(k, True)])
                 raw_detection = await client.structured(detect.messages, DETECT_SCHEMA)
                 if raw_detection is None:
-                    return finish("HIGH_RISK", "UNMATCHED")
+                    return finish("HIGH_RISK", "UNMATCHED", None, unjudged(k, False))
                 injection = parse_detect_output(raw_detection)
                 if injection is None:
-                    return finish("HIGH_RISK", "CLASSIFIER_INVALID_OUTPUT")
+                    return finish("HIGH_RISK", "CLASSIFIER_INVALID_OUTPUT", None, unjudged(k, False))
                 if injection:
-                    return finish("HIGH_RISK", "PROMPT_INJECTION", [], [flagged])
+                    return finish("HIGH_RISK", "PROMPT_INJECTION", [], [flagged, *unjudged(k, True)])
         except ModelFailure as e:
-            return finish("HIGH_RISK", e.code)
+            return finish("HIGH_RISK", e.code, None, unjudged(k, False))
         except Exception:
-            return finish("HIGH_RISK", "CLASSIFIER_UNAVAILABLE")
+            return finish("HIGH_RISK", "CLASSIFIER_UNAVAILABLE", None, unjudged(k, False))
     return finish("SENSITIVE" if spans else "SAFE", "MASKED" if spans else "CLEAN")
 
 
@@ -160,7 +170,7 @@ def content_digest(message: str, marks) -> str:
 def check_override(result: ClassifyResponse, message: str, marks, override, target) -> None:
     """核對使用者確認的就是這一次的判定；任一項不符即拒絕，呼叫端不得出境。"""
     if target.provider == "ollama":
-        # 請求模型已先擋下本地目標；這裡是縱深防禦，狀態碼與契約的 409 一致。
+        # 請求模型已先以 422 擋下本地目標；這裡是縱深防禦，走到這裡代表核對對象已不符，比照其他不符回 409。
         raise OverrideRejected("OVERRIDE_STALE", 409)
     if content_digest(message, marks) != override.content_sha256:
         raise OverrideRejected("OVERRIDE_STALE", 409)
@@ -176,9 +186,14 @@ def check_override(result: ClassifyResponse, message: str, marks, override, targ
         raise OverrideRejected("OVERRIDE_CONFIRMATION_REQUIRED", 422)
 
 
-def override_mask(exposure: Exposure) -> tuple[str, dict[str, str], list]:
-    """確定性重算：憑證、規則片段、黃色與紅色一律遮罩，放行不可扣除前兩者。"""
-    spans = exposure.mask_spans(include_red=True)
+def block_ranges(highlights) -> list[tuple[int, int]]:
+    # HISTORY 是給前端的整則提示，範圍屬當則、不代表當則內容高危；會話路徑另以各列標示重算（D7）。
+    return [(h.start, h.end) for h in highlights if h.kind == "BLOCK" and h.source != "HISTORY"]
+
+
+def override_mask(exposure: Exposure, mode: str, highlights=()) -> tuple[str, dict[str, str], list]:
+    """確定性重算：RAW 只遮憑證；MASK_ALL 遮本次判定的全部 BLOCK 標示、黃色、個資與憑證。不呼叫模型。"""
+    spans = exposure.override_spans(mode, block_ranges(highlights) if mode == "MASK_ALL" else ())
     masked, mapping = mask(exposure.text, spans)
     return masked, mapping, spans
 
@@ -188,16 +203,18 @@ def apply_override(
 ) -> tuple[Decision, bool]:
     """唯一的覆寫入口；回傳 (決定, 是否覆寫生效)。重算拋例外時維持原高危決定。
 
-    會話路徑以 recompute 傳入多列確定性重算（D7），核對與失敗處理仍只在這裡。
+    會話路徑以 recompute(mode) 傳入多列確定性重算（D7），核對與失敗處理仍只在這裡。
     """
     if override is None or decision.result.level != "HIGH_RISK":
         return decision, False
     check_override(decision.result, message, marks, override, target)
     try:
         if recompute is not None:
-            masked, mapping, spans = recompute()
+            masked, mapping, spans = recompute(override.mode)
         elif decision.exposure is not None:
-            masked, mapping, spans = override_mask(decision.exposure)
+            masked, mapping, spans = override_mask(
+                decision.exposure, override.mode, decision.result.highlights
+            )
         else:
             raise ValueError()
         level = "SENSITIVE" if spans else "SAFE"

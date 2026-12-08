@@ -81,3 +81,18 @@ def test_faults_never_reach_cloud(stage, fault, provider):
         assert r.json()["route"] == "BLOCK" and calls == []
     finally:
         egress.call_provider = original
+
+
+@pytest.mark.parametrize("path", ["chat", "conversation"])
+@pytest.mark.parametrize("action", ["LOCAL", "BLOCK", "FALLBACK"])
+def test_classifier_fault_zero_egress_under_both_actions(tmp_path, monkeypatch, action, path):
+    """settings-risk-action D3：任一處置值與來源下，判定器故障且無覆寫時雲端 0 次。"""
+    from test_risk_action_setting import Stack, chat_route, conversation_route, saved
+
+    stack = Stack(tmp_path, monkeypatch)
+    stack.write(b"{" if action == "FALLBACK" else saved(action))
+    stack.state["classifier_down"] = True
+    with stack.client() as client:
+        route = chat_route(client)[0] if path == "chat" else conversation_route(client)
+    assert route == ("LOCAL" if action == "LOCAL" else "BLOCK")
+    assert stack.sent == []

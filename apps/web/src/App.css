@@ -63,12 +63,20 @@ dd { margin: 0; overflow-wrap: anywhere; }
  .history-sidebar { position: fixed; z-index: 5; left: .5rem; top: 7rem; width: min(17rem, calc(100vw - 2rem)); max-height: calc(100vh - 8rem); box-shadow: 0 0 0 100vmax rgb(0 0 0 / .35); }
  .history-page > button { position: relative; z-index: 6; }
 }
-/* 人工審閱出境：紅＝不出境、黃＝遮罩後出境、綠＝放行 */
-mark.hl-block, .hl-block { background: #6b2a2a; color: #ffd9d9; border-radius: 3px; }
-mark.hl-mask, .hl-mask { background: #68572c; color: #fff0bf; border-radius: 3px; }
-mark.hl-allow, .hl-allow { background: transparent; color: inherit; text-decoration: underline 2px #82c7aa; text-underline-offset: 3px; }
+/* 會話標示（override-three-choices UI1）：淡色底＋線型；紅＝高危實線、黃＝遮罩點線、綠＝放行虛線。色值與 highlightPreferences.ts 同步。 */
+:root { --hl-alpha: 10%; --hl-block: #e5484d; --hl-mask: #e2b93b; --hl-allow: #3fb98a; }
+.hl-block, .hl-mask, .hl-allow { color: inherit; border-radius: 3px; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-line: underline; }
+.hl-block { background: color-mix(in srgb, var(--hl-block) var(--hl-alpha), transparent); text-decoration-style: solid; text-decoration-color: var(--hl-block); }
+.hl-mask { background: color-mix(in srgb, var(--hl-mask) var(--hl-alpha), transparent); text-decoration-style: dotted; text-decoration-color: var(--hl-mask); }
+.hl-allow { background: color-mix(in srgb, var(--hl-allow) var(--hl-alpha), transparent); text-decoration-style: dashed; text-decoration-color: var(--hl-allow); }
+button.hl { font: inherit; padding: 0; border: 0; margin: 0; cursor: pointer; user-select: text; line-height: inherit; }
+.hl-wrap { position: relative; }
+.hl-card { position: absolute; z-index: 10; left: 0; top: 1.8em; width: min(22rem, 80vw); background: #1b2531; border: 1px solid #425266; border-radius: 10px; padding: .75rem; white-space: normal; box-shadow: 0 6px 20px rgb(0 0 0 / .4); }
+.hl-card p { margin: .25rem 0; }
+.hl-drawer { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: 12px 12px 0 0; }
+.hl-card-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: .5rem; }
+.hl-card-button { min-height: 44px; min-width: 44px; }
 .message.markable { cursor: text; user-select: text; }
-.message.markable mark { cursor: pointer; }
 .mark-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .mark-toolbar .mark-block { border-color: #b65454; }
 .mark-toolbar .mark-mask { border-color: #b39545; }

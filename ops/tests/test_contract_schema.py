@@ -187,7 +187,12 @@ def test_chat_sources_contract_accepts(url):
 
 
 HASH = "0" * 64
-OVERRIDE = {"content_sha256": HASH, "acknowledged_reason": "MODEL_FLAGGED", "acknowledged_categories": []}
+OVERRIDE = {
+    "mode": "MASK_ALL",
+    "content_sha256": HASH,
+    "acknowledged_reason": "MODEL_FLAGGED",
+    "acknowledged_categories": [],
+}
 TARGET = {"provider": "openai", "model": "m"}
 
 
@@ -346,3 +351,104 @@ def test_chat_thinking_contract_rejects(instance):
 )
 def test_chat_thinking_contract_accepts(instance):
     assert valid("ChatResponse", instance)
+
+
+# settings-risk-action：PATCH /v1/settings 與 high_risk_action_source（contract-delta 第 1～5 項）
+SETTINGS_OK = {
+    "high_risk_action": "LOCAL",
+    "high_risk_action_source": "DEFAULT",
+    "classifier_model": "qwen3:4b",
+}
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance"),
+    [
+        ("Settings", SETTINGS_OK),
+        ("Settings", {**SETTINGS_OK, "high_risk_action_source": "FALLBACK", "high_risk_action": "BLOCK"}),
+        ("SettingsUpdate", {"high_risk_action": "BLOCK"}),
+        ("ErrorBody", {"code": "SETTING_LOCKED"}),
+        ("ErrorBody", {"code": "SETTINGS_UNAVAILABLE"}),
+    ],
+)
+def test_settings_contract_accepts(schema, instance):
+    assert valid(schema, instance)
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance"),
+    [
+        ("Settings", {k: v for k, v in SETTINGS_OK.items() if k != "high_risk_action_source"}),
+        ("Settings", {**SETTINGS_OK, "high_risk_action_source": "USER"}),
+        ("SettingsUpdate", {}),
+        ("SettingsUpdate", {"high_risk_action": "ALLOW"}),
+        ("SettingsUpdate", {"high_risk_action": "BLOCK", "classifier_model": "x"}),
+        ("ErrorBody", {"code": "SETTING_LOCKED_X"}),
+    ],
+)
+def test_settings_contract_rejects(schema, instance):
+    assert not valid(schema, instance)
+
+
+def test_settings_patch_responses():
+    patch = DOC["paths"]["/v1/settings"]["patch"]
+    assert set(patch["responses"]) == {"200", "403", "409", "415", "422", "503"}
+    body = patch["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+    assert body == "#/components/schemas/SettingsUpdate"
+
+
+# history-data-controls（v0.7.0）：資料控制請求與回應的正負例。
+@pytest.mark.parametrize(
+    ("schema", "instance", "ok"),
+    [
+        (
+            "RetentionUpdate",
+            {"retention_days": 30, "expected_revision": 0, "acknowledge_deletion": True},
+            True,
+        ),
+        ("RetentionUpdate", {"retention_days": None, "expected_revision": 3}, True),
+        ("RetentionUpdate", {"retention_days": 7, "expected_revision": 0}, False),
+        (
+            "RetentionUpdate",
+            {"retention_days": 30, "expected_revision": 0, "acknowledge_deletion": False},
+            False,
+        ),
+        ("PurgeRequest", {"confirmation": "DELETE_ALL_CONVERSATIONS"}, True),
+        ("PurgeRequest", {"confirmation": "delete"}, False),
+        ("PurgeRequest", {}, False),
+        ("PurgeResult", {"deleted": 500, "compacted": False, "backups": "failed"}, True),
+        ("PurgeResult", {"deleted": 1, "compacted": True, "backups": "partial"}, False),
+        ("ExportRequest", {"mode": "masked"}, True),
+        ("ExportRequest", {"mode": "original", "confirm_plaintext": True}, True),
+        ("ExportRequest", {"mode": "plain"}, False),
+        ("ExportRequest", {"mode": "masked", "path": "/tmp/x"}, False),
+        ("ErrorBody", {"code": "HISTORY_CONFIRMATION_REQUIRED"}, True),
+        (
+            "RetentionSettings",
+            {
+                "retention_days": None,
+                "revision": 0,
+                "last_sweep": {"status": "never", "at": None, "deleted": 0, "compacted": False},
+            },
+            True,
+        ),
+        (
+            "RetentionSettings",
+            {
+                "retention_days": 60,
+                "revision": 0,
+                "last_sweep": {"status": "ok", "at": None, "deleted": 0, "compacted": True},
+            },
+            False,
+        ),
+    ],
+)
+def test_data_controls_contract(schema, instance, ok):
+    assert valid(schema, instance) is ok
+
+
+def test_data_controls_paths_present():
+    assert DOC["info"]["version"] == "0.7.0"
+    for path in ("/v1/conversations/retention", "/v1/conversations/purge", "/v1/conversations/export"):
+        assert path in DOC["paths"]
+    assert set(DOC["paths"]["/v1/conversations/retention"]) == {"get", "put"}

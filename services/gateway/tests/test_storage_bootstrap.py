@@ -192,3 +192,97 @@ def test_backup_without_history_key_blocks_all_key_writes(tmp_path, monkeypatch)
         asyncio.run(storage_ops.initialize(settings, MemoryBackend(), backend))
     backend.set_password.assert_not_called()
     assert values == {}
+
+
+def _lost_key_setup(tmp_path, monkeypatch, *, key_present):
+    import asyncio
+    import base64
+
+    from history_helpers import MemoryBackend
+
+    from hybrid_gateway import storage_ops
+    from hybrid_gateway.config import Settings
+    from hybrid_gateway.history import ConversationStore
+    from hybrid_gateway.models import Target
+
+    backend, values = fake_backend()
+    old_key = base64.urlsafe_b64encode(b"\2" * 32).decode()
+    if key_present:
+        values["history-master-key"] = old_key
+    history = MemoryBackend()
+    old = ConversationStore(history, old_key.encode())
+    asyncio.run(old.set_retention(30, 0, acknowledge=True))
+    asyncio.run(old.create(Target(provider="openai", model="synthetic")))
+    settings = Settings(_env_file=None, data_dir=tmp_path / "data")
+    monkeypatch.setattr(storage_ops, "legacy_gateway_stopped", lambda port: None)
+    monkeypatch.setattr(storage_ops, "secure_directory", lambda path: path)
+    # 同 test_empty_existing_schema_can_initialize_without_replacing_data：先建空金鑰庫（由它建安全目錄）。
+    from hybrid_gateway.vault import Vault
+
+    Vault(settings.vault_path, Fernet.generate_key())
+    settings.history_backups_path.mkdir(parents=True)
+    return asyncio, storage_ops, settings, history, backend, values
+
+
+def test_lost_key_purge_then_init_resets_retention(tmp_path, monkeypatch, capsys):
+    from hybrid_gateway import history_controls
+    from hybrid_gateway.history import ConversationStore
+
+    asyncio, storage_ops, settings, history, backend, values = _lost_key_setup(
+        tmp_path, monkeypatch, key_present=False
+    )
+    # 金鑰遺失時有會話鍵仍須拒絕，不動設定鍵。
+    stale = history.setting
+    with pytest.raises(VaultUnavailable):
+        asyncio.run(storage_ops.initialize(settings, history, backend))
+    assert history.setting == stale
+    asyncio.run(history_controls.purge_all(history, settings.history_backups_path))
+    outcome = asyncio.run(storage_ops.initialize(settings, history, backend))
+    assert outcome.retention_reset is True
+    assert history.setting is None
+    store = ConversationStore(history, values["history-master-key"].encode())
+    state = asyncio.run(store.retention())
+    assert state.days is None
+    asyncio.run(store.set_retention(90, state.revision, acknowledge=True))
+    from hybrid_gateway.models import Target
+
+    created = asyncio.run(store.create(Target(provider="openai", model="synthetic")))
+    assert asyncio.run(store.get(created.id)).id == created.id
+    monkeypatch.setattr(storage_ops, "initialize", lambda *a, **k: _async_value(outcome))
+    monkeypatch.setattr(storage_ops, "get_settings", lambda: settings)
+    assert storage_ops.main(["init"]) == 0
+    assert capsys.readouterr().out.splitlines() == ["HISTORY_RETENTION_RESET", "STORAGE_OPERATION_OK"]
+
+
+async def _async_value(value):
+    return value
+
+
+def test_init_keeps_settings_when_key_present(tmp_path, monkeypatch):
+    from hybrid_gateway import history_controls
+    from hybrid_gateway.history import ConversationStore
+
+    asyncio, storage_ops, settings, history, backend, values = _lost_key_setup(
+        tmp_path, monkeypatch, key_present=True
+    )
+    before = history.setting
+    asyncio.run(history_controls.purge_all(history, settings.history_backups_path))
+    outcome = asyncio.run(storage_ops.initialize(settings, history, backend))
+    assert outcome.retention_reset is False
+    assert history.setting == before
+    store = ConversationStore(history, values["history-master-key"].encode())
+    assert asyncio.run(store.retention()).days == 30
+
+
+def test_init_keeps_settings_when_backup_remains(tmp_path, monkeypatch):
+    from hybrid_gateway import history_controls
+
+    asyncio, storage_ops, settings, history, backend, values = _lost_key_setup(
+        tmp_path, monkeypatch, key_present=False
+    )
+    asyncio.run(history_controls.purge_all(history, None))
+    (settings.history_backups_path / "synthetic-backup").write_bytes(b"synthetic ciphertext")
+    before = history.setting
+    with pytest.raises(VaultUnavailable):
+        asyncio.run(storage_ops.initialize(settings, history, backend))
+    assert history.setting == before
