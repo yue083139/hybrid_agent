@@ -301,7 +301,7 @@ rows:
     狀態: covered
     卡: block-review-rules
   - id: M-088
-    聲明: 放行／遮罩／不出境三種名單按優先序生效，放行不能放行憑證，全形大小寫變體命中，組合字元定位不到即整則不出境
+    聲明: 放行（白名單）／遮罩／黑名單三種名單按優先序生效，放行不能放行憑證，全形大小寫變體命中，組合字元定位不到即整則不出境
     守門: services/gateway/tests/test_block_review.py；services/gateway/tests/test_exposure_rules.py
     狀態: covered
     卡: block-review-rules
@@ -316,7 +316,7 @@ rows:
     狀態: covered
     卡: block-review-rules
   - id: M-091
-    聲明: 人工覆寫須內容雜湊、原因與類別相符，憑證另須確認詞；不符或重算例外時零出境，有效時以確定性層重算遮罩出境，紅色與規則層認得的憑證（含私鑰本體）不以原文出境
+    聲明: 人工覆寫須內容雜湊、原因與類別相符，憑證另須確認詞；不符或重算例外時零出境，有效時以確定性層依覆寫 mode 重算遮罩出境（override-three-choices 修訂：RAW 只遮憑證、MASK_ALL 遮全部 BLOCK 標示），規則層認得的憑證（含私鑰本體）不以原文出境
     守門: services/gateway/tests/test_block_review.py；services/gateway/tests/test_egress_failclosed.py
     狀態: covered
     卡: block-review-rules
@@ -326,7 +326,7 @@ rows:
     狀態: covered
     卡: block-review-rules
   - id: M-093
-    聲明: 覆寫留稽核日誌只含請求 id、原原因碼、類別與路由；日誌與錯誤回應不含原文、規則文字與確認詞
+    聲明: 覆寫留稽核日誌只含請求 id、mode（override-three-choices 增）、原原因碼、類別與路由；日誌與錯誤回應不含原文、規則文字與確認詞
     守門: services/gateway/tests/test_block_review.py；services/gateway/tests/test_exposure_rules.py
     狀態: covered
     卡: block-review-rules
@@ -340,6 +340,201 @@ rows:
     守門: services/gateway/tests/test_local_thinking.py；apps/web/src/Thinking.test.tsx
     狀態: covered
     卡: local-thinking-fold
+  - id: M-140
+    聲明: 會話保留期限只可為不限／30／90／365 天，預設不限；縮短須確認，設定毀損時會話讀寫端點固定 503（刪除全部除外）；金鑰遺失後刪除全部再初始化會重置設定並明示
+    守門: services/gateway/tests/test_history_retention.py；services/gateway/tests/test_storage_bootstrap.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-141
+    聲明: 到期以最後一則已定案訊息時間判定，改名與讀取不延長、逾期租約不阻擋到期；到期會話即使清掃失敗也不可讀、不可續聊、不進匯出，雲端呼叫零次
+    守門: services/gateway/tests/test_history_retention.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-142
+    聲明: 啟動時、每小時與設定變更後清掃，物理刪除到期且無進行中請求的會話，清掃結果於設定頁明示
+    守門: services/gateway/tests/test_history_retention.py；probes/history_data_controls_probe.py；probes/history_data_controls_live.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-143
+    聲明: 刪除全部須確認字，只依賴 Redis 可用，原子刪除不留部分會話，進行中請求不復活已刪會話
+    守門: services/gateway/tests/test_history_purge.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-144
+    聲明: 刪除全部後重寫 AOF 並刪受管備份，舊密文不留 live AOF；失敗明示不報完全清除；金鑰庫、主密鑰與 <data_dir>/settings/ 檔案雜湊不變
+    守門: services/gateway/tests/test_history_purge.py；probes/history_data_controls_probe.py；probes/history_data_controls_live.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-145
+    聲明: 匯出預設遮罩版，不含任何助手回答與思考，只含 route=CLOUD 非覆寫輪次並以全會話敏感子字串聯集替換（含跨輪回聲與整體判定範圍）；含原文版須確認旗標否則 422
+    守門: services/gateway/tests/test_history_export.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-146
+    聲明: 匯出只經同源下載，不呼叫雲端轉接器、不在伺服器或瀏覽器持久儲存留明文；任一會話損毀整次 503
+    守門: services/gateway/tests/test_history_export.py；services/gateway/tests/test_architecture.py；apps/web/src/DataControls.test.tsx
+    狀態: covered
+    卡: history-data-controls
+  - id: M-147
+    聲明: 刪除全部、清掃、改保留期限與匯出的稽核日誌只含事件 ID、動作、計數與結果，不含會話 ID、標題或內容
+    守門: services/gateway/tests/test_history_purge.py；services/gateway/tests/test_history_export.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-097
+    聲明: 原文照送（Override.mode=RAW）只遮規則層憑證，標紅、黑名單、黃色、個資與模型、語意、注入標示皆以原文出境
+    守門: services/gateway/tests/test_override_modes.py
+    狀態: covered
+    卡: override-three-choices
+  - id: M-098
+    聲明: 自動替換為占位符（Override.mode=MASK_ALL）遮住本次判定全部 BLOCK 標示、黃色、個資與憑證後直接出境，不再呼叫本地分類器；整則紅時雲端只收到占位符
+    守門: services/gateway/tests/test_override_modes.py
+    狀態: covered
+    卡: override-three-choices
+  - id: M-099
+    聲明: 判定器故障且未附覆寫時兩條路徑雲端 0 次；兩種 mode 在 /v1/chat 與會話路徑上，附雜湊、原因或類別不符、缺確認詞、缺 mode、exposure 缺失或重算拋例外的覆寫時，雲端轉接器呼叫 0 次
+    守門: services/gateway/tests/test_override_failclosed_modes.py
+    狀態: covered
+    卡: override-three-choices
+  - id: M-100
+    聲明: 本機處理以 target=ollama 重送，LOCAL 與 BLOCK 設定下皆本地回答、雲端 0 次；本地不可用回 LOCAL_UNAVAILABLE 且按鈕停用；會話 target 由前端改回原雲端目標
+    守門: services/gateway/tests/test_local_processing.py；apps/web/src/BlockReview.test.tsx
+    狀態: covered
+    卡: override-three-choices
+  - id: M-101
+    聲明: 會話覆寫固定使用首判選定的列、只移除未出境輪次（超過 8 輪＋1 輪 LOCAL 時 MASK_ALL 仍成功且遮罩對到正確列），依 mode 逐列與整體重算；任一歷史列帶 BLOCK 即追加 HISTORY 標示，不看當則等級
+    守門: services/gateway/tests/test_override_modes_conversation.py
+    狀態: covered
+    卡: override-three-choices
+  - id: M-102
+    聲明: 覆寫稽核行含 mode、出境前寫出，不含原文、標記片段、雜湊與確認詞；本機處理不寫覆寫行
+    守門: services/gateway/tests/test_override_modes.py；services/gateway/tests/test_local_processing.py
+    狀態: covered
+    卡: override-three-choices
+  - id: M-103
+    聲明: 被擋輪提供自動替換（主按鈕）、本機處理、原文照送（憑證仍遮罩）三處置；原文照送先經對話框逐項揭露；紅色說明不再寫「不出境」
+    守門: apps/web/src/BlockReview.test.tsx
+    狀態: covered
+    卡: override-three-choices
+  - id: M-104
+    聲明: 標示以淡底色加線型（紅實線、黃點線、綠虛線）呈現；濃淡預設 10%、可調 4～30%，偏好只存一個整數，非法值回 10%；最淡與最濃時文字對比皆 ≥ 4.5:1
+    守門: apps/web/src/highlightPreferences.test.ts；apps/web/src/contrast.test.ts
+    狀態: covered
+    卡: override-three-choices
+  - id: M-105
+    聲明: 懸停約 300ms 顯示卡片、點擊固定；Tab 逐一走訪標示、Enter 開、Esc 關並還原焦點；粗指標改底部抽屜；卡片按鈕觸控目標 ≥ 44px
+    守門: apps/web/src/HighlightCard.test.tsx
+    狀態: covered
+    卡: override-three-choices
+  - id: M-106
+    聲明: 卡片來源只取 gateway 的 highlight.source，前端不判定；憑證標示 source=CREDENTIAL（舊輪次由 gateway 讀出時對應），卡片停用改綠與存成白名單；存成規則預設紅→deny、黃→mask、綠→allow
+    守門: apps/web/src/HighlightCard.test.tsx；services/gateway/tests/test_override_modes.py
+    狀態: covered
+    卡: override-three-choices
+  - id: M-107
+    聲明: 已完成輪次的標記可事後修改（寫 revised_marks、原 marks 不變），只影響之後的上下文、修改本身雲端 0 次；同 request_id 重送不撞 REQUEST_CONFLICT；保留中 409 CONVERSATION_BUSY、未完成輪次 409、越界 422
+    守門: services/gateway/tests/test_override_modes_conversation.py；apps/web/src/BlockReview.test.tsx
+    狀態: covered
+    卡: override-three-choices
+  - id: M-108
+    聲明: 本地分類器逐塊判定提早返回或故障後未判完的範圍標 UNJUDGED（BLOCK），不改等級與原因碼；確定性層短路時不標；MASK_ALL 一併遮掉，多塊首塊高危時雲端不含後段高危字
+    守門: services/gateway/tests/test_override_modes.py
+    狀態: covered
+    卡: override-three-choices
+  - id: M-130
+    聲明: PATCH /v1/settings 寫入高危處置時以原子置換耐久保存後才回 200，重啟後生效值等於寫入值；任一步寫入失敗回 503，生效值與原檔不變
+    守門: services/gateway/tests/test_risk_action_setting.py
+    狀態: covered
+    卡: settings-risk-action
+  - id: M-131
+    聲明: 高危處置優先序為環境變數（鎖定）＞設定檔＞預設 LOCAL；環境變數有設時 GET 來源為 ENV、PATCH 回 409 SETTING_LOCKED 且設定檔不變
+    守門: services/gateway/tests/test_risk_action_setting.py
+    狀態: covered
+    卡: settings-risk-action
+  - id: M-132
+    聲明: 設定檔讀不出、非合法 JSON、鍵或版本不符、值非 LOCAL／BLOCK 或超過 1 KiB，或資料根不可用、設定目錄不在、啟動未完成讀檔時，以 BLOCK 生效、來源 FALLBACK 且請求不回 500；只有資料根可用且目錄存在而檔不存在才為 DEFAULT；取值點遇列舉外值改回 BLOCK；損毀案與正例（合法 LOCAL 檔 ⇒ LOCAL／RUNTIME）皆在 lifespan 執行下驗證
+    守門: services/gateway/tests/test_risk_action_setting.py
+    狀態: covered
+    卡: settings-risk-action
+  - id: M-133
+    聲明: 任一高危處置值與來源（含 FALLBACK）下，/v1/chat 與會話路徑的判定器故障且無有效覆寫時雲端轉接器呼叫 0 次
+    守門: services/gateway/tests/test_egress_failclosed.py
+    狀態: covered
+    卡: settings-risk-action
+  - id: M-134
+    聲明: PATCH /v1/settings 只收迴路來源、白名單 Host 與 Origin、只有一個 Content-Type 且媒體型別為 application/json（容許參數）、本體只含 high_risk_action 的請求；資料根不可用（含另一程序持鎖）回 503；其餘非 2xx 且生效值與設定檔不變
+    守門: services/gateway/tests/test_risk_action_setting.py
+    狀態: covered
+    卡: settings-risk-action
+  - id: M-135
+    聲明: 改值、被鎖、寫入失敗與讀檔回退各記一行稽核，只含設定名、新舊值、來源或固定原因碼；不含請求本體、檔案內容、路徑與例外訊息
+    守門: services/gateway/tests/test_risk_action_setting.py
+    狀態: covered
+    卡: settings-risk-action
+  - id: M-136
+    聲明: /v1/classify、/v1/chat 與會話路徑只經單一取值點取得高危處置，PATCH 後下一則請求即生效；src 內取值點以外不得讀 .high_risk_action
+    守門: services/gateway/tests/test_risk_action_setting.py；services/gateway/tests/test_architecture.py
+    狀態: covered
+    卡: settings-risk-action
+  - id: M-137
+    聲明: 高危處置只管雲端目標；BLOCK 設定下 target=ollama 的高危請求仍本地回答（與 override-three-choices D4 一致）
+    守門: services/gateway/tests/test_risk_action_setting.py
+    狀態: covered
+    卡: settings-risk-action
+  - id: M-138
+    聲明: 設定頁可二選一修改高危處置，以伺服器回應為準；來源 ENV 時停用並說明環境變數鎖定，FALLBACK 時警示；分類模型維持唯讀，設定值不寫瀏覽器儲存
+    守門: apps/web/src/SettingsPage.test.tsx；apps/web/src/api.test.ts
+    狀態: covered
+    卡: settings-risk-action
+  - id: M-150
+    聲明: 任一家雲端供應商停用後，/v1/chat 以該家為目標送 SAFE、SENSITIVE、HIGH_RISK 皆 409 PROVIDER_DISABLED，三家轉接器與本地回答呼叫次數皆 0，不自動改送
+    守門: services/gateway/tests/test_provider_controls.py；probes/provider_controls_live.py
+    狀態: covered
+    卡: provider-controls
+  - id: M-151
+    聲明: 已存會話的 target 指向停用者時送出，該輪 failed 且 error_code=PROVIDER_DISABLED，轉接器呼叫 0 次，gateway 不改寫會話 target
+    守門: services/gateway/tests/test_provider_controls.py
+    狀態: covered
+    卡: provider-controls
+  - id: M-152
+    聲明: 停用者的模型清單、連線測試與探針 CLI 皆拒絕且轉接器 0 次；停用不刪金鑰，重新啟用後同一金鑰可用
+    守門: services/gateway/tests/test_provider_controls.py；probes/provider_controls_live.py
+    狀態: covered
+    卡: provider-controls
+  - id: M-153
+    聲明: egress 內凡呼叫雲端轉接器的函式必先執行啟停檢查，三入口的控制參數無預設值；刪檢查或補預設值時架構測試轉紅（附變異實錄）
+    守門: services/gateway/tests/test_architecture.py；probes/provider_controls_mutation_probe.py
+    狀態: covered
+    卡: provider-controls
+  - id: M-154
+    聲明: 控制設定檔存在卻讀不出或格式不合時三家視為停用、搜尋視為關，雲端入口 503 PROVIDER_CONTROLS_UNAVAILABLE 且轉接器 0 次、本地照常；載入成功前（含 lifespan 未執行、不加 with 的 TestClient）亦同；檔不存在時行為等同本卡前
+    守門: services/gateway/tests/test_provider_controls.py；services/gateway/tests/test_risk_action_setting.py；probes/provider_controls_live.py
+    狀態: covered
+    卡: provider-controls
+  - id: M-155
+    聲明: PUT /v1/provider-controls 全量覆寫、原子寫入（暫存檔先 secure_file 再 os.replace），os.replace 拋錯或 secure_file 拋錯時皆回 503 並維持原值、正式檔不變；重啟後讀回相同值；缺鍵或多鍵 422
+    守門: services/gateway/tests/test_provider_controls.py；ops/tests/test_contract_schema.py；probes/provider_controls_live.py
+    狀態: covered
+    卡: provider-controls
+  - id: M-156
+    聲明: 連網搜尋關時三家生成請求不含 tools、include、tool_choice 與 OpenAI 固定附句，sources 為空；開時維持 cloud-web-search 既有行為
+    守門: services/gateway/tests/test_provider_controls.py；services/gateway/tests/test_cloud_web_search.py
+    狀態: covered
+    卡: provider-controls
+  - id: M-157
+    聲明: 判定器故障且無有效覆寫時，不論搜尋開關與其他家啟停，雲端呼叫皆 0 次（既有 fail-closed 不退）
+    守門: services/gateway/tests/test_provider_controls.py；probes/provider_controls_live.py
+    狀態: covered
+    卡: provider-controls
+  - id: M-158
+    聲明: 控制設定變更與停用拒絕各留一行固定欄位稽核，日誌不含使用者原文、規則文字、金鑰與末四碼
+    守門: services/gateway/tests/test_provider_controls.py；probes/provider_controls_live.py
+    狀態: covered
+    卡: provider-controls
+  - id: M-159
+    聲明: 前端停用者選項不可選並標已停用；目前選取或會話 target 為停用者時送出停用、歷史訊息目標已停用時重送鈕停用並提示、不自動改選、不請求其模型清單；讀取控制失敗時三家皆不可選
+    守門: apps/web/src/ProviderControls.test.tsx；probes/provider_controls_web_mutation_probe.py
+    狀態: covered
+    卡: provider-controls
   - id: M-160
     聲明: 自訂指示以金鑰庫主金鑰加密存於金鑰庫資料庫，瀏覽器任何 storage 不含指示；上限 1500 字，超過或空白 422 且不寫入不判定
     守門: services/gateway/tests/test_custom_instructions_store.py；apps/web/src/SettingsPage.test.tsx（計畫新增）

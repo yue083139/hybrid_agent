@@ -76,10 +76,9 @@ def test_response_wire_and_no_sensitive_logs(monkeypatch, caplog):
     monkeypatch.setenv("OPENAI_ORG_ID", "synthetic-other-org")
     monkeypatch.setenv("OPENAI_PROJECT_ID", "synthetic-other-project")
     with caplog.at_level(logging.DEBUG):
-        assert (
-            asyncio.run(providers.call_provider("openai", "synthetic-model", message, SecretStr(KEY)))
-            == providers.ProviderAnswer("合成回答")
-        )
+        assert asyncio.run(
+            providers.call_provider("openai", "synthetic-model", message, SecretStr(KEY))
+        ) == providers.ProviderAnswer("合成回答")
     assert len(calls) == 2 and KEY not in caplog.text and message not in caplog.text
 
 

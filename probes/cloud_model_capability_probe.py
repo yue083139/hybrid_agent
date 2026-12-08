@@ -7,15 +7,24 @@ from pathlib import Path
 
 from hybrid_gateway.config import get_settings
 from hybrid_gateway.egress import DispatchFailure, probe_capabilities
-from hybrid_gateway.master_key import acquire_master_key
+from hybrid_gateway.master_key import VaultUnavailable, acquire_master_key
+from hybrid_gateway.provider_controls import ProviderControls
+from hybrid_gateway.storage_paths import secure_directory
 from hybrid_gateway.vault import Vault
 
 
 def run(provider: str, model: str) -> dict:
     settings = get_settings()
     vault = Vault(settings.vault_path, acquire_master_key(settings.master_key))
+    # 與 gateway 同一份控制檔：停用或搜尋關時 CLI 也不得送出（provider-controls D1、D5）。
+    controls = ProviderControls()
     try:
-        return asyncio.run(probe_capabilities(provider, model, vault=vault))
+        folder = secure_directory(settings.storage_paths.settings)
+    except VaultUnavailable:
+        folder = None
+    controls.load(folder)
+    try:
+        return asyncio.run(probe_capabilities(provider, model, vault=vault, controls=controls))
     except DispatchFailure as error:
         return {"provider": provider, "model": model, "outcome": "failed", "code": error.code}
 

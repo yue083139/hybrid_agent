@@ -8,6 +8,7 @@ import socket
 import sqlite3
 import subprocess
 from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
@@ -110,6 +111,11 @@ def legacy_gateway_stopped(port):
         raise VaultUnavailable() from None
 
 
+@dataclass
+class InitOutcome:
+    retention_reset: bool = False
+
+
 async def initialize(settings, history_backend=None, backend=None):
     with LifecycleLock():
         legacy_gateway_stopped(settings.gateway_port)
@@ -161,7 +167,20 @@ async def initialize(settings, history_backend=None, backend=None):
                 "ascii"
             ) or backend.get_password("hybrid_agent", "history-master-key") != history.decode("ascii"):
                 raise VaultUnavailable()
+            outcome = InitOutcome()
+            if history_value is None and not history_keys and not backup_present:
+                # 金鑰遺失後刪除全部再初始化：舊保留設定是舊金鑰密文，留著會讓會話端點永久 503。
+                # 只在本次新產生金鑰時重置；金鑰仍在時不動（history-data-controls D4，架構 N1）。
+                stale = await history_backend.read_setting()
+                if stale is not None:
+                    try:
+                        ConversationStore(history_backend, history).decode_setting(stale)
+                    except HistoryError:
+                        if not await history_backend.write_setting(None, stale):
+                            raise VaultUnavailable() from None
+                        outcome.retention_reset = True
             Vault(paths.vault, api)
+            return outcome
         except (HistoryError, VaultUnavailable):
             raise VaultUnavailable() from None
         finally:
@@ -239,7 +258,9 @@ def main(argv=None):
     try:
         settings = get_settings()
         if args.action == "init":
-            asyncio.run(initialize(settings))
+            outcome = asyncio.run(initialize(settings))
+            if outcome.retention_reset:
+                print("HISTORY_RETENTION_RESET")
         else:
             with LifecycleLock():
                 legacy_gateway_stopped(settings.gateway_port)

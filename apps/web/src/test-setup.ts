@@ -1,4 +1,15 @@
 import "@testing-library/jest-dom/vitest";
+import { vi } from "vitest";
 
 // 模型偏好會跨掛載保存；各測試仍須從獨立的瀏覽器儲存開始。
 beforeEach(() => localStorage.clear());
+
+// provider-controls：既有測試的 fetch 替身依呼叫順序排定回應，掛載時多一次控制讀取會錯位；
+// 預設以「三家啟用、搜尋開」的替身取代 hook，真實讀取與失敗即全停由 ProviderControls.test.tsx 以 vi.unmock 驗。
+vi.mock("./providerControls", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./providerControls")>();
+  const on = { web_search: true, providers: { openai: true, gemini: true, anthropic: true } };
+  // 回傳同一物件：enabled 參照不變，才不會反覆觸發依賴它的 effect。
+  const hook = { controls: on, failed: false, enabled: () => true, shownDisabled: () => false, save: async () => "" };
+  return { ...actual, useProviderControls: () => hook };
+});
