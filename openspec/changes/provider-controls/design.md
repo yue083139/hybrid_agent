@@ -134,6 +134,7 @@ PUT 收完整 `ProviderControls`（`additionalProperties: false`，三家與 `we
 
 - PUT 成功：`provider_controls web_search=on|off disabled=<逗號分隔，無則 none>`。
 - 拒絕：`id=<請求 id> code=PROVIDER_DISABLED|PROVIDER_CONTROLS_UNAVAILABLE provider=<家>`，`/v1/chat`、會話、模型清單、連線測試同格式（模型清單與連線測試沒有請求 id 時以 `secrets.token_hex(8)` 產生，與現行一致）。
+- 實作定案（b172bcd）：覆寫稽核行維持在出境前記（供應商失敗時內容可能已送達），遇停用或控制不可用時另記上列拒絕行，兩行共用同一請求 id；以 id 即可對出該覆寫實際未出境。
 - 不記原文、標記片段、規則文字、金鑰或末四碼。
 
 證偽：可證偽。M-158：以合成訊息 `合成稽核探針甲乙丙` 與假金鑰（`sk-` 後接全 0）跑停用拒絕與 PUT，`caplog` 全文不含兩字面量，且每行只含上列鍵。

@@ -487,51 +487,51 @@ rows:
     卡: settings-risk-action
   - id: M-150
     聲明: 任一家雲端供應商停用後，/v1/chat 以該家為目標送 SAFE、SENSITIVE、HIGH_RISK 皆 409 PROVIDER_DISABLED，三家轉接器與本地回答呼叫次數皆 0，不自動改送
-    守門: services/gateway/tests/test_provider_controls.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_provider_controls.py；probes/provider_controls_live.py
+    狀態: covered
     卡: provider-controls
   - id: M-151
     聲明: 已存會話的 target 指向停用者時送出，該輪 failed 且 error_code=PROVIDER_DISABLED，轉接器呼叫 0 次，gateway 不改寫會話 target
-    守門: services/gateway/tests/test_provider_controls.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_provider_controls.py
+    狀態: covered
     卡: provider-controls
   - id: M-152
     聲明: 停用者的模型清單、連線測試與探針 CLI 皆拒絕且轉接器 0 次；停用不刪金鑰，重新啟用後同一金鑰可用
-    守門: services/gateway/tests/test_provider_controls.py；services/gateway/tests/test_model_capability_probe.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_provider_controls.py；probes/provider_controls_live.py
+    狀態: covered
     卡: provider-controls
   - id: M-153
     聲明: egress 內凡呼叫雲端轉接器的函式必先執行啟停檢查，三入口的控制參數無預設值；刪檢查或補預設值時架構測試轉紅（附變異實錄）
-    守門: services/gateway/tests/test_architecture.py；probes/architecture_mutation_probe.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_architecture.py；probes/provider_controls_mutation_probe.py
+    狀態: covered
     卡: provider-controls
   - id: M-154
     聲明: 控制設定檔存在卻讀不出或格式不合時三家視為停用、搜尋視為關，雲端入口 503 PROVIDER_CONTROLS_UNAVAILABLE 且轉接器 0 次、本地照常；載入成功前（含 lifespan 未執行、不加 with 的 TestClient）亦同；檔不存在時行為等同本卡前
-    守門: services/gateway/tests/test_provider_controls.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_provider_controls.py；services/gateway/tests/test_risk_action_setting.py；probes/provider_controls_live.py
+    狀態: covered
     卡: provider-controls
   - id: M-155
     聲明: PUT /v1/provider-controls 全量覆寫、原子寫入（暫存檔先 secure_file 再 os.replace），os.replace 拋錯或 secure_file 拋錯時皆回 503 並維持原值、正式檔不變；重啟後讀回相同值；缺鍵或多鍵 422
-    守門: services/gateway/tests/test_provider_controls.py；ops/tests/test_contract_schema.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_provider_controls.py；ops/tests/test_contract_schema.py；probes/provider_controls_live.py
+    狀態: covered
     卡: provider-controls
   - id: M-156
     聲明: 連網搜尋關時三家生成請求不含 tools、include、tool_choice 與 OpenAI 固定附句，sources 為空；開時維持 cloud-web-search 既有行為
-    守門: services/gateway/tests/test_provider_controls.py；services/gateway/tests/test_cloud_web_search.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_provider_controls.py；services/gateway/tests/test_cloud_web_search.py
+    狀態: covered
     卡: provider-controls
   - id: M-157
     聲明: 判定器故障且無有效覆寫時，不論搜尋開關與其他家啟停，雲端呼叫皆 0 次（既有 fail-closed 不退）
-    守門: services/gateway/tests/test_provider_controls.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_provider_controls.py；probes/provider_controls_live.py
+    狀態: covered
     卡: provider-controls
   - id: M-158
     聲明: 控制設定變更與停用拒絕各留一行固定欄位稽核，日誌不含使用者原文、規則文字、金鑰與末四碼
-    守門: services/gateway/tests/test_provider_controls.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_provider_controls.py；probes/provider_controls_live.py
+    狀態: covered
     卡: provider-controls
   - id: M-159
     聲明: 前端停用者選項不可選並標已停用；目前選取或會話 target 為停用者時送出停用、歷史訊息目標已停用時重送鈕停用並提示、不自動改選、不請求其模型清單；讀取控制失敗時三家皆不可選
-    守門: apps/web/src/ProviderControls.test.tsx（計畫新增）
-    狀態: uncovered
+    守門: apps/web/src/ProviderControls.test.tsx；probes/provider_controls_web_mutation_probe.py
+    狀態: covered
     卡: provider-controls

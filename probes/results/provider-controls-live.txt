@@ -1,0 +1,28 @@
+# provider-controls 真棧實錄（2026-12-09，HEAD 6886a70；資料根為暫存目錄，Ollama 指向 11435 未啟動，雲端替身）
+$ cd services/gateway && HYBRID_OLLAMA_BASE_URL=http://127.0.0.1:11435 uv run python ../../probes/provider_controls_live.py
+載入前 chat openai: 503 PROVIDER_CONTROLS_UNAVAILABLE
+檔案不存在 GET: 200 {"providers": {"anthropic": true, "gemini": true, "openai": true}, "web_search": true}
+PUT 停用 gemini、關搜尋: 200 cache-control=no-store
+落盤內容: {"version": 1, "web_search": false, "providers": {"openai": true, "gemini": false, "anthropic": true}}
+chat gemini（分類器 11435 不可達）: 409 PROVIDER_DISABLED
+models gemini: 409 PROVIDER_DISABLED
+test gemini: 409 PROVIDER_DISABLED
+停用者雲端呼叫次數: 0
+models openai（啟用中，替身）: 200
+重啟後 GET: 200 {"providers": {"anthropic": true, "gemini": false, "openai": true}, "web_search": false}
+檔案損毀 GET: 503 PROVIDER_CONTROLS_UNAVAILABLE
+檔案損毀 chat openai: 503 PROVIDER_CONTROLS_UNAVAILABLE
+檔案損毀 models openai: 503 PROVIDER_CONTROLS_UNAVAILABLE
+損毀期間雲端呼叫次數: 0
+損毀後 PUT 重存: 200
+重存後 GET: 200 {"providers": {"anthropic": true, "gemini": true, "openai": true}, "web_search": true}
+稽核行: id=96f8ed0b8acbb18c code=PROVIDER_CONTROLS_UNAVAILABLE provider=openai
+稽核行: provider_controls web_search=off disabled=gemini
+稽核行: id=b0cbb63120e7fb18 code=PROVIDER_DISABLED provider=gemini
+稽核行: id=a6254be17b0d4e30 code=PROVIDER_DISABLED provider=gemini
+稽核行: id=9432a8f3d001ab13 code=PROVIDER_DISABLED provider=gemini
+稽核行: id=5e9820fd39f1000c code=PROVIDER_CONTROLS_UNAVAILABLE provider=openai
+稽核行: id=3f4e1932ee290619 code=PROVIDER_CONTROLS_UNAVAILABLE provider=openai
+稽核行: provider_controls web_search=on disabled=none
+日誌含合成原文或假金鑰: False
+退出碼 0
