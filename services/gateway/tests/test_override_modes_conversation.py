@@ -251,3 +251,27 @@ def test_patch_turn_marks_keeps_idempotency(stack):
     again = talk.client.post(f"/v1/conversations/{talk.cid}/chat", json=body, headers=ORIGIN)
     assert again.status_code == 200 and again.json()["turn"]["request_id"] == first["turn"]["request_id"]
     assert len(sent) == 1
+
+
+def test_aggregate_block_outside_rows_zero_egress(stack, monkeypatch):
+    from hybrid_gateway import conversation_context
+    from hybrid_gateway.models import Highlight
+
+    talk, sent, state, _ = stack
+    talk.send("甲方資料")
+    original = conversation_context.FirstPass
+
+    def stray(rows, row_marks, keys, boundaries, decisions, aggregate):
+        end = boundaries[-1][-1]
+        aggregate.result.highlights.append(
+            Highlight(start=end + 5, end=end + 9, kind="BLOCK", source="MODEL_CHUNK")
+        )
+        return original(rows, row_marks, keys, boundaries, decisions, aggregate)
+
+    monkeypatch.setattr(conversation_context, "FirstPass", stray)
+    state["row_flag"] = "藍鯨"
+    message = "藍鯨計畫"
+    first = result(talk.send(message))
+    assert first["level"] == "HIGH_RISK" and len(sent) == 1
+    response = talk.send(message, override=ack(message, first, "MASK_ALL"))
+    assert len(sent) == 1, response.status_code
