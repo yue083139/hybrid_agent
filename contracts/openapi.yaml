@@ -1,3 +1,4 @@
+# provider-controls：新增 /v1/provider-controls（GET／PUT）、ProviderControls schema、ProviderControlsUnavailable response，ErrorBody 與 ConversationTurn.error_code 三處列舉加 PROVIDER_DISABLED／PROVIDER_CONTROLS_UNAVAILABLE（v0.8.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # history-data-controls：新增 /v1/conversations/retention（GET／PUT）、/purge、/export 與 Retention*、Purge*、Export*、HistoryExport schema，ErrorBody 加 HISTORY_CONFIRMATION_REQUIRED（v0.7.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # settings-risk-action：/v1/settings 新增 PATCH 與 high_risk_action_source、SettingsUpdate、ErrorBody 加 SETTING_LOCKED／SETTINGS_UNAVAILABLE（v0.6.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # override-three-choices：v0.3 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』
@@ -23,6 +24,7 @@
 #   N9 422 本體只含 detail[].loc 與 detail[].type，不含 input 與 msg（D12：msg 可能夾帶輸入片段）
 # 評審返修新增（負責人 2026-10-04 批准）：
 #   N10 /v1/chat 已判可出境但送不出去：409 KEY_NOT_CONFIGURED、503 VAULT_UNAVAILABLE、502 PROVIDER_ERROR；本體只含 code，不轉傳上游訊息
+#       另 409 PROVIDER_DISABLED、503 PROVIDER_CONTROLS_UNAVAILABLE（provider-controls，皆先於路由判定、零出境）
 #   N11 規則層注入短路（合併表第 1a 列）時 categories 為空陣列；risk-gate-mvp D2 表的 INJECTION 只是內部標籤、不回 API
 #   N12 Span 起訖以 Unicode 碼位計；前端須換算（如 Array.from），不可直接用 UTF-16 字串索引
 #   N13 target.model 限 ^[A-Za-z0-9._:-]{1,128}$——模型 ID 不經判定、部分供應商拼入網址路徑
@@ -32,7 +34,7 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.7.0
+  version: 0.8.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
@@ -52,10 +54,14 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ProviderModels" }
         "403": { $ref: "#/components/responses/OriginRejected" }
-        "409": { $ref: "#/components/responses/ProviderMissingKey" }
+        "409":
+          description: 尚未設定金鑰（KEY_NOT_CONFIGURED），或該供應商已停用（PROVIDER_DISABLED）；未發出任何對外請求
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
         "422": { $ref: "#/components/responses/ValidationError" }
         "502": { $ref: "#/components/responses/ProviderUpstreamError" }
-        "503": { $ref: "#/components/responses/VaultUnavailable" }
+        "503":
+          description: 金鑰庫停用（VAULT_UNAVAILABLE）或供應商控制設定不可用（PROVIDER_CONTROLS_UNAVAILABLE）
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
   /v1/providers/{provider}/test:
     post:
       summary: 用既有金鑰取得模型清單驗證連線，不發對話；非空body以422拒絕
@@ -70,10 +76,14 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ProviderConnection" }
         "403": { $ref: "#/components/responses/OriginRejected" }
-        "409": { $ref: "#/components/responses/ProviderMissingKey" }
+        "409":
+          description: 尚未設定金鑰（KEY_NOT_CONFIGURED），或該供應商已停用（PROVIDER_DISABLED）；未發出任何對外請求
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
         "422": { $ref: "#/components/responses/ValidationError" }
         "502": { $ref: "#/components/responses/ProviderUpstreamError" }
-        "503": { $ref: "#/components/responses/VaultUnavailable" }
+        "503":
+          description: 金鑰庫停用（VAULT_UNAVAILABLE）或供應商控制設定不可用（PROVIDER_CONTROLS_UNAVAILABLE）
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
   /healthz:
     get:
       summary: 行程存活
@@ -116,7 +126,7 @@ paths:
   /v1/chat:
     post:
       summary: 判定後依路由回答（雲端、遮罩後雲端、本地或拒絕）
-      description: target.provider=ollama 時一律本地回答，不受 high_risk_action=BLOCK 影響；本地不可用時 route=BLOCK、reason_code=LOCAL_UNAVAILABLE
+      description: target.provider=ollama 時一律本地回答，不受 high_risk_action=BLOCK 影響；本地不可用時 route=BLOCK、reason_code=LOCAL_UNAVAILABLE。雲端目標已停用或供應商控制設定不可用時先於路由拒絕（409 PROVIDER_DISABLED／503 PROVIDER_CONTROLS_UNAVAILABLE）。連網搜尋開關為關時，雲端回答的 sources 恆為空陣列
       requestBody:
         required: true
         content:
@@ -130,7 +140,7 @@ paths:
               schema: { $ref: "#/components/schemas/ChatResponse" }
         "403": { $ref: "#/components/responses/OriginRejected" }
         "409":
-          description: 已判可出境，但所選雲端供應商未設定金鑰（N10），或人工覆寫的雜湊、原因或類別與重新判定不符（OVERRIDE_STALE）；未發出任何對外請求
+          description: 已判可出境，但所選雲端供應商未設定金鑰（N10），或人工覆寫的雜湊、原因或類別與重新判定不符（OVERRIDE_STALE），或所選雲端供應商已停用（PROVIDER_DISABLED），不分風險等級；未發出任何對外請求
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorBody" }
@@ -140,7 +150,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorBody" }
-        "503": { $ref: "#/components/responses/VaultUnavailable" }
+        "503":
+          description: 金鑰庫停用（VAULT_UNAVAILABLE）或供應商控制設定不可用（PROVIDER_CONTROLS_UNAVAILABLE）
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
   /v1/rules:
     get:
       summary: 列出三種出境名單（block-review-rules）
@@ -210,6 +222,29 @@ paths:
         "415": { description: Content-Type 不是 application/json（UNSUPPORTED_MEDIA_TYPE）, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { description: 本體不合法（不回顯輸入與未知鍵名） }
         "503": { description: 設定無法寫入（SETTINGS_UNAVAILABLE），生效值不變, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /v1/provider-controls:
+    get:
+      summary: 雲端供應商啟停與連網搜尋開關（provider-controls）
+      responses:
+        "200":
+          description: 目前設定；設定檔不存在時為出廠值（三家啟用、搜尋開）
+          headers: { Cache-Control: { schema: { type: string, const: no-store } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderControls" } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "503": { $ref: "#/components/responses/ProviderControlsUnavailable" }
+    put:
+      summary: 全量覆寫；寫檔成功後才生效，對之後送出的請求生效
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProviderControls" } } }
+      responses:
+        "200":
+          description: 已耐久保存的設定
+          headers: { Cache-Control: { schema: { type: string, const: no-store } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProviderControls" } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/ProviderControlsUnavailable" }
   /v1/keys:
     get:
       summary: 各雲端供應商金鑰狀態（不含金鑰全文）
@@ -927,7 +962,7 @@ paths:
         pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
     post:
       summary: 保存並判定會話當則，安全使用本機歷史
-      description: target.provider=ollama 時一律本地回答，不受 high_risk_action=BLOCK 影響；本地不可用時 route=BLOCK、reason_code=LOCAL_UNAVAILABLE
+      description: target.provider=ollama 時一律本地回答，不受 high_risk_action=BLOCK 影響；本地不可用時 route=BLOCK、reason_code=LOCAL_UNAVAILABLE。雲端目標停用或供應商控制設定不可用時，該輪以 failed 記錄對應錯誤碼（PROVIDER_DISABLED／PROVIDER_CONTROLS_UNAVAILABLE）；不自動改送，會話 target 照預約記為本輪所選，gateway 不另行回寫。連網搜尋開關為關時，雲端回答的 sources 恆為空陣列
       responses:
         '200':
           description: ConversationChatResponse
@@ -1049,6 +1084,9 @@ components:
   responses:
     ProviderMissingKey:
       description: 尚未設定金鑰
+      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
+    ProviderControlsUnavailable:
+      description: 設定檔存在但無法讀取或格式不合，或寫入失敗（PROVIDER_CONTROLS_UNAVAILABLE）；此時三家視為停用、搜尋視為關
       content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
     ProviderUpstreamError:
       description: 上游錯誤，不回顯金鑰或上游訊息
@@ -1375,6 +1413,20 @@ components:
       required: [keys]
       properties:
         keys: { type: array, items: { $ref: "#/components/schemas/KeyStatus" } }
+    ProviderControls:
+      type: object
+      additionalProperties: false
+      required: [web_search, providers]
+      properties:
+        web_search: { type: boolean, description: 開時雲端生成請求附該家官方搜尋工具 }
+        providers:
+          type: object
+          additionalProperties: false
+          required: [openai, gemini, anthropic]
+          properties:
+            openai: { type: boolean }
+            gemini: { type: boolean }
+            anthropic: { type: boolean }
     ErrorBody:
       type: object
       additionalProperties: false
@@ -1411,6 +1463,8 @@ components:
           - SETTING_LOCKED
           - SETTINGS_UNAVAILABLE
           - HISTORY_CONFIRMATION_REQUIRED
+          - PROVIDER_DISABLED
+          - PROVIDER_CONTROLS_UNAVAILABLE
     ChatUnprocessableBody:
       oneOf:
         - $ref: "#/components/schemas/ValidationErrorBody"
@@ -1595,6 +1649,8 @@ components:
             - HISTORY_CORRUPT
             - OVERRIDE_STALE
             - OVERRIDE_CONFIRMATION_REQUIRED
+            - PROVIDER_DISABLED
+            - PROVIDER_CONTROLS_UNAVAILABLE
           - type: 'null'
         created_at:
           type: string
@@ -1653,6 +1709,8 @@ components:
               - HISTORY_CORRUPT
               - OVERRIDE_STALE
               - OVERRIDE_CONFIRMATION_REQUIRED
+              - PROVIDER_DISABLED
+              - PROVIDER_CONTROLS_UNAVAILABLE
     ConversationSummary:
       type: object
       additionalProperties: false
