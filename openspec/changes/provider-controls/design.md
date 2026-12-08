@@ -1,4 +1,4 @@
-# Design：供應商控制（連網搜尋開關與停用雲端供應商）v0.1
+# Design：供應商控制（連網搜尋開關與停用雲端供應商）v0.2
 
 ## Context
 
@@ -8,7 +8,8 @@
 - 咽喉入口三個：`egress.py:24`「async def provider_metadata(provider: str, *, vault=None)」、`egress.py:49`「async def probe_capabilities(provider: str, model: str, *, vault=None)」、`egress.py:67`「async def dispatch(decision: Decision, original: str, target: Target, client: OllamaClient, *, vault=None):」。
 - 呼叫點：`app.py:130`、`app.py:138`（模型清單、連線測試）、`app.py:187`「result = await dispatch(decision, body.message, body.target, ollama, vault=app.state.vault)」、`api/conversations.py:151`「return await dispatch(」、`probes/cloud_model_capability_probe.py:18`。
 - 架構測試只守匯入：`services/gateway/tests/test_architecture.py:25`「if path != root / "egress.py" and any(」；不守「egress 內呼叫轉接器前做了什麼」。
-- 會話預約會把會話 `target` 改成這一輪的 `target`：`history.py:249`「c.target = body.target」。
+- 會話預約會無條件把會話 `target` 改成這一輪的 `target`：`history.py:249`「c.target = body.target」。
+- `create_app` 先填樂觀初值、`lifespan` 才做實際載入（`app.py:101`「app.state.vault = vault」、`app.py:104`「app.state.storage_available = True」）；不加 `with` 的 `TestClient` 不跑 `lifespan`（紅隊實錄 `bare lifespan ran: False`）。本卡不沿用此先例（D4）。
 - 會話錯誤碼對應狀態：`history_errors.py:3`「STATUS = {」，未列者預設 503。
 - 讀取保守值先例：`api/rules.py:39`「"""未初始化（庫不存在）視為空名單；庫存在卻不可用或任一列讀不出一律不可用，交由判定鏈 fail-closed。"""」。
 - 專用資料目錄與檔案 ACL：`storage_paths.py:130`「def secure_file(path, *, created=False):」，失敗一律 `VaultUnavailable`。
@@ -71,7 +72,7 @@ services/gateway/src/hybrid_gateway/egress.py:95:                web_search=True
 
 ### D2 選到停用者的語意：一律 409、不降級、不改送
 
-雲端目標停用時，`dispatch` 入口即拒（`PROVIDER_DISABLED`，409），不看風險等級；`HIGH_RISK` 原本可本地回答者也拒。理由：(1) 判斷只依 `target` 與設定，確定性、易測；(2) 若對 HIGH_RISK 放行本地、SAFE 卻拒，使用者會看到同一個目標時好時壞；(3) 自動改送另一家雲端等於替使用者選出境目的地，違背 ADR-0005「最終出境權在使用者」；自動改本地雖不出境，但改變使用者選的回答者，且會話 `target` 會被寫成使用者沒選的值。會話路徑：`store.reserve` 照現行寫入 `target`（`history.py:249`），`dispatch` 拒絕後輪次 `failed`、`error_code=PROVIDER_DISABLED`；不另外回寫 `target`。
+雲端目標停用時，`dispatch` 入口即拒（`PROVIDER_DISABLED`，409），不看風險等級；`HIGH_RISK` 原本可本地回答者也拒。理由：(1) 判斷只依 `target` 與設定，確定性、易測；(2) 若對 HIGH_RISK 放行本地、SAFE 卻拒，使用者會看到同一個目標時好時壞；(3) 自動改送另一家雲端等於替使用者選出境目的地，違背 ADR-0005「最終出境權在使用者」；自動改本地雖不出境，但改變使用者選的回答者，且會話 `target` 會被寫成使用者沒選的值。會話路徑：會話 `target` 照 `reserve` 記為本輪所選（`history.py:249` 無條件寫入），`dispatch` 拒絕後輪次 `failed`、`error_code=PROVIDER_DISABLED`；gateway 不另行回寫 `target`，也不自動改送。
 
 證偽：可證偽。M-150、M-151：停用 `anthropic` 後 `/v1/chat` 與會話送 SAFE、HIGH_RISK 訊息皆 409／輪次 failed，三家轉接器與本地 `answer` 呼叫次數皆 0。
 
@@ -79,25 +80,28 @@ services/gateway/src/hybrid_gateway/egress.py:95:                web_search=True
 
 | 選項 | 做法 | 優點 | 缺點 |
 |---|---|---|---|
-| A（採用） | `<data_dir>/provider-controls.json`，`{"version":1,"web_search":bool,"providers":{"openai":bool,"gemini":bool,"anthropic":bool}}`；寫入＝同目錄暫存檔、`fsync`、`os.replace`、`secure_file(created=True)`、目錄 `fsync`；`threading.Lock` 串行化 PUT | 不動 SQLite 結構（無 migration）；不依賴主金鑰（金鑰庫不可用時仍可讀設定、仍可停用）；不與並行 S 卡（settings-risk-action、custom-instructions、history-data-controls）爭 `SCHEMA_VERSION` | 不加密、無竄改偵測 |
+| A（採用） | `<data_dir>/settings/provider-controls.json`（目錄以 `secure_directory` 建立，與 settings-risk-action 的 `<data_dir>/settings/` 布局一致），`{"version":1,"web_search":bool,"providers":{"openai":bool,"gemini":bool,"anthropic":bool}}`；寫入順序＝同目錄暫存檔寫入、`fsync`、**暫存檔先過 `secure_file(created=True)`**、`os.replace`、目錄 `fsync`（ACL 不合時正式檔從未被替換）；`threading.Lock` 串行化 PUT | 不動 SQLite 結構（無 migration）；不依賴主金鑰（金鑰庫不可用時仍可讀設定、仍可停用）；不與並行 S 卡（settings-risk-action、custom-instructions、history-data-controls）爭 `SCHEMA_VERSION` | 不加密、無竄改偵測 |
 | B | 金鑰庫 SQLite 新表 | 沿用加密與完整性檢查 | 要 migration（`vault.py` `SCHEMA_VERSION` 1→2）；並行卡同改易衝突；主金鑰不可用時連設定都讀不到 |
 | C | 環境變數 | 最簡單 | 要重啟；介面無法寫 |
 
-證偽：不加密屬取捨，理由：內容只有四個布林，不含使用者內容或金鑰；能改寫此檔者即本機同一使用者，同權限下本來就能刪檔或改程式。原子性可證偽：M-155——寫入途中注入例外（`os.replace` 拋錯）後，GET 仍回舊值、檔案內容不變、回 503。
+證偽：不加密屬取捨，理由：內容只有四個布林，不含使用者內容或金鑰；能改寫此檔者即本機同一使用者，同權限下本來就能刪檔或改程式。原子性可證偽：M-155——寫入途中注入例外（`os.replace` 拋錯、`secure_file` 拋錯兩列）後，GET 仍回舊值、正式檔內容不變、回 503。
+
+跨卡依賴：history-data-controls 的「刪除全部」只刪會話鍵，MUST NOT 刪除或清空 `<data_dir>/settings/`；否則刪除全部後本卡回到出廠值，使用者的停用被無聲撤銷。協調者已轉告該卡，本卡實作輪核對其最終規格。
 
 ### D4 讀取結果與保守值
 
 | 狀態 | 判斷 | 行為 |
 |---|---|---|
+| 初值 | `create_app` 建立控制物件時、啟動載入完成前（含 `lifespan` 未執行，如不加 `with` 的 `TestClient`） | 等同不可用態 |
 | 出廠值 | 檔不存在（`FileNotFoundError`），且資料目錄可用 | 三家啟用、`web_search=true`（等同現況，見未決 1） |
 | 正常 | 檔存在、`secure_file` 通過、JSON 嚴格符合上式（鍵集合完全相等、值皆為 `bool`、`version==1`） | 依檔 |
 | 不可用 | 其他一切：讀檔例外、ACL 不合、非 JSON、多鍵或少鍵、型別不符、`version` 不符、`storage_available=False` | 三家一律視為停用、`web_search=false`；雲端入口拒絕 `PROVIDER_CONTROLS_UNAVAILABLE`（503）；GET 回 503；本地照常 |
 
-不可用態下 PUT 仍可執行（全量覆寫），成功即恢復正常；寫入失敗維持不可用。啟動時載入一次，執行中不再讀檔，PUT 成功才換記憶體值（寫檔成功在前）。
+初值寫死為不可用態（三家停用、搜尋關）：只有啟動載入成功才換成檔值或出廠值；不沿用 `create_app` 先填樂觀值、`lifespan` 才載入的先例，避免載入沒跑時停用與損毀全部失效。不可用態下 PUT 仍可執行（全量覆寫），成功即恢復正常；寫入失敗維持不可用。啟動時載入一次，執行中不再讀檔，PUT 成功才換記憶體值（寫檔成功在前）。
 
 理由：對齊 `api/rules.py:39` 先例——「未初始化」與「存在卻壞掉」分開。檔不存在是正常首次啟動，若視為全停，升級後所有使用者雲端立即不能用；檔存在卻壞掉代表使用者曾經設過（可能停用了某家），此時無法得知哪家被停用，唯一不違背使用者意圖的值是「全部停用」。搜尋關在全停下本無作用，仍寫死為 `false`，讓快照自身一致、不依賴「全停」掩護。
 
-證偽：可證偽。M-154：寫入截斷 JSON、多一鍵、`"openai":"false"`（字串）、`version:2` 四種損毀檔各啟動一次，三家 × `/v1/chat`、模型清單呼叫次數皆 0、回 503；刪檔後啟動，三家照常（與現況同）。
+證偽：可證偽。M-154：寫入截斷 JSON、多一鍵、`"openai":"false"`（字串）、`version:2` 四種損毀檔各啟動一次，三家 × `/v1/chat`、模型清單呼叫次數皆 0、回 503；刪檔後啟動，三家照常（與現況同）；不加 `with` 的 `TestClient`（`lifespan` 未跑）下送雲端 SAFE 訊息，轉接器呼叫 0 次、回 503。
 
 ### D5 連網搜尋為單一全域開關
 
@@ -120,11 +124,11 @@ PUT 收完整 `ProviderControls`（`additionalProperties: false`，三家與 `we
 ### D7 前端呈現
 
 - 設定頁新增「雲端供應商」區：三家各一個啟用開關，旁註「停用後不會送出任何請求到此供應商，金鑰保留」；「連網搜尋」開關，旁註「開啟時雲端模型可能將（遮罩後的）問題送往其搜尋服務」。改動即 PUT，失敗時回復開關並顯示錯誤。
-- 對話（`App.tsx`）與會話（`Conversations.tsx`）的供應商選單：停用者 `<option disabled>` 並標「（已停用）」；目前選取或會話 `target` 為停用者時，送出鈕停用並顯示「此供應商已停用，請改選或到設定頁啟用」，不自動切換。
+- 對話（`App.tsx`）與會話（`Conversations.tsx`）的供應商選單：停用者 `<option disabled>` 並標「（已停用）」；目前選取或會話 `target` 為停用者時，送出鈕停用並顯示「此供應商已停用，請改選或到設定頁啟用」，不自動切換。歷史訊息（依標記重送、覆寫重送等以該輪 `target` 重送的按鈕）的目標已停用時，重送鈕同樣停用並顯示相同提示。
 - 不對停用者打 `/v1/providers/{p}/models`。
 - `GET /v1/provider-controls` 失敗（503、網路錯誤、解析不合）⇒ 前端視三家皆停用並顯示「無法讀取供應商設定，雲端暫停」。前端判斷只是呈現，權威在 gateway（ADR-0001 決策 2）。
 
-證偽：可證偽。M-159：`apps/web/src` 測試——停用 `gemini` 後選單該項 `disabled`、會話 `target=gemini` 時送出鈕 `disabled` 且 `fetch` 無 `/v1/providers/gemini/models` 與聊天請求；GET 回 503 時三家皆 `disabled`。
+證偽：可證偽。M-159：`apps/web/src` 測試——停用 `gemini` 後選單該項 `disabled`、會話 `target=gemini` 時送出鈕 `disabled` 且 `fetch` 無 `/v1/providers/gemini/models` 與聊天請求；歷史輪 `target=gemini` 時其重送鈕 `disabled`；GET 回 503 時三家皆 `disabled`。
 
 ### D8 稽核
 
@@ -140,6 +144,10 @@ PUT 收完整 `ProviderControls`（`additionalProperties: false`，三家與 `we
 
 證偽：可證偽。M-152：停用後 `PUT /v1/keys/openai` 成功、`POST /v1/providers/openai/test` 409 且轉接器 0 次；啟用後同一金鑰連線測試 200。
 
+## 歸檔順序
+
+本卡 `specs/egress-routing/spec.md` 以 override-three-choices v0.3 的同名 MODIFIED 條文為底再加一句，故 MUST 在 override-three-choices 之後歸檔；`cloud-web-search` 的 MODIFIED 無他卡交疊。若 override-three-choices 改稿動到該條，本卡歸檔前重新以其最終條文為底。
+
 ## 與 fail-closed 紀律的關係
 
 本卡新增的兩個拒絕碼都在 `get_secret` 之前，不新增任何放行路徑。既有「判定器故障且無有效覆寫 ⇒ 零出境」負例不變；M-157 另加交叉：判定器故障 × 搜尋關、判定器故障 × 其他家停用，仍零出境。
@@ -154,4 +162,4 @@ PUT 收完整 `ProviderControls`（`additionalProperties: false`，三家與 `we
 
 ## Migration Plan
 
-無資料遷移。首次啟動檔不存在即出廠值。回滾：移除程式後殘留的 `provider-controls.json` 不被讀取，行為回到現況（搜尋開、三家可用）——回滾會使使用者的停用失效，回滾說明須明示。
+無資料遷移。首次啟動檔不存在即出廠值。回滾：移除程式後殘留的 `settings/provider-controls.json` 不被讀取，行為回到現況（搜尋開、三家可用）——回滾會使使用者的停用失效，回滾說明須明示。

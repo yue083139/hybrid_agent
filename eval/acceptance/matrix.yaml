@@ -361,12 +361,12 @@ rows:
     狀態: uncovered
     卡: provider-controls
   - id: M-154
-    聲明: 控制設定檔存在卻讀不出或格式不合時三家視為停用、搜尋視為關，雲端入口 503 PROVIDER_CONTROLS_UNAVAILABLE 且轉接器 0 次、本地照常；檔不存在時行為等同本卡前
+    聲明: 控制設定檔存在卻讀不出或格式不合時三家視為停用、搜尋視為關，雲端入口 503 PROVIDER_CONTROLS_UNAVAILABLE 且轉接器 0 次、本地照常；載入成功前（含 lifespan 未執行、不加 with 的 TestClient）亦同；檔不存在時行為等同本卡前
     守門: services/gateway/tests/test_provider_controls.py（計畫新增）
     狀態: uncovered
     卡: provider-controls
   - id: M-155
-    聲明: PUT /v1/provider-controls 全量覆寫、原子寫入，寫入失敗回 503 並維持原值；重啟後讀回相同值；缺鍵或多鍵 422
+    聲明: PUT /v1/provider-controls 全量覆寫、原子寫入（暫存檔先 secure_file 再 os.replace），os.replace 拋錯或 secure_file 拋錯時皆回 503 並維持原值、正式檔不變；重啟後讀回相同值；缺鍵或多鍵 422
     守門: services/gateway/tests/test_provider_controls.py；ops/tests/test_contract_schema.py（計畫新增）
     狀態: uncovered
     卡: provider-controls
@@ -386,7 +386,7 @@ rows:
     狀態: uncovered
     卡: provider-controls
   - id: M-159
-    聲明: 前端停用者選項不可選並標已停用；目前選取或會話 target 為停用者時送出停用、不自動改選、不請求其模型清單；讀取控制失敗時三家皆不可選
+    聲明: 前端停用者選項不可選並標已停用；目前選取或會話 target 為停用者時送出停用、歷史訊息目標已停用時重送鈕停用並提示、不自動改選、不請求其模型清單；讀取控制失敗時三家皆不可選
     守門: apps/web/src/ProviderControls.test.tsx（計畫新增）
     狀態: uncovered
     卡: provider-controls
