@@ -10,7 +10,7 @@ export const REASONS = {
   CLASSIFIER_TRUNCATED: "分類結果不完整", MODEL_INCONSISTENT: "分類結果不一致",
   MODEL_FLAGGED: "模型標記為高危", SEMANTIC_RULE: "本地語意規則判定高危", MASKED: "敏感片段已遮罩", CLEAN: "判定完成",
   UNMATCHED: "敏感內容無法完整遮罩", INPUT_TOO_LONG: "訊息過長", LOCAL_UNAVAILABLE: "本地模型無法使用",
-  USER_BLOCK: "命中你的不出境名單或標記", RULES_UNAVAILABLE: "出境名單無法讀取", USER_OVERRIDE: "已由你確認送出",
+  USER_BLOCK: "命中你的黑名單或標為高危的片段", RULES_UNAVAILABLE: "出境名單無法讀取", USER_OVERRIDE: "已由你確認送出",
 } as const;
 const SPAN_TYPES = ["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD", "USER_MASK", "USER_BLOCK", "BLOCK_MASKED"];
 const HIGHLIGHT_KINDS = ["BLOCK", "MASK", "ALLOW"] as const;
