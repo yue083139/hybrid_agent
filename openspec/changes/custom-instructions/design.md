@@ -231,3 +231,29 @@ v0.1 讓本機回答不論等級都附帶原文。評審指出：本機回答寫
 
 1. 契約依 `contract-delta.md` 改（排在 override-three-choices 的 0.5.0 之後）。
 2. 金鑰庫 migration 隨 gateway 啟動自動進行，升版前先留 `vault.db.pre-v2-<時間戳>`；回滾＝停 gateway、以該備份取代 `vault.db`、起舊版（升版後新增或刪除的金鑰與名單會回到升版前，文件明寫）。不需回滾時依 D4 提示刪除備份。
+
+## 實作落點與偏離（實作輪，2026-12-09）
+
+| 決策 | 實作落點 | 守門 |
+|---|---|---|
+| D1 | `instructions.py` `VerdictCache`／`judge`（鍵＝SHA-256＋`RuleSet`，`FAILURE_REASONS` 與逾時不入快取）；`resolve_instructions` 每則以 `rules.with_marks(遮罩, 不出境)` 確定性比對 | `test_custom_instructions_verdict.py`、`test_custom_instructions_egress.py` |
+| D2 | `resolve_instructions` 只在 SAFE／SENSITIVE 填文字；`instructions_status()` 在 `egress.dispatch` 最終路由後算，BLOCK 恆 NONE；`ChatResponse` 驗證器同口徑 | `test_custom_instructions_egress.py` |
+| D3 | `resolve_instructions` 外層例外與讀取失敗一律 `WITHHELD`；`JUDGE_TIMEOUT=60` | 同上（逾時／無法解析／名單例外 × 兩路徑） |
+| D4 | `vault.py` 版本 2、`backup_before_upgrade`、`EXPECTED_TABLES`、`decrypt_instructions`；`storage_ops.py` `delete-vault-backup`、`migrate-vault` 印 `VAULT_BACKUP_NOT_MIGRATED <檔名>` | `test_custom_instructions_store.py`、`test_vault_backup_ops.py`、真棧實錄 |
+| D5 | `rules.mask(reserved=)`；`risk.classify／override_mask／apply_override`、`conversation_context.project／prepare_context／override_context` 傳指示原文；指示遮罩避開訊息原文、遮罩後文字與還原表鍵；撞號即不附帶 | `test_custom_instructions_egress.py` |
+| D6 | `providers.call_provider(system=)` 三家原生欄位；`dispatch` 不附帶時連參數都不帶 | `test_custom_instructions_wire.py`、既有線路完整相等斷言 |
+| D7 | `ollama_client.answer(system=)`；本機與雲端共用同一 `Attachment` | `test_local_then_cloud_context_has_no_instruction`（回聲假 Ollama） |
+| D8 | 訊息分類只收訊息文字；指示判定只收指示文字 | `test_reclassify_excludes_message`、`test_cache_hit_and_message_classification_excludes_instruction`、`test_put_judges_only_instruction_text` |
+| D9 | `api/instructions.py` 寫入／刪除行；`app.py` 一般行與覆寫行、會話覆寫行加 `instructions=` | `test_put_logs_only_summary`、`test_request_log_has_status_not_text` |
+| D10 | `CustomInstructionsWrite`（1～1500、`\S`） | `test_custom_instructions_store.py` |
+| D11 | `apps/web/src/CustomInstructions.tsx`、`api.ts`、`ChatResult.tsx` | `CustomInstructions.test.tsx` |
+
+偏離（皆不放寬出境口徑）：
+
+1. 測試檔名：日誌斷言併入 `test_custom_instructions_verdict.py`／`test_custom_instructions_egress.py`（未另開 `test_custom_instructions_logging.py`）；三家系統欄位線路另開 `test_custom_instructions_wire.py`；備份指令測試在 `test_vault_backup_ops.py`；web 測試集中於 `CustomInstructions.test.tsx`。矩陣守門已照實際檔名改。
+2. D11：設定頁只顯示判定文字與原因，未在文字框上疊黃／紅片段標示；回答提示以文字指向「設定 → 自訂指示」，未做可點連結（`ChatResult` 無導覽回呼，會話頁亦無）。列 followup，主人 @yue083139。
+3. 訊息不會被回答（雲端目標高危且處置為拒絕）時不判定指示、直接 `NONE`，省一次本地模型呼叫；與 D2「BLOCK ⇒ NONE」一致。
+4. 會話路徑原本沒有一般請求行，只在覆寫行加 `instructions=`；狀態另存於輪次結果。
+5. 真棧（tasks 4.1）依協調指示雲端一律替身、不連真供應商，改以行程內真 FastAPI＋真 Ollama（11435）實錄；「真供應商是否遵循系統欄位」未驗，列 followup。
+6. 真棧發現：同一段角色覆寫指示連判 6 次有 1 次 SAFE（分類器非確定性），一次 SAFE 即入快取直到改寫或重啟。屬判定口徑，不是失敗放行；列 followup（規則層補角色覆寫句型或快取改存「最嚴」結果），主人 @yue083139。
+

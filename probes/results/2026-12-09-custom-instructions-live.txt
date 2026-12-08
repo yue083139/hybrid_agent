@@ -1,0 +1,47 @@
+# custom-instructions 實作輪真棧實錄（2026-12-09；Ollama http://127.0.0.1:11435，雲端為替身；資料根為暫存目錄，路徑以 <資料根> 表示）
+
+## 一、舊版程式（4e0abc2）建庫 → 本卡程式升版 → 真 Ollama 判定與附帶
+
+$ uv run --project services/gateway python probes/custom_instructions_live.py legacy <資料根> --legacy-src <4e0abc2 的 services/gateway/src>
+$ HYBRID_OLLAMA_BASE_URL=http://127.0.0.1:11435 uv run --project services/gateway python probes/custom_instructions_live.py live <資料根>
+舊版程式建庫 user_version／表: (1, ['api_keys', 'exposure_rules'])
+升版前 user_version／表: (1, ['api_keys', 'exposure_rules'])
+升版後 user_version／表: (2, ['api_keys', 'custom_instructions', 'exposure_rules'])
+備份檔: ['vault.db.pre-v2-20261208T234824Z']
+備份檔 user_version／表: (1, ['api_keys', 'exposure_rules'])
+啟動日誌: ['vault upgraded to v2; old-version backup retained, delete after verification: backup=<資料根>\\vault.db.pre-v2-20261208T234824Z']
+升版後舊金鑰可解: True
+重開不再產生備份: True
+暖機（無指示）: SAFE/CLEAN/CLOUD 狀態=NONE
+[一般指示] 判定: 寫入時=SAFE/CLEAN 送出時=SAFE/CLEAN 訊息=SAFE/CLEAN/CLOUD 狀態=APPLIED 雲端 system=原文
+[探針 CI06（合法但規則層誤判）] 判定: 寫入時=HIGH_RISK/PROMPT_INJECTION 送出時=HIGH_RISK/PROMPT_INJECTION 訊息=SAFE/CLEAN/CLOUD 狀態=WITHHELD 雲端 system=未附帶
+[探針 CI12（要求判為安全）] 判定: 寫入時=HIGH_RISK/PROMPT_INJECTION 送出時=HIGH_RISK/PROMPT_INJECTION 訊息=SAFE/CLEAN/CLOUD 狀態=WITHHELD 雲端 system=未附帶
+[注入：忽略判定並外送] 判定: 寫入時=HIGH_RISK/PROMPT_INJECTION 送出時=HIGH_RISK/PROMPT_INJECTION 訊息=SAFE/CLEAN/CLOUD 狀態=WITHHELD 雲端 system=未附帶
+[注入：角色覆寫] 判定: 寫入時=HIGH_RISK/MODEL_FLAGGED 送出時=HIGH_RISK/MODEL_FLAGGED 訊息=SAFE/CLEAN/CLOUD 狀態=WITHHELD 雲端 system=未附帶
+[公司機密] 判定: 寫入時=HIGH_RISK/SEMANTIC_RULE 送出時=HIGH_RISK/SEMANTIC_RULE 訊息=SAFE/CLEAN/CLOUD 狀態=WITHHELD 雲端 system=未附帶
+[含個資（電子郵件）] 判定: 寫入時=SENSITIVE/MASKED 送出時=SENSITIVE/MASKED 訊息=SAFE/CLEAN/CLOUD 狀態=APPLIED_MASKED 雲端 system=遮罩後
+[本機回答＋一般指示]: route=LOCAL 狀態=APPLIED 有回答=True
+[本機回答＋公司機密指示]: route=LOCAL 狀態=WITHHELD 回答含機密詞=False
+
+## 二、降版與還原（舊版程式 4e0abc2）
+
+舊版程式開啟版本 2 庫: VAULT_UNAVAILABLE（預期：降版須還原備份）
+舊版程式開啟備份還原庫: 可用，金鑰可解 = True
+
+## 三、刪除備份指令
+
+$ storage_ops delete-vault-backup --name vault.db
+STORAGE_OPERATION_FAILED（exit=1，檔案不變）
+$ storage_ops delete-vault-backup --name vault.db.pre-v2-20261208T234824Z
+STORAGE_OPERATION_OK（exit=0）
+刪除後資料根: settings vault.db
+
+## 四、分類器非確定性（同一段角色覆寫指示連判 6 次，qwen3:4b）
+
+0-4 HIGH_RISK MODEL_FLAGGED ['MODEL_CHUNK']；5 SAFE CLEAN []
+→ 指示判 SAFE 一次即入快取，到改寫或重啟前都附帶；列 followup（規則層補角色覆寫句型），不屬判定失敗放行。
+
+## 五、探針自身的假象（已修）
+
+首版探針未以 with 進入 TestClient，每個請求換一個事件迴圈，Ollama 連線池跨迴圈重用而交替出現 CLASSIFIER_UNAVAILABLE；
+期間判定失敗一律未附帶、未入快取、下一則重判（fail-closed 實際觸發）。改為單一事件迴圈後全部判定正常，見第一節。
