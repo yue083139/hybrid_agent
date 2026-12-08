@@ -1,0 +1,7 @@
+基線（未變異）: 退出碼 0 1 passed, 23 deselected in 0.08s
+變異 刪 provider_metadata 的檢查: 退出碼 1 1 failed, 23 deselected in 0.10s
+變異 controls 補預設值 None: 退出碼 1 1 failed, 23 deselected in 0.10s
+變異 檢查包進死分支: 退出碼 1 1 failed, 23 deselected in 0.09s
+變異 改傳錯的 provider: 退出碼 1 1 failed, 23 deselected in 0.09s
+變異 另取第二份快照給搜尋值: 退出碼 1 1 failed, 23 deselected in 0.11s
+provider-controls 架構變異探針通過：五種變異皆轉紅，真實工作樹未改

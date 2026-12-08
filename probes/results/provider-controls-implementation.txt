@@ -1,0 +1,36 @@
+# provider-controls 實作輪先紅與變異實錄（2026-12-09，基底 f7ad327）
+
+## 先紅：原碼（未實作）上跑新驗收
+$ uv run pytest -q tests/test_architecture.py tests/test_provider_controls.py
+E   ImportError: cannot import name 'provider_controls' from 'hybrid_gateway' (C:\workspace\hybrid_agent\.worktrees\provider-controls\services\gateway\src\hybrid_gateway\__init__.py)
+ERROR tests/test_provider_controls.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+$ uv run pytest -q tests/test_architecture.py
+FAILED tests/test_architecture.py::test_egress_entries_gate_on_provider_controls
+1 failed, 23 passed in 1.45s
+
+$ （contracts/openapi.yaml 換回 0.7.0 原檔）uv run pytest -q --tb=no ../../ops/tests/test_contract_schema.py -k provider_control
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_controls_contract[instance0-True]
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_controls_contract[instance1-True]
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_controls_contract[instance2-False]
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_controls_contract[instance3-False]
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_controls_contract[instance4-False]
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_controls_contract[instance5-False]
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_controls_contract[instance6-False]
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_control_codes_in_all_three_enums[PROVIDER_DISABLED]
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_control_codes_in_all_three_enums[PROVIDER_CONTROLS_UNAVAILABLE]
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_controls_paths_present
+10 failed, 107 deselected in 0.33s
+
+## 變異：契約 failed 分支刪 PROVIDER_DISABLED
+FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_control_codes_in_all_three_enums[PROVIDER_DISABLED]
+1 failed, 1 passed, 115 deselected in 0.27s
+
+## 變異：egress.py 架構門禁（probes/provider_controls_mutation_probe.py）
+基線（未變異）: 退出碼 0 1 passed, 23 deselected in 0.08s
+變異 刪 provider_metadata 的檢查: 退出碼 1 1 failed, 23 deselected in 0.10s
+變異 controls 補預設值 None: 退出碼 1 1 failed, 23 deselected in 0.10s
+變異 檢查包進死分支: 退出碼 1 1 failed, 23 deselected in 0.09s
+變異 改傳錯的 provider: 退出碼 1 1 failed, 23 deselected in 0.09s
+變異 另取第二份快照給搜尋值: 退出碼 1 1 failed, 23 deselected in 0.11s
+provider-controls 架構變異探針通過：五種變異皆轉紅，真實工作樹未改

@@ -8,6 +8,7 @@ import httpx
 import httpx2
 import pytest
 import yaml
+from controls_helpers import ALLOW
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from pydantic import SecretStr
@@ -488,7 +489,9 @@ def test_egress_enables_search_for_safe_and_sensitive(monkeypatch, text, level):
     async def run():
         decision = await classify(text, local, "BLOCK")
         assert decision.result.level == level
-        return await egress.dispatch(decision, text, Target(provider="anthropic", model="m"), local)
+        return await egress.dispatch(
+            decision, text, Target(provider="anthropic", model="m"), local, controls=ALLOW
+        )
 
     result = asyncio.run(run())
     assert calls and all(flag is True for _, flag in calls)
@@ -511,7 +514,9 @@ def test_egress_rejects_non_provider_answer(monkeypatch, bogus):
 
     async def run():
         decision = await classify("說明彩虹", local, "BLOCK")
-        return await egress.dispatch(decision, "說明彩虹", Target(provider="openai", model="m"), local)
+        return await egress.dispatch(
+            decision, "說明彩虹", Target(provider="openai", model="m"), local, controls=ALLOW
+        )
 
     with pytest.raises(egress.DispatchFailure) as failure:
         asyncio.run(run())

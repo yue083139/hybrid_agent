@@ -4,6 +4,7 @@ import json
 
 from hybrid_gateway.models import CURATED_MODELS, ChatResponse, ProviderModel, Source, Target
 from hybrid_gateway.ollama_client import OllamaClient
+from hybrid_gateway.provider_controls import Snapshot
 from hybrid_gateway.providers import (
     ProviderAnswer,
     call_provider,
@@ -21,8 +22,22 @@ class DispatchFailure(Exception):
         super().__init__(code)
 
 
-async def provider_metadata(provider: str, *, vault=None) -> list[ProviderModel]:
+def require_enabled(controls, provider: str) -> Snapshot:
+    """取一次控制快照並檢查啟停；同一請求的搜尋值只能用這份回傳快照（provider-controls D1、D5）。"""
+    snapshot = controls.snapshot()
+    if provider == "ollama":
+        return snapshot
+    if not snapshot.available:
+        raise DispatchFailure("PROVIDER_CONTROLS_UNAVAILABLE", 503)
+    if not snapshot.enabled(provider):
+        raise DispatchFailure("PROVIDER_DISABLED", 409)
+    return snapshot
+
+
+async def provider_metadata(provider: str, *, vault=None, controls) -> list[ProviderModel]:
     """純帳號 metadata 不收使用者內容，與對話共用解密咽喉。"""
+    snapshot = require_enabled(controls, provider)
+    del snapshot
     try:
         secret = get_secret(provider, vault=vault)
     except Exception:
@@ -46,8 +61,12 @@ async def provider_metadata(provider: str, *, vault=None) -> list[ProviderModel]
         raise DispatchFailure("PROVIDER_ERROR", 502) from None
 
 
-async def probe_capabilities(provider: str, model: str, *, vault=None) -> dict:
+async def probe_capabilities(provider: str, model: str, *, vault=None, controls) -> dict:
     """僅供本機 CLI 探針；金鑰不得出現在回傳值或錯誤。"""
+    snapshot = require_enabled(controls, provider)
+    # 探針本身就是搜尋請求；搜尋關時不得送出（CLI 專用碼，不進契約）。
+    if not snapshot.web_search:
+        raise DispatchFailure("WEB_SEARCH_DISABLED", 409)
     try:
         secret = get_secret(provider, vault=vault)
     except Exception:
@@ -71,7 +90,10 @@ def answers_locally(result, target: Target) -> bool:
     return result.level == "HIGH_RISK" and result.route != "BLOCK"
 
 
-async def dispatch(decision: Decision, original: str, target: Target, client: OllamaClient, *, vault=None):
+async def dispatch(
+    decision: Decision, original: str, target: Target, client: OllamaClient, *, vault=None, controls
+):
+    snapshot = require_enabled(controls, target.provider)
     result = decision.result.model_copy(deep=True)
     answer = None
     thinking = None
@@ -99,7 +121,7 @@ async def dispatch(decision: Decision, original: str, target: Target, client: Ol
                 target.model,
                 message,
                 secret,
-                web_search=True,
+                web_search=snapshot.web_search,
                 reasoning_effort=target.reasoning_effort,
             )
             if not isinstance(reply, ProviderAnswer) or not isinstance(reply.text, str):

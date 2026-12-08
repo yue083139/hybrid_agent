@@ -30,6 +30,8 @@ ErrorCode = Literal[
     "HISTORY_CORRUPT",
     "OVERRIDE_STALE",
     "OVERRIDE_CONFIRMATION_REQUIRED",
+    "PROVIDER_DISABLED",
+    "PROVIDER_CONTROLS_UNAVAILABLE",
 ]
 Marks = Annotated[list[Mark], Field(max_length=200)]
 

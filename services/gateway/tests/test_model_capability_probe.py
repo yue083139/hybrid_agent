@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import pytest
+from controls_helpers import ALLOW
 from pydantic import SecretStr
 
 from hybrid_gateway import egress
@@ -19,7 +20,7 @@ def test_probe_uses_egress_secret_and_returns_sanitized_result(monkeypatch):
         return {"provider": provider, "model": model, "medium": "passed", "search": "passed"}
 
     monkeypatch.setattr(egress, "probe_provider_capabilities", probe)
-    result = asyncio.run(egress.probe_capabilities("openai", "gpt-6.1-sol", vault=object()))
+    result = asyncio.run(egress.probe_capabilities("openai", "gpt-6.1-sol", vault=object(), controls=ALLOW))
 
     assert result == {
         "provider": "openai",
@@ -40,7 +41,7 @@ def test_probe_rejects_provider_result_containing_secret(monkeypatch):
     monkeypatch.setattr(egress, "probe_provider_capabilities", probe)
 
     with pytest.raises(DispatchFailure) as error:
-        asyncio.run(egress.probe_capabilities("openai", "gpt-6.1-sol", vault=object()))
+        asyncio.run(egress.probe_capabilities("openai", "gpt-6.1-sol", vault=object(), controls=ALLOW))
 
     assert error.value.code == "PROVIDER_ERROR"
     assert KEY not in str(error.value)
@@ -54,11 +55,13 @@ def test_probe_hides_provider_exception_and_missing_key(monkeypatch):
 
     monkeypatch.setattr(egress, "probe_provider_capabilities", probe)
     with pytest.raises(DispatchFailure) as provider_error:
-        asyncio.run(egress.probe_capabilities("gemini", "gemini-3.8-flash", vault=object()))
+        asyncio.run(egress.probe_capabilities("gemini", "gemini-3.8-flash", vault=object(), controls=ALLOW))
     assert provider_error.value.code == "PROVIDER_ERROR"
     assert KEY not in str(provider_error.value)
 
     monkeypatch.setattr(egress, "get_secret", lambda provider, *, vault: None)
     with pytest.raises(DispatchFailure) as missing:
-        asyncio.run(egress.probe_capabilities("anthropic", "claude-sonnet-5-5", vault=object()))
+        asyncio.run(
+            egress.probe_capabilities("anthropic", "claude-sonnet-5-5", vault=object(), controls=ALLOW)
+        )
     assert missing.value.code == "KEY_NOT_CONFIGURED"

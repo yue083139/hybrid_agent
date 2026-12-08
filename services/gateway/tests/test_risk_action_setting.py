@@ -127,6 +127,15 @@ def conversation_route(client, target=CLOUD):
     return r.json()["turn"]["result"]["route"]
 
 
+def controls_refused(client):
+    """provider-controls：控制設定不可用時雲端目標先於路由拒絕，看不到 route，改以判定端點核處置。"""
+    r = client.post("/v1/chat", json={"message": FLAG, "target": CLOUD}, headers=ORIGIN)
+    assert r.status_code == 503 and r.json() == {"code": "PROVIDER_CONTROLS_UNAVAILABLE"}
+    r = client.post("/v1/classify", json={"text": FLAG}, headers=ORIGIN)
+    assert r.status_code == 200
+    return r.json()["route"]
+
+
 def patch(client, value, headers=JSON):
     return client.patch("/v1/settings", json={"high_risk_action": value}, headers=headers)
 
@@ -262,21 +271,29 @@ def test_corrupt_file_falls_back_to_block(stack, monkeypatch, case):
             assert current(c) == ("LOCAL", "RUNTIME")
             assert chat_route(c)[0] == "LOCAL"
             assert conversation_route(c) == "LOCAL"
-        else:
+        elif case in {"已存 BLOCK 後資料根不可用", "已存 BLOCK 後設定目錄不在"}:
+            # 設定目錄不可用時 provider-controls 亦為不可用態，雲端目標以 503 拒絕（仍零出境）。
             assert current(c) == ("BLOCK", "FALLBACK")
-            assert chat_route(c) == ("BLOCK", None)
+            assert controls_refused(c) == "BLOCK"
             if case == "已存 BLOCK 後資料根不可用":
                 # 資料根不可用時會話儲存本就拒絕服務（既有行為），會話路徑不會出境。
                 assert c.post("/v1/conversations", json={"target": CLOUD}, headers=ORIGIN).status_code >= 400
             else:
-                assert conversation_route(c) == "BLOCK"
+                cid = c.post("/v1/conversations", json={"target": CLOUD}, headers=ORIGIN).json()["id"]
+                body = {"request_id": str(uuid4()), "expected_revision": 0, "message": FLAG, "target": CLOUD}
+                r = c.post(f"/v1/conversations/{cid}/chat", json=body, headers=ORIGIN)
+                assert r.status_code == 503 and r.json() == {"code": "PROVIDER_CONTROLS_UNAVAILABLE"}
+        else:
+            assert current(c) == ("BLOCK", "FALLBACK")
+            assert chat_route(c) == ("BLOCK", None)
+            assert conversation_route(c) == "BLOCK"
     assert stack.sent == []
 
 
 def test_no_lifespan_is_block(stack):
     c = stack.client()
     assert current(c) == ("BLOCK", "FALLBACK")
-    assert chat_route(c) == ("BLOCK", None)
+    assert controls_refused(c) == "BLOCK"
     assert stack.sent == []
 
 
