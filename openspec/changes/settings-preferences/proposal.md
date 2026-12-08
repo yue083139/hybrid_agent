@@ -1,6 +1,6 @@
 # 設定頁「介面」偏好 v1.0
 
-檔位：B（使用者可感知的介面行為；純瀏覽器端，不碰出境、憑證、風險口徑，不改 `contracts/`）；主人：@yue083139；狀態：提案定稿待評審；評審閉環：未派（由協調者派提案輪架構通道）。
+檔位：B（使用者可感知的介面行為；純瀏覽器端，不碰出境、憑證、風險口徑，不改 `contracts/`）；主人：@yue083139；狀態：實作完成；評審閉環：提案輪架構 NOT CLEARED（0B/1M/1m）→ 藥方已回改提案與實作；實作輪對抗 CLEARED（m2 已回改）。程序偏離：實作提交 fc987cc 早於提案輪評審。
 負責人 2026-12-09 原話：「增加設定頁面可設定的各項常用功能 可另立卡 參考openai claude gemini的介面…或參考開源harness」；勾選本卡七項；「一次全部做完 全部批准」。批准範圍＝本卡提案定稿版的規格差異與照「我傾向」的未決。
 1. 選了七項偏好存 localStorage 單一鍵 `hybrid-agent.ui-preferences`（JSON、逐欄白名單、越界該欄回預設、解析失敗或超長全回預設）／代價是多一個瀏覽器鍵、須改 `apps/web/CLAUDE.md` 為「介面偏好鍵」通則／可被 `uiPreferences.test.ts`「寫入越界值或壞 JSON 後讀回非預設、或拋例外」證偽。
 2. 選了預設值一律等於現況（思考收合、深色、中字級、Ctrl+Enter 送出、不自動捲動、程式碼換行、會話欄展開）／代價是「跟隨系統」不是預設／可被既有 vitest 全數不改仍綠、與「無鍵時畫面屬性等於現況」測試證偽。
@@ -36,7 +36,7 @@
 
 `apps/web/src/{uiPreferences.ts,App.tsx,App.css,ChatResult.tsx,Conversations.tsx,SettingsPage.tsx}`、新測試、`apps/web/vite.config.ts`（vitest 對 `App.css` 開 CSS 處理，否則 `?raw` 讀回空字串，對比測試無從計算）、`apps/web/CLAUDE.md`、`AGENTS.md` 產生檔、`eval/acceptance/matrix.yaml`、探針 `probes/ui_preferences_jsdom_probe.mjs`。gateway、契約、出境路徑零改動；無新依賴。
 
-與 override-three-choices 衝突面：同改 `apps/web/CLAUDE.md` 同一條、`App.css` 標示色、`SettingsPage.tsx`。本卡條文寫成通則並預先列入其 `hybrid-agent.highlight-alpha` 鍵，後合者只需解文字衝突；標示色變數名見 design D3。
+與 override-three-choices 衝突面：同改 `apps/web/CLAUDE.md` 同一條、`App.css` 標示色、`SettingsPage.tsx`。本卡條文寫成通則、不預列他卡的鍵，override-three-choices 合入時自行登記其鍵；標示色變數名見 design D3。
 
 ## 未決
 

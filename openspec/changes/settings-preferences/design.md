@@ -20,17 +20,18 @@
 ### D2 預設值＝現況
 `thinkingOpen=false`、`theme=dark`、`fontSize=medium`、`sendKey=ctrl-enter`、`autoScroll=false`、`codeWrap=true`、`sidebarOpen=true`。理由：既有使用者升版後畫面與操作不變；Enter 目前在輸入框是換行，`ctrl-enter` 保住此習慣。「跟隨系統」不設為預設，避免淺色系統的使用者升版後突然換色。
 證偽欄：可證偽；既有 vitest（`Thinking.test.tsx` 斷言預設收合、`Conversations.test.tsx`）一行不改仍綠；`Preferences.test.tsx` 斷言無鍵時 `<html>` 屬性為 `dark`／`medium`／`true`、輸入框按 Enter 不送出。
+有意變更（評審 m2 補註）：預設 `ctrl-enter` 下按 Ctrl／⌘＋Enter 會送出，現況此組合無作用；回答中三反引號圍欄改以 `pre` 呈現（D5），現況整段為純文字。兩者都不影響未使用該按鍵或無圍欄的回答。
 
 ### D3 主題以 CSS 變數＋`data-theme`
 `App.css` 所有顏色改 `var(--…)`；`:root` 定深色（數值照現況不變），`:root[data-theme="light"]` 覆寫淺色。標示相關變數名固定為 `--hl-block-bg/--hl-block-fg/--hl-mask-bg/--hl-mask-fg/--hl-allow-line`，override-three-choices 改淡色疊色時沿用這組名字並以各主題的 `--bg`／`--panel` 重算對比。`theme=system` 時 `App` 以 `matchMedia('(prefers-color-scheme: light)')` 解析為 `light`／`dark` 並監聽 `change`；`matchMedia` 不存在時解析為 `dark`。`<html>` 上只寫解析後的值。
-證偽欄：可證偽；`themeContrast.test.ts` 以 `fs` 讀 `App.css`，解析兩個區塊的變數，逐對計算 WCAG 2.x 對比（文字／底：text-bg、text-panel、muted-bg、muted-panel、secondary-panel、text-input、button-fg/bg、nav 選取、思考、三種 badge、alert、hl-block、hl-mask、danger），全部 ≥ 4.5；負例：同一函式算 `#777777` 對 `#ffffff` 必須 < 4.5（4.478）。提案期以同公式預算的淺色組合最低 5.99（accent 對 bg）、深色最低 6.18（hl-mask）。
+證偽欄：可證偽；`themeContrast.test.ts` 以 Vite `?raw` 匯入讀 `App.css`（`vite.config.ts` 對 `App.css` 開 `test.css.include`，否則讀回空字串），解析兩個區塊的變數，逐對計算 WCAG 2.x 對比（文字／底：text-bg、text-panel、muted-bg、muted-panel、secondary-panel、text-input、button-fg/bg、nav 選取、思考、三種 badge、alert、hl-block、hl-mask、danger），全部 ≥ 4.5；負例：同一函式算 `#777777` 對 `#ffffff` 必須 < 4.5（4.478）。提案期以同公式預算的淺色組合最低 5.99（accent 對 bg）、深色最低 6.18（hl-mask）。
 
 ### D4 字級與程式碼換行以 `<html>` 屬性驅動 CSS
 `data-font-size` 控 `--message-font-size`（small .9rem／medium 1rem／large 1.15rem），只作用在 `.message`、`.answer`、`.code-block`（對標 CB「只作用於訊息」）；`.thinking-body` 取其 0.85 倍，保住現況思考字級（原繼承 `.thinking` 的 .85rem）。`data-code-wrap="false"` 時 `.code-block` 為 `white-space: pre; overflow-x: auto`，預設 `pre-wrap`。
 證偽欄：可證偽；`Preferences.test.tsx` 改偏好後斷言 `<html>` 屬性值；CSS 落點由 `themeContrast.test.ts` 同檔解析斷言 `[data-code-wrap="false"] .code-block` 規則含 `white-space: pre`。
 
 ### D5 回答中的三反引號區段改以 `<pre class="code-block">` 呈現
-`ChatResult` 以 ```` /```[^\n]*\n([\s\S]*?)```/g ```` 切出區段，區段外仍是原純文字節點；圍欄行本身不顯示；未閉合的圍欄視為一般文字。全程文字節點，不用 `dangerouslySetInnerHTML`。思考區不切（維持純文字）。
+`ChatResult` 以 ```` /```[^\n]*\n([\s\S]*?)```/g ```` 切出區段，區段外仍是原純文字節點；圍欄行的語言標籤（如 `python`）以小字純文字顯示在 `pre` 上方，只有三個反引號記號本身與收尾圍欄前的換行不顯示；未閉合的圍欄視為一般文字。全程文字節點，不用 `dangerouslySetInnerHTML`。思考區不切（維持純文字）。
 證偽欄：可證偽；`Preferences.test.tsx` 斷言含圍欄的回答產生一個 `pre.code-block`、其文字等於圍欄內容、`<img onerror>` 字樣以文字呈現不產生元素；未閉合圍欄不產生 `pre`。取捨：不做語法高亮與語言標籤，需求未證實。
 
 ### D6 送出鍵
@@ -58,8 +59,8 @@ localStorage 型別 object
 證偽欄：可證偽；重跑探針指令即可。
 
 ### D9 規範條文寫成「介面偏好鍵」通則
-`apps/web/CLAUDE.md` 該條改為：localStorage 只可寫已批准卡登記的 `hybrid-agent.` 前綴介面偏好鍵（模型 ID 依 `cloud-model-tiers`；`hybrid-agent.ui-preferences` 依 `settings-preferences`；`hybrid-agent.highlight-alpha` 依 `override-three-choices`），值須白名單驗證、非法回預設、儲存不可用不崩潰，不得含對話內容或金鑰。override-three-choices 先合時本條不需它再改；後合時只解文字衝突。
-證偽欄：屬取捨，理由：兩卡並行改同一條，通則可讓後合者不必再改語意。`make gate-agents` 證 `AGENTS.md` 已同步。
+`apps/web/CLAUDE.md` 該條改為：localStorage 只可寫已批准卡登記的 `hybrid-agent.` 前綴介面偏好鍵，不得含對話內容或金鑰，儲存不可用不崩潰；值格式與驗證依各登記卡（模型 ID 依 `cloud-model-tiers` 的 cloud-model-selection 規格存原字串；`hybrid-agent.ui-preferences` 依本卡 D1）。不預列其他卡的鍵，override-three-choices 合入時自行登記其鍵。
+證偽欄：屬取捨，理由：兩卡並行改同一條，通則讓後合者只需加一個鍵名、不必改語意；不把本卡 JSON 規則套到模型 ID 鍵（評審 M1）。`ModelSelection.test.tsx` 不改仍綠證模型 ID 鍵行為未變；`make gate-agents` 證 `AGENTS.md` 已同步。
 
 ## Risks / Trade-offs
 
