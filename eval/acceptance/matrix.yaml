@@ -411,7 +411,7 @@ rows:
     狀態: covered
     卡: settings-risk-action
   - id: M-132
-    聲明: 設定檔讀不出、非合法 JSON、鍵或版本不符、值非 LOCAL／BLOCK 或超過 1 KiB，或資料根不可用、設定目錄不在、啟動未完成讀檔時，以 BLOCK 生效、來源 FALLBACK 且請求不回 500；只有資料根可用且目錄存在而檔不存在才為 DEFAULT；取值點遇列舉外值改回 BLOCK；損毀案與正例（合法 LOCAL 檔 ⇒ LOCAL／RUNTIME）皆在 lifespan 執行下驗證
+    聲明: 設定檔讀不出、非合法 JSON、鍵或版本不符、值非 LOCAL／BLOCK 或超過 1 KiB，或資料根不可用、通過權限檢查後設定目錄仍不在（競態防線）、啟動未完成讀檔時，以 BLOCK 生效、來源 FALLBACK 且請求不回 500；只有資料根可用且目錄存在而檔不存在才為 DEFAULT；取值點遇列舉外值改回 BLOCK；損毀案與正例（合法 LOCAL 檔 ⇒ LOCAL／RUNTIME）皆在 lifespan 執行下驗證
     守門: services/gateway/tests/test_risk_action_setting.py
     狀態: covered
     卡: settings-risk-action
