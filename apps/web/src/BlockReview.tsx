@@ -121,6 +121,10 @@ export interface Review {
 }
 
 const RAW_EXCLUDED = new Set<Source>(["CREDENTIAL", "HISTORY", "RULES"]);
+// 提醒集合與 design D3「提醒集合」同源：只比對 gateway 回傳的 reason_code，不自行判定。
+// LOCAL_UNAVAILABLE 是本地回答失敗後改寫的原因碼，原原因不可得，保守視為提醒。
+export const SHORT_CIRCUIT_REASONS: readonly string[] = ["CREDENTIAL", "USER_BLOCK", "PROMPT_INJECTION", "INPUT_TOO_LONG", "SEMANTIC_RULE", "RULES_UNAVAILABLE", "LOCAL_UNAVAILABLE"];
+export const MODEL_FAILURE_REASONS: readonly string[] = ["CLASSIFIER_UNAVAILABLE", "CLASSIFIER_INVALID_OUTPUT", "CLASSIFIER_TRUNCATED", "UNMATCHED"];
 
 export function ReviewActions({ message, result, review }: { message: string; result: ChatResponse; review: Review }) {
   const [marks, setMarks] = useState<Mark[]>(review.judgedMarks);
@@ -150,8 +154,10 @@ export function ReviewActions({ message, result, review }: { message: string; re
     setOpen(null); setPhrase("");
     await review.onResend(review.judgedMarks, override);
   }
+  const shortCircuit = SHORT_CIRCUIT_REASONS.includes(result.reason_code);
+  const modelFailed = MODEL_FAILURE_REASONS.includes(result.reason_code);
   function replace() {
-    if (credential || whole || unjudged) setOpen("MASK_ALL");
+    if (credential || whole || unjudged || shortCircuit || modelFailed) setOpen("MASK_ALL");
     else void confirm("MASK_ALL");
   }
   const blocked = review.disabled || changed;
@@ -183,6 +189,8 @@ export function ReviewActions({ message, result, review }: { message: string; re
         <p>紅色、黃色、個資與憑證片段都會替換為占位符送出，回答在本機還原。</p>
         {whole && <p>整則將以占位符送出</p>}
         {unjudged && <p>本地模型未判定的部分也會替換為占位符</p>}
+        {shortCircuit && <p role="alert">本地模型沒有判定其餘文字，未標示的部分以原文送出</p>}
+        {modelFailed && <p>本地模型沒有完成判定，占位符來自「模型沒判成」而非「模型判高危」</p>}
       </>}
       {rulesUnavailable && <p role="alert">名單無法讀取，這次不會套用你的遮罩名單與黑名單</p>}
       {(review.unsentTurns ?? 0) > 0 && <p>先前未出境的 {review.unsentTurns} 輪不會一起送出</p>}

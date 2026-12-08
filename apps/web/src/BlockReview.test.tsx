@@ -113,18 +113,40 @@ test("被擋輪三按鈕依序且主按鈕在前", async () => {
   expect(document.body).not.toHaveTextContent("紅色片段會以遮罩送出");
 });
 
-test("自動替換直接以 MASK_ALL 送出", async () => {
+test("確定性層擋下時自動替換先開框並明示未標示的部分以原文送出", async () => {
   chatReplies = [blocked, ok];
   install();
   await sendCloud();
   await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
+  const dialog = screen.getByRole("dialog", { name: "確認送出" });
+  expect(dialog).toHaveTextContent("本地模型沒有判定其餘文字，未標示的部分以原文送出");
+  expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(1);
+  await userEvent.click(within(dialog).getByRole("button", { name: "確認送出" }));
   await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
-  expect(screen.queryByRole("dialog", { name: "確認送出" })).not.toBeInTheDocument();
   const body = calls.filter((c) => c.url === "/v1/chat")[1].body!;
   expect(body.override).toEqual({
     mode: "MASK_ALL", content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"],
   });
   expect(await screen.findByText("雲端回答")).toBeInTheDocument();
+});
+
+test.each(["USER_BLOCK", "PROMPT_INJECTION", "INPUT_TOO_LONG", "CLASSIFIER_UNAVAILABLE", "CLASSIFIER_INVALID_OUTPUT", "CLASSIFIER_TRUNCATED", "UNMATCHED", "LOCAL_UNAVAILABLE"])("原因碼 %s 自動替換先開框", async (reason) => {
+  chatReplies = [{ ...blocked, reason_code: reason }];
+  install();
+  await sendCloud();
+  await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
+  expect(screen.getByRole("dialog", { name: "確認送出" })).toBeInTheDocument();
+  expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(1);
+});
+
+test("反例：模型完整判過的 MODEL_FLAGGED 自動替換直接以 MASK_ALL 送出", async () => {
+  chatReplies = [{ ...blocked, reason_code: "MODEL_FLAGGED", categories: ["COMPANY_CONFIDENTIAL"] }, ok];
+  install();
+  await sendCloud();
+  await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
+  expect(screen.queryByRole("dialog", { name: "確認送出" })).not.toBeInTheDocument();
+  expect((calls.filter((c) => c.url === "/v1/chat")[1].body!.override as Record<string, unknown>).mode).toBe("MASK_ALL");
 });
 
 test("原文照送開對話框列出原文項目並以 RAW 送出", async () => {
