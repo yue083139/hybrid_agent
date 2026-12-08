@@ -84,6 +84,14 @@ test("回答中的三反引號區段以純文字程式碼區塊呈現", () => {
   expect(container.querySelector(".answer")!.textContent).not.toContain("```");
 });
 
+test("圍欄行的語言標籤以純文字保留在畫面上", () => {
+  const answer = "```python\nprint(1)\n```";
+  const { container } = render(<ChatResult message="合成問題" result={parseChat({ ...local, answer })} />);
+  expect(container.querySelector(".answer .code-label")!.textContent).toBe("python");
+  expect(container.querySelector(".answer")!.textContent).toContain("python");
+  expect(container.querySelector("pre.code-block")!.textContent).toBe("print(1)");
+});
+
 test("未閉合圍欄與無圍欄回答維持純文字", () => {
   for (const answer of ["```\n未閉合", "一般回答"]) {
     const { container, unmount } = render(<ChatResult message="合成問題" result={parseChat({ ...local, answer })} />);

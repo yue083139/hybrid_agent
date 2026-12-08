@@ -3,16 +3,17 @@ import { MarkEditor, ReviewActions, type Review } from "./BlockReview";
 import type { ReactNode } from "react";
 import { useUiPreferences } from "./uiPreferences";
 
-const FENCE = /```[^\n]*\n([\s\S]*?)```/g;
+const FENCE = /```([^\n]*)\n([\s\S]*?)```/g;
 
-// 只切出三反引號區段，全程文字節點，不解析 HTML／Markdown（settings-preferences D5）。
+// 只切出三反引號區段，全程文字節點，不解析 HTML／Markdown；圍欄行的語言標籤照原字顯示（settings-preferences D5）。
 function AnswerText({ text }: { text: string }) {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(FENCE)) {
     const start = match.index;
     if (start > last) parts.push(text.slice(last, start));
-    parts.push(<pre className="code-block" key={start}>{match[1].replace(/\n$/, "")}</pre>);
+    if (match[1]) parts.push(<span className="code-label" key={`label-${start}`}>{match[1]}</span>);
+    parts.push(<pre className="code-block" key={start}>{match[2].replace(/\n$/, "")}</pre>);
     last = start + match[0].length;
   }
   if (last < text.length) parts.push(text.slice(last));
