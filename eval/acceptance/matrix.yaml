@@ -346,17 +346,17 @@ rows:
     狀態: uncovered
     卡: custom-instructions
   - id: M-161
-    聲明: 金鑰庫由版本 1 升為 2 前留備份，升版後金鑰與名單仍可解密；任一指示列竄改即整庫不可用
-    守門: services/gateway/tests/test_custom_instructions_store.py（計畫新增）
+    聲明: 金鑰庫由版本 1 升為 2 前新建帶時間戳備份（不沿用舊備份），升版後金鑰與名單仍可解密並提示備份與刪除指令；刪除指令只收備份檔名，移轉不搬備份；任一指示列竄改即整庫不可用
+    守門: services/gateway/tests/test_custom_instructions_store.py；services/gateway/tests/test_storage_ops.py（計畫新增）
     狀態: uncovered
     卡: custom-instructions
   - id: M-162
-    聲明: 指示寫入時當場經完整判定鏈判定，送出時以指示雜湊與名單為鍵查快取，名單變更即重判
+    聲明: 指示寫入時當場經完整判定鏈判定，送出時以指示雜湊與名單為鍵查快取，名單變更即重判，判定失敗不入快取；每則以會話與當則標記字面值確定性比對，遮罩標記遮罩指示、不出境標記扣下指示（含覆寫）
     守門: services/gateway/tests/test_custom_instructions_verdict.py（計畫新增）
     狀態: uncovered
     卡: custom-instructions
   - id: M-163
-    聲明: 指示判 SAFE 原文附帶、SENSITIVE 遮罩後附帶、HIGH_RISK 不附帶雲端，訊息照自身判定路由，回應揭露 instructions_status
+    聲明: 指示判 SAFE 原文附帶、SENSITIVE 遮罩後附帶、HIGH_RISK 不附帶，雲端與本機回答同口徑，訊息照自身判定路由；instructions_status 於最終路由定下後算出，拒絕路由為 NONE
     守門: services/gateway/tests/test_custom_instructions_egress.py（計畫新增）
     狀態: uncovered
     卡: custom-instructions
@@ -366,17 +366,17 @@ rows:
     狀態: uncovered
     卡: custom-instructions
   - id: M-165
-    聲明: 指示與訊息的遮罩占位符不重號，回答中的占位符各自還原為對應原文
+    聲明: 指示與訊息的遮罩占位符雙向避開不重號，指示原文中的占位符字樣不被誤還原，回答中的占位符各自還原為對應原文
     守門: services/gateway/tests/test_custom_instructions_egress.py（計畫新增）
     狀態: uncovered
     卡: custom-instructions
   - id: M-166
-    聲明: 指示只經出境咽喉以供應商原生系統欄位附帶；未設定時三家轉接器呼叫參數不變；本機回答以 system 訊息原文附帶
+    聲明: 指示只經出境咽喉以供應商原生系統欄位附帶；未設定時三家轉接器呼叫參數不變；本機回答以 system 訊息附帶；高危指示經本機回答後切回雲端，下一輪參數不含指示內容
     守門: services/gateway/tests/test_custom_instructions_egress.py（計畫新增）
     狀態: uncovered
     卡: custom-instructions
   - id: M-167
-    聲明: 訊息的分類與注入偵測請求不含指示文字，指示判定不改變訊息的等級與路由；指示不設注入豁免
+    聲明: 訊息的分類與注入偵測請求不含指示文字，指示只在自己的獨立判定中出現，指示判定不改變訊息的等級與路由；指示不設注入豁免
     守門: services/gateway/tests/test_custom_instructions_verdict.py（計畫新增）
     狀態: uncovered
     卡: custom-instructions
