@@ -32,7 +32,7 @@
 
 ### D5 回答中的三反引號區段改以 `<pre class="code-block">` 呈現
 `ChatResult` 以 ```` /```([^\n]*)\n([\s\S]*?)```/g ```` 切出區段，區段外仍是原純文字節點；圍欄行的語言標籤（如 `python`）以小字純文字顯示在 `pre` 上方，只有三個反引號記號本身與收尾圍欄前的換行不顯示；未閉合的圍欄視為一般文字。全程文字節點，不用 `dangerouslySetInnerHTML`。思考區不切（維持純文字）。
-證偽欄：可證偽；`Preferences.test.tsx` 斷言含圍欄的回答產生一個 `pre.code-block`、其文字等於圍欄內容、`<img onerror>` 字樣以文字呈現不產生元素；未閉合圍欄不產生 `pre`。取捨：不做語法高亮與語言標籤，需求未證實。
+證偽欄：可證偽；`Preferences.test.tsx` 斷言含圍欄的回答產生一個 `pre.code-block`、其文字等於圍欄內容、`<img onerror>` 字樣以文字呈現不產生元素；未閉合圍欄不產生 `pre`。取捨：不做語法高亮，需求未證實。
 
 ### D6 送出鍵
 兩個輸入框（單則、會話）共用 `submitOnKey(event, sendKey)`：`event.nativeEvent.isComposing` 為真或 `keyCode===229` ⇒ 直接返回；`enter` 模式下無修飾 Enter 送出、Shift+Enter 換行；`ctrl-enter` 模式下 Ctrl 或 ⌘＋Enter 送出、純 Enter 換行。送出時 `preventDefault` 並在表單送出鈕未停用時呼叫 `form.requestSubmit()`，與點按鈕走同一條驗證與 `busy` 防重送。
