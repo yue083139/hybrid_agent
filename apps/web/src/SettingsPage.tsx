@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { errorText, jsonBody, parseConnection, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type KeyStatus, type Rule, type Settings } from "./api";
+import DataControls from "./DataControls";
 import { LIST_NAMES } from "./HighlightCard";
 import { MAX_ALPHA, MIN_ALPHA, readHighlightAlpha, writeHighlightAlpha } from "./highlightPreferences";
 
@@ -172,5 +173,6 @@ export default function SettingsPage() {
     </section>
     <DisplaySection />
     <RulesSection />
+    <DataControls />
   </>;
 }
