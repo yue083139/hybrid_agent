@@ -342,6 +342,6 @@ rows:
     卡: local-thinking-fold
   - id: M-096
     聲明: 會話輪次保存結果撞會話容量上限時，該輪立即標失敗（HISTORY_LIMIT）並釋放會話，不等租約到期；相同 request_id 重送不重新生成；收尾寫入失敗仍回 HISTORY_LIMIT
-    守門: services/gateway/tests/test_conversation_limit_release.py
-    狀態: uncovered
+    守門: services/gateway/tests/test_conversation_limit_release.py；services/gateway/tests/test_conversations.py
+    狀態: covered
     卡: conversation-limit-release

@@ -10,6 +10,7 @@
 
 `ConversationStore.complete` 捕捉 `save` 拋出的 `HistoryError`，碼為 `HISTORY_LIMIT` 時呼叫 `self.fail(cid, token, "HISTORY_LIMIT")` 後重拋原錯誤。放 store 層而非 API 層：「保存失敗且確定未寫入則釋放預約」是儲存狀態機的不變量，不應依賴每個呼叫者記得收尾。
 證偽欄：可證偽。驗收在 API 層斷言 429 後立即 `pending_request_id is None`、該輪 `failed／HISTORY_LIMIT／result null`、新請求 200；拿掉 store 內收尾即紅。
+既有 `services/gateway/tests/test_conversations.py`「test_turn_and_byte_limits_reject_without_mutating_ciphertext」原斷言 complete 撞上限後密文完全不變；規格的「原密文保持」只適用讀取損毀／金鑰不可用（主規格 `openspec/specs/persistent-conversations/spec.md:59`「原密文保持」），不含限額，故改斷言為「超量結果未寫入（每筆密文 < 1 MiB）且該輪 failed／HISTORY_LIMIT」，保留原測試防部分寫入的意圖。
 
 ### D2 只處理 HISTORY_LIMIT
 
