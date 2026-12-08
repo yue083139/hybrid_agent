@@ -21,7 +21,7 @@ from hybrid_gateway.conversation_models import (
     ConversationUpdate,
     UUIDText,
 )
-from hybrid_gateway.egress import DispatchFailure, dispatch
+from hybrid_gateway.egress import DispatchFailure, answers_locally, dispatch
 from hybrid_gateway.history import ConversationStore
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_key import acquire_history_key
@@ -139,8 +139,9 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                 # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
                 # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
                 logging.getLogger("hybrid_gateway.request").info(
-                    "id=%s override=true original_reason=%s categories=%s route=%s",
+                    "id=%s override=true mode=%s original_reason=%s categories=%s route=%s",
                     secrets.token_hex(8),
+                    body.override.mode,
                     prepared.original_reason,
                     ",".join(prepared.decision.result.categories),
                     prepared.decision.result.route,
@@ -156,10 +157,7 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                         vault=request.app.state.vault,
                     )
 
-                local_answer = (
-                    body.target.provider == "ollama" or prepared.decision.result.level == "HIGH_RISK"
-                ) and prepared.decision.result.route != "BLOCK"
-                if local_answer:
+                if answers_locally(prepared.decision.result, body.target):
                     deadline.reschedule(None)
                     result = await store.run_with_lease(conversation_id, work.token, generate)
                 else:

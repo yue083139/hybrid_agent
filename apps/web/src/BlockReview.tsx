@@ -129,6 +129,7 @@ export function ReviewActions({ message, result, review }: { message: string; re
   const rulesUnavailable = result.reason_code === "RULES_UNAVAILABLE" || result.highlights.some((h) => h.source === "RULES");
   async function confirm() {
     const override: Override = {
+      mode: "MASK_ALL",
       content_sha256: await contentDigest(message, review.judgedMarks),
       acknowledged_reason: result.reason_code,
       acknowledged_categories: result.categories,

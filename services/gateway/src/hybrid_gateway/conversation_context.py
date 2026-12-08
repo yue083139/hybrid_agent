@@ -11,7 +11,7 @@ from hybrid_gateway.conversation_models import ContextUsage
 from hybrid_gateway.exposure import EMPTY_RULES, RuleSet, prepare_exposure
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.models import ClassifyResponse, Highlight, Mark, Span
-from hybrid_gateway.risk import Decision, OverrideRejected, apply_override, classify
+from hybrid_gateway.risk import Decision, OverrideRejected, apply_override, block_ranges, classify
 from hybrid_gateway.rules import mask
 
 UNSENT = {"LOCAL", "BLOCK"}
@@ -46,11 +46,14 @@ def completed_turns(conversation):
     return [t for t in conversation.turns if t.status == "completed" and t.result is not None]
 
 
-def select_context(conversation, message, marks=(), *, exclude_unsent=False):
-    """回傳 (rows, row_marks, original, boundaries, usage)；助手列不帶標記。"""
+CURRENT = ("current", "user")
+
+
+def select_rows(conversation, message, marks=(), *, exclude_unsent=False):
+    """回傳 (rows, row_marks, keys, original, boundaries, usage)；keys 為各列識別鍵，助手列不帶標記。"""
     completed = completed_turns(conversation)
     eligible = [t for t in completed if not (exclude_unsent and t.result.route in UNSENT)]
-    rows, row_marks = [("user", message)], [list(marks)]
+    rows, row_marks, keys = [("user", message)], [list(marks)], [CURRENT]
     included = 0
     original, _ = serialize(rows)
     if len(original) > 12000:
@@ -62,10 +65,19 @@ def select_context(conversation, message, marks=(), *, exclude_unsent=False):
             break
         rows = candidate
         row_marks = [list(turn.marks), [], *row_marks]
+        keys = [(turn.request_id, "user"), (turn.request_id, "assistant"), *keys]
         included += 1
     original, boundaries = serialize(rows)
     usage = ContextUsage(
         included_turns=included, omitted_turns=len(completed) - included, input_characters=len(original)
+    )
+    return rows, row_marks, keys, original, boundaries, usage
+
+
+def select_context(conversation, message, marks=(), *, exclude_unsent=False):
+    """回傳 (rows, row_marks, original, boundaries, usage)；助手列不帶標記。"""
+    rows, row_marks, _, original, boundaries, usage = select_rows(
+        conversation, message, marks, exclude_unsent=exclude_unsent
     )
     return rows, row_marks, original, boundaries, usage
 
@@ -138,7 +150,7 @@ async def prepare_context(
     """OverrideRejected 往上拋，由呼叫端記失敗；其餘例外一律判高危。"""
     mask_words, deny_words = propagated(conversation, message, marks)
     context_rules = rules.with_marks(mask_words, deny_words)
-    rows, row_marks, original, boundaries, usage = select_context(conversation, message, marks)
+    rows, row_marks, keys, original, boundaries, usage = select_rows(conversation, message, marks)
     decisions = []
     current = []
     highlights = []
@@ -162,13 +174,20 @@ async def prepare_context(
         severity = {"SAFE": 0, "SENSITIVE": 1, "HIGH_RISK": 2}
         highest = max(all_decisions, key=lambda d: severity[d.result.level])
         categories = sorted({category for d in all_decisions for category in d.result.categories})
+        # 任一歷史列帶 BLOCK 就提示，不看當則等級：當則也高危時，RAW 會連帶送出歷史紅色（D7）。
+        history_block = any(h.kind == "BLOCK" for d in decisions[:-1] for h in d.result.highlights)
+        if history_block or (
+            highest.result.level == "HIGH_RISK" and decisions[-1].result.level != "HIGH_RISK"
+        ):
+            highlights.append(Highlight(start=0, end=len(message), kind="BLOCK", source="HISTORY"))
         if highest.result.level == "HIGH_RISK":
-            if decisions[-1].result.level != "HIGH_RISK":
-                highlights.append(Highlight(start=0, end=len(message), kind="BLOCK", source="HISTORY"))
             prepared = blocked(highest.result.reason_code, categories)
             if override is None:
                 return prepared
-            return override_context(prepared, conversation, message, marks, override, target, context_rules)
+            first_pass = FirstPass(rows, row_marks, keys, boundaries, decisions, aggregate)
+            return override_context(
+                prepared, conversation, message, marks, override, target, context_rules, first_pass
+            )
         merged, masked, mapping = project(
             rows, original, boundaries, [d.result.spans for d in decisions], aggregate.result.spans
         )
@@ -189,21 +208,60 @@ async def prepare_context(
         return blocked()
 
 
-def override_context(prepared, conversation, message, marks, override, target, context_rules):
-    """核對合併後的判定，再排除未出境輪次並確定性重算；重算失敗維持原高危決定。"""
+@dataclass
+class FirstPass:
+    """首判選定的列與各列判定；覆寫重算只能在這些列上刪減，不得重新取視窗（D7）。"""
+
+    rows: list
+    row_marks: list
+    keys: list
+    boundaries: list
+    decisions: list
+    aggregate: Decision
+
+
+def override_context(prepared, conversation, message, marks, override, target, context_rules, first_pass):
+    """核對合併後的判定，再排除未出境輪次並依 mode 確定性重算；重算失敗維持原高危決定。"""
     state = {}
 
-    def recompute():
-        rows, row_marks, original, boundaries, usage = select_context(
-            conversation, message, marks, exclude_unsent=True
-        )
-        row_spans = [
-            prepare_exposure(text, context_rules, items).mask_spans(include_red=True)
-            for (_, text), items in zip(rows, row_marks, strict=True)
-        ]
+    def recompute(mode):
+        unsent = {t.request_id for t in completed_turns(conversation) if t.result.route in UNSENT}
+        keep = [i for i, key in enumerate(first_pass.keys) if key[0] not in unsent]
+        index = {key: i for i, key in enumerate(first_pass.keys)}
+        if any(index[first_pass.keys[i]] != i for i in keep) or keep[-1] != len(first_pass.keys) - 1:
+            raise ValueError()
+        rows = [first_pass.rows[i] for i in keep]
+        row_marks = [first_pass.row_marks[i] for i in keep]
+        original, boundaries = serialize(rows)
+        if len(original) > 12000:
+            raise ValueError()
+        whole = set()
+        if mode == "MASK_ALL":
+            # 整體 JSON 判定的 BLOCK 標示屬首判座標，映射回交疊的列整列遮罩；映射不到任何列即拋例外。
+            for a, b in block_ranges(first_pass.aggregate.result.highlights):
+                hit = {
+                    i for i, offsets in enumerate(first_pass.boundaries) if a < offsets[-1] and offsets[0] < b
+                }
+                if not hit:
+                    raise ValueError()
+                whole |= hit
+        row_spans = []
+        for i in keep:
+            text = first_pass.rows[i][1]
+            ranges = block_ranges(first_pass.decisions[i].result.highlights) if mode == "MASK_ALL" else []
+            if i in whole and text:
+                ranges.append((0, len(text)))
+            exposure = prepare_exposure(text, context_rules, first_pass.row_marks[i])
+            row_spans.append(exposure.override_spans(mode, ranges))
         aggregate = prepare_exposure(original, context_rules, projected_allow(row_marks, boundaries))
         merged, masked, mapping = project(
-            rows, original, boundaries, row_spans, aggregate.mask_spans(include_red=True)
+            rows, original, boundaries, row_spans, aggregate.override_spans(mode)
+        )
+        included = sum(1 for i in keep if first_pass.keys[i][1] == "user") - 1
+        usage = ContextUsage(
+            included_turns=included,
+            omitted_turns=len(completed_turns(conversation)) - included,
+            input_characters=len(original),
         )
         state.update(original=original, usage=usage, current=row_spans[-1])
         return masked, mapping, merged

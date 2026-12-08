@@ -252,11 +252,13 @@ def test_openai_returns_retrieved_urls_when_answer_has_no_citations(monkeypatch)
 def test_openai_keeps_citation_titles_before_retrieved_urls(monkeypatch):
     payload = body("openai", sources=[(SRC_A, "引用標題")])
     payload["output"][0]["action"]["sources"] = [
-        {"type": "url", "url": SRC_A}, {"type": "url", "url": SRC_B},
+        {"type": "url", "url": SRC_A},
+        {"type": "url", "url": SRC_B},
     ]
     wire(monkeypatch, "openai", [(200, payload)])
     assert call("openai").sources == [
-        {"url": SRC_A, "title": "引用標題"}, {"url": SRC_B, "title": "example.org"},
+        {"url": SRC_A, "title": "引用標題"},
+        {"url": SRC_B, "title": "example.org"},
     ]
 
 

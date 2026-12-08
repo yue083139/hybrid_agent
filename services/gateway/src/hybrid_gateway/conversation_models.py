@@ -97,6 +97,20 @@ class ConversationTurn(StrictModel):
     created_at: datetime
 
     @model_validator(mode="after")
+    def legacy_credential_source(self):
+        # #36 時期憑證標示存成 RULE＋BLOCK（只有憑證會產生此組合）；讀出時改回 CREDENTIAL，前端不推斷（D10）。
+        if self.result is not None and any(
+            h.source == "RULE" and h.kind == "BLOCK" for h in self.result.highlights
+        ):
+            self.result.highlights = [
+                h.model_copy(update={"source": "CREDENTIAL"})
+                if h.source == "RULE" and h.kind == "BLOCK"
+                else h
+                for h in self.result.highlights
+            ]
+        return self
+
+    @model_validator(mode="after")
     def valid_state(self):
         check_marks(self.message, self.marks)
         if self.status == "completed" and (

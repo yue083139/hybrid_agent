@@ -115,7 +115,7 @@ test("仍要送出帶正確 override", async () => {
   await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
   const body = calls.filter((c) => c.url === "/v1/chat")[1].body!;
   expect(body.override).toEqual({
-    content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"],
+    mode: "MASK_ALL", content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"],
   });
   expect(await screen.findByText("雲端回答")).toBeInTheDocument();
 });
@@ -223,7 +223,7 @@ test("會話最後一輪可覆寫，使用新請求識別碼並帶 override", as
   const body = calls.find((c) => c.url.endsWith("/chat"))!.body!;
   expect(body.request_id).not.toBe(blockedId);
   expect(body.message).toBe(MESSAGE);
-  expect(body.override).toEqual({ content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"] });
+  expect(body.override).toEqual({ mode: "MASK_ALL", content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"] });
 });
 
 test("會話送出前可標記，請求帶 marks", async () => {

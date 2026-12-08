@@ -1,3 +1,4 @@
+# override-three-choices：v0.2 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』
 # local-thinking-fold：ChatResponse 新增選填 thinking（只在 route=LOCAL 可為字串、上限 32000 字），負責人 2026-12-05 於對話中原話「批准契約差異」。
 # block-review-rules：v0.3 契約差異（highlights／marks／override／/v1/rules，原因碼與 Span.type 擴充），負責人 2026-12-05 於對話中批准。
 # chat-history-persistence：負責人 2026-10-10 原話「批准 v0.2 契約草案」，新增會話入口及固定錯誤。
@@ -29,7 +30,7 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.4.0
+  version: 0.5.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
@@ -113,6 +114,7 @@ paths:
   /v1/chat:
     post:
       summary: 判定後依路由回答（雲端、遮罩後雲端、本地或拒絕）
+      description: target.provider=ollama 時一律本地回答，不受 high_risk_action=BLOCK 影響；本地不可用時 route=BLOCK、reason_code=LOCAL_UNAVAILABLE
       requestBody:
         required: true
         content:
@@ -592,6 +594,7 @@ paths:
         pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
     post:
       summary: 保存並判定會話當則，安全使用本機歷史
+      description: target.provider=ollama 時一律本地回答，不受 high_risk_action=BLOCK 影響；本地不可用時 route=BLOCK、reason_code=LOCAL_UNAVAILABLE
       responses:
         '200':
           description: ConversationChatResponse
@@ -807,7 +810,7 @@ components:
       type: object
       additionalProperties: false
       required: [start, end, action]
-      description: 碼位範圍（左閉右開，N12）；MASK＝遮罩、BLOCK＝不出境、ALLOW＝放行
+      description: 碼位範圍（左閉右開，N12）；MASK＝遮罩後出境、BLOCK＝標為高危（整則判高危；覆寫 mode=RAW 時以原文出境，MASK_ALL 時以占位符出境）、ALLOW＝放行
       properties:
         start: { type: integer, minimum: 0 }
         end: { type: integer, minimum: 1 }
@@ -815,9 +818,13 @@ components:
     Override:
       type: object
       additionalProperties: false
-      required: [content_sha256, acknowledged_reason, acknowledged_categories]
-      description: 人工覆寫；只在重新判定為 HIGH_RISK 時生效，不保存
+      required: [mode, content_sha256, acknowledged_reason, acknowledged_categories]
+      description: 人工覆寫；只在重新判定為 HIGH_RISK 時生效，不保存；目標為本地模型時回 422
       properties:
+        mode:
+          type: string
+          enum: [RAW, MASK_ALL]
+          description: RAW＝只遮規則層憑證、其餘原文出境；MASK_ALL＝所有 BLOCK 標示、黃色、個資與憑證遮罩後出境，不再重判
         content_sha256:
           type: string
           pattern: "^[0-9a-f]{64}$"
@@ -842,7 +849,7 @@ components:
         kind: { type: string, enum: [BLOCK, MASK, ALLOW] }
         source:
           type: string
-          enum: [RULE, SEMANTIC, INJECTION, DENY_LIST, MASK_LIST, ALLOW_LIST, USER_MARK, MODEL_CHUNK, RULES, HISTORY]
+          enum: [RULE, SEMANTIC, INJECTION, DENY_LIST, MASK_LIST, ALLOW_LIST, USER_MARK, MODEL_CHUNK, RULES, HISTORY, CREDENTIAL, UNJUDGED]
     Rule:
       type: object
       additionalProperties: false
@@ -933,7 +940,7 @@ components:
         end: { type: integer, minimum: 1 }
         type:
           type: string
-          enum: [TW_NATIONAL_ID, MOBILE_PHONE, EMAIL, CREDIT_CARD, TAX_ID, API_KEY, PASSWORD, USER_MASK, USER_BLOCK]
+          enum: [TW_NATIONAL_ID, MOBILE_PHONE, EMAIL, CREDIT_CARD, TAX_ID, API_KEY, PASSWORD, USER_MASK, USER_BLOCK, BLOCK_MASKED]
     ClassifyResponse:
       type: object
       additionalProperties: false

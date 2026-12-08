@@ -187,7 +187,12 @@ def test_chat_sources_contract_accepts(url):
 
 
 HASH = "0" * 64
-OVERRIDE = {"content_sha256": HASH, "acknowledged_reason": "MODEL_FLAGGED", "acknowledged_categories": []}
+OVERRIDE = {
+    "mode": "MASK_ALL",
+    "content_sha256": HASH,
+    "acknowledged_reason": "MODEL_FLAGGED",
+    "acknowledged_categories": [],
+}
 TARGET = {"provider": "openai", "model": "m"}
 
 
