@@ -213,10 +213,13 @@ def test_create_reuses_deleted_smallest_title_without_cloud(setup):
     with make() as client:
         rows = [create(client) for _ in range(3)]
         deleted = rows[1]
-        assert client.delete(
-            "/v1/conversations/" + deleted["id"],
-            params={"expected_revision": deleted["revision"]},
-        ).status_code == 204
+        assert (
+            client.delete(
+                "/v1/conversations/" + deleted["id"],
+                params={"expected_revision": deleted["revision"]},
+            ).status_code
+            == 204
+        )
         replacement = create(client)
         assert replacement["title"] == "新對話 2"
         assert replacement["id"] != deleted["id"]

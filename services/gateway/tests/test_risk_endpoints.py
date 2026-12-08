@@ -46,7 +46,11 @@ def client():
 
 def test_local_chat_settings_and_ready(client):
     assert client.get("/readyz").status_code == 200
-    assert client.get("/v1/settings").json() == {"high_risk_action": "LOCAL", "classifier_model": "qwen3:4b"}
+    assert client.get("/v1/settings").json() == {
+        "high_risk_action": "LOCAL",
+        "high_risk_action_source": "DEFAULT",
+        "classifier_model": "qwen3:4b",
+    }
     result = client.post(
         "/v1/chat", json={"message": "解釋排序", "target": {"provider": "ollama", "model": "qwen3:14b"}}
     )

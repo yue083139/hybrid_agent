@@ -64,13 +64,20 @@ async def probe_capabilities(provider: str, model: str, *, vault=None) -> dict:
         raise DispatchFailure("PROVIDER_ERROR", 502) from None
 
 
+def answers_locally(result, target: Target) -> bool:
+    """唯一的本地回答條件：使用者選本地模型一律本地回答；雲端目標只在高危且設定為本地回答時降級。"""
+    if target.provider == "ollama":
+        return True
+    return result.level == "HIGH_RISK" and result.route != "BLOCK"
+
+
 async def dispatch(decision: Decision, original: str, target: Target, client: OllamaClient, *, vault=None):
     result = decision.result.model_copy(deep=True)
     answer = None
     thinking = None
     sources = []
     if target.provider == "ollama" or result.level == "HIGH_RISK":
-        if result.level != "HIGH_RISK" or result.route != "BLOCK":
+        if answers_locally(result, target):
             try:
                 local = await client.answer(original, target.model if target.provider == "ollama" else None)
                 answer, thinking = local.text, local.thinking

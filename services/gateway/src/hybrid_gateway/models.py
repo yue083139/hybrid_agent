@@ -63,6 +63,8 @@ class Mark(StrictModel):
 
 
 class Override(StrictModel):
+    # 必填：缺 mode 的舊形狀一律 422，不讓用戶端誤以為送的是 #36 語意（override-three-choices D1）。
+    mode: Literal["RAW", "MASK_ALL"]
     content_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     acknowledged_reason: Reason
     acknowledged_categories: Annotated[list[Category], Field(max_length=5)]
@@ -109,6 +111,7 @@ class Span(StrictModel):
         "PASSWORD",
         "USER_MASK",
         "USER_BLOCK",
+        "BLOCK_MASKED",
     ]
 
 
@@ -127,6 +130,8 @@ class Highlight(StrictModel):
         "MODEL_CHUNK",
         "RULES",
         "HISTORY",
+        "CREDENTIAL",
+        "UNJUDGED",
     ]
 
 

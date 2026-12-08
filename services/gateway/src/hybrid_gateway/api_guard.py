@@ -35,7 +35,19 @@ class OriginGuard:
 
 
 async def validation_no_echo(request, exc: RequestValidationError):
-    known = {"body", "path", "query", "header", "message", "target", "provider", "model", "text", "api_key"}
+    known = {
+        "body",
+        "path",
+        "query",
+        "header",
+        "message",
+        "target",
+        "provider",
+        "model",
+        "text",
+        "api_key",
+        "high_risk_action",
+    }
     detail = []
     for error in exc.errors():
         loc = [part if type(part) is int or part in known else "<extra>" for part in error["loc"]]

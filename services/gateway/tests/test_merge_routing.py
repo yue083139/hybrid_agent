@@ -94,10 +94,11 @@ def test_masked_cloud_restore_and_block_policy(monkeypatch):
         egress.dispatch(decision, "synthetic@example.test", Target(provider="openai", model="m"), local)
     )
     assert calls == ["〔遮罩_1〕"] and result.answer == "synthetic@example.test"
-    for provider in ("openai", "ollama"):
+    # 使用者自選本地模型時一律本地回答，不受 BLOCK 設定影響（override-three-choices D4）。
+    for provider, route in (("openai", "BLOCK"), ("ollama", "LOCAL")):
         decision = asyncio.run(classify("password: " + "0" * 20, local, "BLOCK"))
         result = asyncio.run(egress.dispatch(decision, "私密", Target(provider=provider, model="m"), local))
-        assert result.route == "BLOCK" and result.answer is None
+        assert result.route == route and (result.answer is None) == (route == "BLOCK")
     assert len(calls) == 1
 
 

@@ -17,7 +17,7 @@ beforeEach(() => {
       const body = JSON.parse(init!.body as string) as { target: { provider: CloudProvider } };
       return json({ answer: `${body.target.provider} 合成回答`, level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: body.target.provider, sources: [] });
     }
-    return json(path === "/v1/settings" ? { high_risk_action: "LOCAL", classifier_model: "qwen3:4b" } : keys);
+    return json(path === "/v1/settings" ? { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" } : keys);
   }));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -98,7 +98,7 @@ test.each(["gemini", "anthropic"] as const)("%s金鑰清空與空body連線測�
 });
 
 test("離開設定頁後舊連線不影響新的金鑰表單", async () => {
-  vi.mocked(fetch).mockImplementation(async (path) => json(path === "/v1/settings" ? { high_risk_action: "LOCAL", classifier_model: "qwen3:4b" } : { keys: keys.keys.map((k) => ({ ...k, configured: true, last4: "0000" })) }));
+  vi.mocked(fetch).mockImplementation(async (path) => json(path === "/v1/settings" ? { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" } : { keys: keys.keys.map((k) => ({ ...k, configured: true, last4: "0000" })) }));
   render(<App />);
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
   let resolve!: (value: Response) => void;
