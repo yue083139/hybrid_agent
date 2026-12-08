@@ -155,3 +155,20 @@ class ConversationChatResponse(StrictModel):
     conversation_id: UUIDText
     revision: Revision
     turn: ConversationTurn
+
+
+class RetentionUpdate(StrictModel):
+    retention_days: Literal[30, 90, 365] | None
+    expected_revision: Revision
+    # 縮短期限時必須為 true；語意檢查回 HISTORY_CONFIRMATION_REQUIRED（history-data-controls D11）。
+    acknowledge_deletion: bool | None = None
+
+
+class PurgeRequest(StrictModel):
+    # 不以 Literal 驗證：錯字須回固定 HISTORY_CONFIRMATION_REQUIRED，而非回顯欄位的 422。
+    confirmation: Annotated[str, Field(max_length=64)] | None = None
+
+
+class ExportRequest(StrictModel):
+    mode: Literal["masked", "original"]
+    confirm_plaintext: bool | None = None

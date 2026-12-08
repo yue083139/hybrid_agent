@@ -111,3 +111,61 @@ def test_risk_action_single_source_negative(tmp_path):
     )
     (tmp_path / "runtime_settings.py").write_text("z = settings.high_risk_action\n", encoding="utf-8")
     assert {path for path, _ in risk_action_reads(tmp_path)} == {"app.py", "api/conversations.py"}
+
+
+DATA_CONTROL_BANS = {
+    "history_export.py": (
+        "egress",
+        "providers",
+        "vault_secret",
+        "ollama_client",
+        "conversation_context",
+        "httpx",
+    ),
+    "history_controls.py": ("egress", "providers", "vault", "vault_secret", "ollama_client", "httpx"),
+}
+
+
+def data_control_violations(root):
+    found = []
+    for name, banned in DATA_CONTROL_BANS.items():
+        path = root / name
+        if not path.exists():
+            found.append((name, "missing"))
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                prefix = node.module or ""
+                names = [prefix, *[f"{prefix}.{alias.name}" for alias in node.names]]
+            for module in names:
+                for ban in banned:
+                    if module in {ban, f"hybrid_gateway.{ban}"} or module.startswith(
+                        (f"{ban}.", f"hybrid_gateway.{ban}.")
+                    ):
+                        found.append((name, module))
+    return found
+
+
+def test_export_has_no_egress_imports():
+    # 匯出與刪除全部不得觸及出境、金鑰庫或推論（history-data-controls D6／D7）。
+    root = Path(__file__).resolve().parents[1] / "src" / "hybrid_gateway"
+    assert data_control_violations(root) == []
+
+
+@pytest.mark.parametrize(
+    "name, source",
+    [
+        ("history_export.py", "from hybrid_gateway.egress import dispatch\n"),
+        ("history_export.py", "import httpx\n"),
+        ("history_controls.py", "from hybrid_gateway.vault import Vault\n"),
+        ("history_controls.py", "from hybrid_gateway import providers\n"),
+    ],
+)
+def test_data_control_import_mutations(tmp_path, name, source):
+    for other in DATA_CONTROL_BANS:
+        (tmp_path / other).write_text("", encoding="utf-8")
+    (tmp_path / name).write_text(source, encoding="utf-8")
+    assert data_control_violations(tmp_path) != []

@@ -101,7 +101,14 @@ MaskedExportConversation:
 
 ## ErrorCode 增補
 
-- `HISTORY_CONFIRMATION_REQUIRED`（422）：確認字、`acknowledge_deletion` 或 `confirm_plaintext` 缺漏或不符。同步加入 `conversation_models.ErrorCode`、`history_errors.STATUS`。
+- `HISTORY_CONFIRMATION_REQUIRED`（422）：確認字、`acknowledge_deletion` 或 `confirm_plaintext` 缺漏或不符。加入 `ErrorBody.code` 與 `history_errors.STATUS`。
+
+## 實作落點（套用時記錄，v0.3 定稿後）
+
+- 基底：本卡實作合入 settings-risk-action（e3aa6c4，含 override-three-choices 725ee44），契約基底 0.6.0，本卡升 **0.7.0**。
+- 偏離一：`conversation_models.ErrorCode` 是輪次 `error_code` 的列舉，本碼永遠不會寫進輪次，故**不加**；只加 `ErrorBody.code`。屬收窄，不新增欄位。
+- 偏離二：`PurgeRequest.confirmation`、`RetentionUpdate.acknowledge_deletion`、`ExportRequest.confirm_plaintext` 在契約維持 `const`；伺服器解析時放寬為字串／布林再做語意檢查，使錯字回固定 `HISTORY_CONFIRMATION_REQUIRED` 而非回顯欄位的驗證錯誤。三個 422 回應的 schema 以內嵌 `oneOf [ValidationErrorBody, ErrorBody]` 表達，未新增具名 schema。
+- `HistoryExport` 以 `allOf/if-then` 綁定 `mode` 與 `conversations` 項目型別（masked→MaskedExportConversation、original→Conversation）。
 
 ## 不變
 

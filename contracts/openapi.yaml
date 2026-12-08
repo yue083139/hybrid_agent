@@ -1,3 +1,4 @@
+# history-data-controls：新增 /v1/conversations/retention（GET／PUT）、/purge、/export 與 Retention*、Purge*、Export*、HistoryExport schema，ErrorBody 加 HISTORY_CONFIRMATION_REQUIRED（v0.7.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # settings-risk-action：/v1/settings 新增 PATCH 與 high_risk_action_source、SettingsUpdate、ErrorBody 加 SETTING_LOCKED／SETTINGS_UNAVAILABLE（v0.6.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # override-three-choices：v0.3 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』
 # local-thinking-fold：ChatResponse 新增選填 thinking（只在 route=LOCAL 可為字串、上限 32000 字），負責人 2026-12-05 於對話中原話「批准契約差異」。
@@ -31,7 +32,7 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.6.0
+  version: 0.7.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
@@ -377,6 +378,216 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ConversationCreate'
+  /v1/conversations/retention:
+    get:
+      summary: 讀保留期限設定與上次清掃結果（history-data-controls D1、D3）
+      responses:
+        '200':
+          description: RetentionSettings
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionSettings'
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '503':
+          description: ErrorBody（HISTORY_UNAVAILABLE／HISTORY_KEY_UNAVAILABLE／HISTORY_CORRUPT）
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+    put:
+      summary: 改保留期限；縮短（含不限→有限）須 acknowledge_deletion=true，成功後立即清掃
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetentionUpdate'
+      responses:
+        '200':
+          description: RetentionSettings
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetentionSettings'
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: ErrorBody（REVISION_CONFLICT）
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '415':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: ValidationErrorBody 或 ErrorBody（HISTORY_CONFIRMATION_REQUIRED）
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ValidationErrorBody'
+                  - $ref: '#/components/schemas/ErrorBody'
+        '503':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /v1/conversations/purge:
+    post:
+      summary: 刪除全部會話、受管備份並重寫 AOF；只依賴 Redis 可用，不動金鑰庫、主密鑰、保留期限設定與 settings 目錄（D4–D6）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurgeRequest'
+      responses:
+        '200':
+          description: PurgeResult
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurgeResult'
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '415':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: ValidationErrorBody 或 ErrorBody（HISTORY_CONFIRMATION_REQUIRED）
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ValidationErrorBody'
+                  - $ref: '#/components/schemas/ErrorBody'
+        '503':
+          description: ErrorBody（HISTORY_UNAVAILABLE）
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /v1/conversations/export:
+    post:
+      summary: 匯出全部未到期會話為單一 JSON 下載；預設遮罩版，含原文版須 confirm_plaintext=true（D7–D9）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRequest'
+      responses:
+        '200':
+          description: 'HistoryExport；另帶 Content-Disposition: attachment'
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryExport'
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '415':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: ValidationErrorBody 或 ErrorBody（HISTORY_CONFIRMATION_REQUIRED）
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ValidationErrorBody'
+                  - $ref: '#/components/schemas/ErrorBody'
+        '503':
+          description: ErrorBody（任一會話讀取失敗整次拒絕，不產生檔案）
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /v1/conversations/{conversation_id}:
     parameters:
     - name: conversation_id
@@ -1199,6 +1410,7 @@ components:
           - RULE_LIMIT
           - SETTING_LOCKED
           - SETTINGS_UNAVAILABLE
+          - HISTORY_CONFIRMATION_REQUIRED
     ChatUnprocessableBody:
       oneOf:
         - $ref: "#/components/schemas/ValidationErrorBody"
@@ -1551,3 +1763,98 @@ components:
           minimum: 0
         turn:
           $ref: '#/components/schemas/ConversationTurn'
+    RetentionDays:
+      oneOf: [{ type: "null" }, { type: integer, enum: [30, 90, 365] }]
+    RetentionSettings:
+      type: object
+      additionalProperties: false
+      required: [retention_days, revision, last_sweep]
+      properties:
+        retention_days: { $ref: "#/components/schemas/RetentionDays" }
+        revision: { type: integer, minimum: 0 }
+        last_sweep:
+          type: object
+          additionalProperties: false
+          required: [status, at, deleted, compacted]
+          properties:
+            status: { enum: [never, ok, failed] }
+            at: { type: [string, "null"], format: date-time }
+            deleted: { type: integer, minimum: 0 }
+            compacted: { type: boolean }
+    RetentionUpdate:
+      type: object
+      additionalProperties: false
+      required: [retention_days, expected_revision]
+      properties:
+        retention_days: { $ref: "#/components/schemas/RetentionDays" }
+        expected_revision: { type: integer, minimum: 0 }
+        acknowledge_deletion: { const: true, description: 縮短期限（含不限→有限）時必填；缺漏或非 true 回 422 HISTORY_CONFIRMATION_REQUIRED }
+    PurgeRequest:
+      type: object
+      additionalProperties: false
+      required: [confirmation]
+      properties:
+        confirmation: { const: DELETE_ALL_CONVERSATIONS, description: 缺漏或不符回 422 HISTORY_CONFIRMATION_REQUIRED，不刪任何資料 }
+    PurgeResult:
+      type: object
+      additionalProperties: false
+      required: [deleted, compacted, backups]
+      properties:
+        deleted: { type: integer, minimum: 0, description: 不設上限，如實回報 }
+        compacted: { type: boolean, description: 只有證明重寫在刪除之後完成才為 true }
+        backups: { enum: [ok, failed, none] }
+    ExportRequest:
+      type: object
+      additionalProperties: false
+      required: [mode]
+      properties:
+        mode: { enum: [masked, original] }
+        confirm_plaintext: { const: true, description: mode=original 時必填；缺漏或非 true 回 422 HISTORY_CONFIRMATION_REQUIRED }
+    HistoryExport:
+      type: object
+      additionalProperties: false
+      required: [format, version, mode, exported_at, conversations]
+      properties:
+        format: { const: hybrid_agent.history-export }
+        version: { const: 1 }
+        mode: { enum: [masked, original] }
+        exported_at: { type: string, format: date-time }
+        conversations:
+          type: array
+          maxItems: 128
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/Conversation"
+              - $ref: "#/components/schemas/MaskedExportConversation"
+      allOf:
+        - if: { properties: { mode: { const: masked } } }
+          then: { properties: { conversations: { items: { $ref: "#/components/schemas/MaskedExportConversation" } } } }
+          else: { properties: { conversations: { items: { $ref: "#/components/schemas/Conversation" } } } }
+    MaskedExportConversation:
+      type: object
+      additionalProperties: false
+      required: [id, title, target, created_at, updated_at, turns]
+      properties:
+        id: { type: string, format: uuid, pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' }
+        title: { type: string, description: 非「新對話 n」者為「〔已略標題〕」 }
+        target: { $ref: "#/components/schemas/Target" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        turns:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [request_id, created_at, status, level, route, reason_code, categories, withheld, message]
+            description: 不輸出助手回答與思考；只有 route=CLOUD 且非覆寫的已完成輪次輸出遮罩後訊息
+            properties:
+              request_id: { type: string, format: uuid, pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' }
+              created_at: { type: string, format: date-time }
+              status: { enum: [pending, completed, failed, unknown] }
+              level: { oneOf: [{ $ref: "#/components/schemas/Level" }, { type: "null" }] }
+              route: { oneOf: [{ $ref: "#/components/schemas/Route" }, { type: "null" }] }
+              reason_code: { oneOf: [{ $ref: "#/components/schemas/ReasonCode" }, { type: "null" }] }
+              categories: { type: array, items: { $ref: "#/components/schemas/Category" } }
+              withheld: { type: boolean }
+              message: { type: [string, "null"] }
