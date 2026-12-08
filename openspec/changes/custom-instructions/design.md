@@ -187,7 +187,7 @@ v0.1 讓本機回答不論等級都附帶原文。評審指出：本機回答寫
 
 證偽（計畫新增測試，判據如下）：
 - `test_local_answer_withholds_high_risk_instruction`：指示 HIGH_RISK、訊息路由 LOCAL ⇒ 假 Ollama 收到的 messages 無 system 角色、全部內容不含指示文字，`instructions_status=WITHHELD`。
-- `test_local_then_cloud_context_has_no_instruction`（會話）：指示含合成機密詞（HIGH_RISK），第一輪 `target=ollama` 本機回答，之後 PATCH 會話目標為雲端、送第二輪 SAFE 訊息 ⇒ 第二輪雲端呼叫的系統欄位為空，上下文與全部參數不含該機密詞。
+- `test_local_then_cloud_context_has_no_instruction`（會話）：假 Ollama 的回答**原樣回聲它收到的 system 內容**（沒有 system 時回固定字串），否則 D7 退回 v0.1「本機回答附原文」時第二輪上下文也不會含機密詞，測試仍綠、分辨不出對錯（架構通道回驗建議，已採納）。指示含合成機密詞（HIGH_RISK），第一輪 `target=ollama` 本機回答，之後 PATCH 會話目標為雲端、送第二輪 SAFE 訊息 ⇒ 第二輪雲端呼叫的系統欄位為空，上下文與全部參數不含該機密詞。
 - `test_local_answer_gets_safe_instruction`：指示 SAFE ⇒ 假 Ollama 的 `messages[0]` 為 system 且等於原文、雲端 0 次。
 
 ### D8 與提示注入防護的關係

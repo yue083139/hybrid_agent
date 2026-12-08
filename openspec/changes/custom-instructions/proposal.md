@@ -2,7 +2,7 @@
 
 版本：v0.2（依提案輪雙通道評審修訂：紅隊 B1、M2、M3、m1、m2；架構 M1、M2、m3、m4；修訂對照見 design 抬頭）
 檔位：S（自訂指示進模型可見面且隨請求出境＝出境路徑；金鑰庫資料庫 migration；`contracts/` 變更）；主人：@yue083139；狀態：提案稿，待提案輪雙通道評審；契約差異（`contract-delta.md`）照負責人 2026-12-09「全部批准」範圍適用，實作前仍依序套用。
-評審閉環否：提案輪雙通道已評（紅隊 NOT CLEARED 1B/2M/2m、架構 NOT CLEARED 0B/2M/2m），v0.2 已依藥方改稿，待開方 agent 回驗。測試與門禁綠否：提案前探針 `probes/custom_instructions_probe.py` 已跑，原樣輸出 `probes/results/2026-12-09-custom-instructions-probe.txt`（記錄現況，不是驗收）；`make gate-docs` 見 tasks 0.2。
+評審閉環否：提案輪雙通道已評（紅隊 NOT CLEARED 1B/2M/2m、架構 NOT CLEARED 0B/2M/2m），v0.2 已依藥方改稿（含協調者裁拿掉升版備份 HTTP 端點）；v0.2 兩通道回驗皆 CLEARED，提案定稿。實作輪雙通道待實作完成後派。測試與門禁綠否：提案前探針 `probes/custom_instructions_probe.py` 已跑，原樣輸出 `probes/results/2026-12-09-custom-instructions-probe.txt`（記錄現況，不是驗收）；`make gate-docs` 見 tasks 0.2。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-160～M-169，皆 uncovered，守門皆「計畫新增」；不改既有行。
 
 1. 選「自訂指示當成一段獨立內容走完整判定鏈（含規則層注入與偵測器），儲存時判一次、送出時以『指示雜湊＋名單』為鍵查記憶體快取，鍵不符當場重判；判定失敗不入快取；每則另以當下會話／當則標記字面值做確定性比對（deny 命中扣下、mask 命中遮罩）」／代價：重啟或改名單後第一則多兩次本地模型呼叫；判定器持續故障時每則都重試；合法指示可能被注入規則誤判（探針 CI06 命中 R9）／可被「改名單後送出未重判」「判定器恢復後指示仍被扣下」「會話標為遮罩的字面值經系統欄位原文出境」證偽。

@@ -5,7 +5,7 @@
 - [x] 0.1 提案前探針 `probes/custom_instructions_probe.py`（SDK 系統欄位、規則層注入命中、判定鏈等級、占位符撞號），原樣輸出 `probes/results/2026-12-09-custom-instructions-probe.txt` 並入 design「探針實錄」
 - [x] 0.2 四件套＋`contract-delta.md` v0.1；矩陣 M-160～M-169（uncovered，守門「計畫新增」）；`make gate-docs` 綠
 - [x] 0.3 提案輪雙通道評審（紅隊 NOT CLEARED 1B/2M/2m、架構 NOT CLEARED 0B/2M/2m）；v0.2 依藥方改 design D1、D2、D3、D4、D5、D7、D8 與規格、契約差異、矩陣
-- [ ] 0.3a 藥方落點由開方 agent 回驗（自測不算），結論回填本卡
+- [x] 0.3a 藥方落點由開方 agent 回驗（自測不算）：v0.2 紅隊、架構兩通道回驗皆 CLEARED，提案定稿；採納架構建議，`test_local_then_cloud_context_has_no_instruction` 的假 Ollama 須回聲收到的 system 內容（見 2.3）
 - [ ] 0.4 確認 override-three-choices 已合入（契約 0.5.0）；未合入則與負責人議定順序
 
 ## 1. 契約與治理文件（先於實作）
@@ -18,7 +18,7 @@
 
 - [ ] 2.1 gateway `tests/test_custom_instructions_store.py`（D4、D10）：加密落地、GET no-store、1500／1501、空白 422、v0／v1 升 v2 並新建帶時間戳備份、`test_upgrade_never_reuses_stale_backup`、竄改列整庫不可用、未知欄位 422 不回顯、`test_upgrade_logs_backup_notice`；`tests/test_storage_ops.py` 增 `test_delete_vault_backup_rejects_other_names`、`test_migrate_vault_lists_backups`
 - [ ] 2.2 gateway `tests/test_custom_instructions_verdict.py`（D1、D8）：PUT 當場判定、快取命中零分類呼叫、名單變更重判、`test_failure_verdict_not_cached`、合法指示 CI06 判注入、`test_message_classification_excludes_instruction`、`test_instruction_verdict_does_not_change_message_level`
-- [ ] 2.3 gateway `tests/test_custom_instructions_egress.py`（D1、D2、D3、D5、D6、D7）：四種等級 × 雲端／本機（同口徑）；`test_message_mask_mark_masks_instruction`（會話與 `/v1/chat` 各一）、`test_deny_mark_withholds_instruction_even_with_override`；`test_local_answer_withholds_high_risk_instruction`、`test_local_then_cloud_context_has_no_instruction`（會話，PATCH 回雲端目標）；`test_status_none_when_local_unavailable`；`test_literal_placeholder_in_instruction_not_restored`；`/v1/chat` 與會話路徑各一列「指示判定器拋例外／逾時／無法解析 ⇒ 轉接器系統欄位為空且全部參數不含指示」；訊息判定器故障且無有效覆寫 ⇒ 轉接器 0 次；覆寫不放行高危指示；占位符不相交且各自還原；三家系統欄位名；未附帶時呼叫參數與快照相同
+- [ ] 2.3 gateway `tests/test_custom_instructions_egress.py`（D1、D2、D3、D5、D6、D7）：四種等級 × 雲端／本機（同口徑）；`test_message_mask_mark_masks_instruction`（會話與 `/v1/chat` 各一）、`test_deny_mark_withholds_instruction_even_with_override`；`test_local_answer_withholds_high_risk_instruction`、`test_local_then_cloud_context_has_no_instruction`（會話，PATCH 回雲端目標；假 Ollama 的回答須原樣回聲它收到的 system 內容，使 D7 退回「本機回答附原文」時本測試轉紅——實作前先以退回版跑一次確認會紅，輸出貼 PR）；`test_status_none_when_local_unavailable`；`test_literal_placeholder_in_instruction_not_restored`；`/v1/chat` 與會話路徑各一列「指示判定器拋例外／逾時／無法解析 ⇒ 轉接器系統欄位為空且全部參數不含指示」；訊息判定器故障且無有效覆寫 ⇒ 轉接器 0 次；覆寫不放行高危指示；占位符不相交且各自還原；三家系統欄位名；未附帶時呼叫參數與快照相同
 - [ ] 2.4 gateway `tests/test_custom_instructions_logging.py`（D9）：寫入 422、判定失敗、雲端失敗三路徑日誌不含指示任一連續 3 字
 - [ ] 2.5 web `SettingsPage.test.tsx`（D11 四種狀態、字數、刪除、storage 不含指示）、`ChatResult.test.tsx`（`WITHHELD`、`APPLIED_MASKED` 提示）
 - [ ] 2.6 跑一次確認 2.1～2.5 皆紅（原樣輸出貼 PR）
