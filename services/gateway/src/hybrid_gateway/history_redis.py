@@ -76,6 +76,8 @@ class RedisBackend:
         )
         # 自上次成功重寫後是否有刪除；只在本行程內，啟動清掃一律重寫一次補上（D5）。
         self.dirty = False
+        # 單調遞增的刪除計數：重寫完成時只有在送出 BGREWRITEAOF 之後無新刪除才可清 dirty（D5）。
+        self.deletions = 0
         self.compaction_lock = asyncio.Lock()
 
     async def check(self, connection):
@@ -142,7 +144,7 @@ class RedisBackend:
                     return False
                 await self.acknowledged(connection)
                 if mode == "delete":
-                    self.dirty = True
+                    self.deleted()
                 return True
         except OutOfMemoryError:
             raise HistoryError("HISTORY_LIMIT") from None
@@ -182,14 +184,18 @@ class RedisBackend:
             raise
         except Exception:
             raise HistoryError() from None
-        self.dirty = True
+        self.deleted()
         return int(count)
 
     async def sweep_delete(self, key, expected, setting):
         deleted = bool(await self.evaluate(SWEEP_DELETE, [key, SETTINGS_KEY], [expected, setting]))
         if deleted:
-            self.dirty = True
+            self.deleted()
         return deleted
+
+    def deleted(self):
+        self.deletions += 1
+        self.dirty = True
 
     async def compact(self):
         """回傳是否證明有一次在呼叫之後才開始、且成功完成的 AOF 重寫。"""
@@ -202,6 +208,7 @@ class RedisBackend:
                 if state is None:
                     return False
                 baseline = int(state["aof_rewrites"])
+                seen = self.deletions
                 await connection.execute_command("BGREWRITEAOF")
                 while time.monotonic() < deadline:
                     state = await connection.info("persistence")
@@ -212,7 +219,8 @@ class RedisBackend:
                     ):
                         if state.get("aof_last_bgrewrite_status") != "ok":
                             return False
-                        self.dirty = False
+                        if self.deletions == seen:
+                            self.dirty = False
                         return True
                     await asyncio.sleep(COMPACT_POLL)
                 return False
