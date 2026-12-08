@@ -169,7 +169,7 @@ v0.2：依提案輪雙通道評審（紅隊 R1～R4、架構 A1～A4）改稿；
 ### UI1 淡色＋線型，濃淡可調並存成瀏覽器偏好
 
 - 三色以底色透明度＋底線線型區分：紅＝實線、黃＝點線、綠＝虛線（2px，`text-underline-offset: 3px`）；色盲或濃淡調到最淡時仍可由線型分辨。底色以 CSS 變數 `--hl-alpha` 控制，預設 10%，可調 4～30%，步進 1%。
-- 偏好存 localStorage 鍵 `hybrid-agent.highlight-alpha`，只存一個整數；讀到非整數或超出 4～30 一律回預設 10；儲存不可用時只在本分頁生效（比照 `modelPreferences.ts`）。`apps/web/CLAUDE.md` 對應條文改為「模型 ID 偏好依 `cloud-model-tiers`、標示濃淡偏好依 `override-three-choices` 保留」，改完跑 `make sync-agents`。
+- 偏好鍵 `hybrid-agent.highlight-alpha` 的值格式、預設與儲存不可用時的行為以本卡 `specs/web-console/spec.md`「標示濃淡偏好鍵」為準（實作 `apps/web/src/highlightPreferences.ts`）；`apps/web/CLAUDE.md`「介面偏好鍵通則」已登記此鍵，改完跑 `make sync-agents`。
 - 濃淡設定放設定頁「顯示」區，滑桿＋數值，旁附三色即時預覽。
 - 文字色不隨濃淡變：在 30%（最濃）與 4%（最淡）兩端，文字對疊色後背景的對比都須 ≥ 4.5:1。
 
