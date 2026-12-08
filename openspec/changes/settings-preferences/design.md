@@ -26,7 +26,7 @@
 證偽欄：可證偽；`themeContrast.test.ts` 以 `fs` 讀 `App.css`，解析兩個區塊的變數，逐對計算 WCAG 2.x 對比（文字／底：text-bg、text-panel、muted-bg、muted-panel、secondary-panel、text-input、button-fg/bg、nav 選取、思考、三種 badge、alert、hl-block、hl-mask、danger），全部 ≥ 4.5；負例：同一函式算 `#777777` 對 `#ffffff` 必須 < 4.5（4.478）。提案期以同公式預算的淺色組合最低 5.99（accent 對 bg）、深色最低 6.18（hl-mask）。
 
 ### D4 字級與程式碼換行以 `<html>` 屬性驅動 CSS
-`data-font-size` 控 `--message-font-size`（small .9rem／medium 1rem／large 1.15rem），只作用在 `.message`、`.answer`、`.thinking-body`、`.code-block`（對標 CB「只作用於訊息」）。`data-code-wrap="false"` 時 `.code-block` 為 `white-space: pre; overflow-x: auto`，預設 `pre-wrap`。
+`data-font-size` 控 `--message-font-size`（small .9rem／medium 1rem／large 1.15rem），只作用在 `.message`、`.answer`、`.code-block`（對標 CB「只作用於訊息」）；`.thinking-body` 取其 0.85 倍，保住現況思考字級（原繼承 `.thinking` 的 .85rem）。`data-code-wrap="false"` 時 `.code-block` 為 `white-space: pre; overflow-x: auto`，預設 `pre-wrap`。
 證偽欄：可證偽；`Preferences.test.tsx` 改偏好後斷言 `<html>` 屬性值；CSS 落點由 `themeContrast.test.ts` 同檔解析斷言 `[data-code-wrap="false"] .code-block` 規則含 `white-space: pre`。
 
 ### D5 回答中的三反引號區段改以 `<pre class="code-block">` 呈現

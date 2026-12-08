@@ -3,6 +3,7 @@ import { ApiError,errorText,jsonBody,parseModels,PROVIDERS,PROVIDER_NAMES,reques
 import { parseConversation,parseConversationReply,parseConversations,type Conversation,type Summary,type Target } from './conversationApi';
 import ChatResult from './ChatResult';
 import { MarkEditor } from './BlockReview';
+import { loadPreferences,submitOnKey,useUiPreferences } from './uiPreferences';
 
 export default function Conversations(){
  const [rows,setRows]=useState<Summary[]>([]);const [selected,setSelected]=useState('');
@@ -11,7 +12,8 @@ export default function Conversations(){
  const [errors,setErrors]=useState<Record<string,string>>({});const [globalError,setGlobalError]=useState('');
  const [models,setModels]=useState<Record<string,ProviderModel[]>>({});
  const [draftMarks,setDraftMarks]=useState<Record<string,Mark[]>>({});const [marking,setMarking]=useState<Record<string,boolean>>({});
- const [open,setOpen]=useState(true);const [rename,setRename]=useState(false);const [name,setName]=useState('');const [deleting,setDeleting]=useState(false);
+ const [open,setOpen]=useState(()=>loadPreferences().sidebarOpen);const [rename,setRename]=useState(false);const [name,setName]=useState('');const [deleting,setDeleting]=useState(false);
+ const [preferences]=useUiPreferences();const turnsRef=useRef<HTMLDivElement>(null);
  const alive=useRef(true);const deleted=useRef(new Set<string>());const inflight=useRef(new Set<string>());
  const pendingIDs=useRef(new Set<string>());const versions=useRef<Record<string,number>>({});
  const retries=useRef<Record<string,{request_id:string;message:string;target:Target;marks?:Mark[];override?:Override}>>({});
@@ -79,6 +81,8 @@ export default function Conversations(){
   }catch(e){if(alive.current&&!deleted.current.has(cid)){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}}
   finally{inflight.current.delete(cid);if(alive.current)setBusy(previous=>({...previous,[cid]:false}));}
  }
+ const lastTurn=current?.turns[current.turns.length-1];const turnKey=current?current.turns.length+':'+(lastTurn?.status??''):'';
+ useEffect(()=>{if(preferences.autoScroll&&turnKey)turnsRef.current?.lastElementChild?.scrollIntoView?.({block:'end'});},[turnKey,preferences.autoScroll]);
  const selectionReady=target&&(target.provider==='ollama'?Boolean(target.model):Boolean(options?.some(item=>item.id===target.model)));
  return <section className="history-page">
   <p className="muted">會話加密保存在本機。重開可續聊；最近完整輪次會在每次送出前重新判定。</p>
@@ -98,7 +102,7 @@ export default function Conversations(){
      <div className="actions"><h2>{current.title}</h2><button type="button" className="secondary" disabled={Boolean(current.pending_request_id)} onClick={()=>{setName(current.title);setRename(true);}}>改名會話</button><button type="button" className="secondary" onClick={()=>setDeleting(true)}>刪除會話</button></div>
      {rename&&<form onSubmit={e=>{e.preventDefault();void update({title:name});}}><label>會話名稱<input value={name} onChange={e=>setName(e.target.value)} maxLength={80} required/></label><button type="submit">儲存名稱</button><button type="button" onClick={()=>setRename(false)}>取消改名</button></form>}
      {deleting&&<div role="dialog" aria-modal="true" aria-label="刪除會話確認" className="panel"><p>刪除後不能續聊此會話。受管冷備份可能保留至下一次成功清理；已送出的生成不能撤回。</p><button type="button" onClick={()=>void remove()}>確認刪除</button><button type="button" onClick={()=>setDeleting(false)}>取消刪除</button></div>}
-     <div className="conversation" aria-label="持久會話紀錄" aria-live="polite">
+     <div ref={turnsRef} className="conversation" aria-label="持久會話紀錄" aria-live="polite">
       {current.turns.map((turn,index)=><article className="panel" key={turn.request_id}>
        {turn.result?<ChatResult message={turn.message} result={turn.result} review={index===current.turns.length-1&&turn.status==='completed'&&!current.pending_request_id?{judgedMarks:turn.marks,disabled:busy[selected]||!selectionReady,unsentTurns:current.turns.slice(0,-1).filter(t=>t.status==='completed'&&(t.result?.route==='LOCAL'||t.result?.route==='BLOCK')).length,onResend:(marks,override)=>send(false,false,{message:turn.message,marks,override})}:undefined}/>:<><p className="message">{turn.message}</p><p>{turn.status==='pending'?'正在處理，結果尚未確認保存。':turn.status==='unknown'?'生成結果未知，不會自動再送出。':'此輪未完成，未納入後續上下文。'}</p></>}
        {turn.context&&<p className="muted">本輪納入 {turn.context.included_turns} 輪；省略 {turn.context.omitted_turns} 個較舊輪次。</p>}
@@ -110,7 +114,7 @@ export default function Conversations(){
       <div className="model-controls"><label>會話供應商<select value={target.provider} disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{provider:e.target.value as Target['provider'],model:e.target.value==='ollama'?'qwen3:4b':''}}))}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map(provider=><option key={provider} value={provider}>{PROVIDER_NAMES[provider]}</option>)}</select></label>
       {target.provider==='ollama'?<label>會話模型 ID<input value={target.model} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{...target,model:e.target.value}}))}/></label>:<label>會話雲端模型<select value={target.model} disabled={!options?.length||busy[selected]||Boolean(current.pending_request_id)} required onChange={e=>{const model=options?.find(item=>item.id===e.target.value);if(model)setTargets(previous=>({...previous,[selected]:{provider:target.provider,model:model.id,reasoning_effort:model.default_reasoning_effort}}));}}><option value="">選擇模型</option>{options?.map(model=><option value={model.id} key={model.id}>{model.id}{model.tier==='primary'?'（主力）':''}</option>)}</select></label>}
       <button type="button" className="secondary" disabled={!selectionReady||busy[selected]||Boolean(current.pending_request_id)} onClick={()=>void update({target})}>儲存模型</button></div>
-      <label>會話訊息<textarea rows={4} value={drafts[selected]??''} maxLength={22000} required disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>{setDrafts(previous=>({...previous,[selected]:e.target.value}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}/></label>
+      <label>會話訊息<textarea rows={4} value={drafts[selected]??''} maxLength={22000} required disabled={busy[selected]||Boolean(current.pending_request_id)} onKeyDown={e=>submitOnKey(e,preferences.sendKey)} onChange={e=>{setDrafts(previous=>({...previous,[selected]:e.target.value}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}/></label>
       {marking[selected]&&drafts[selected]&&<div className="mark-preview"><p className="muted">選取文字標記：黃色遮罩後出境、紅色整則不出境、綠色放行。</p><MarkEditor text={drafts[selected]} highlights={[]} spans={[]} marks={draftMarks[selected]??[]} onChange={marks=>setDraftMarks(previous=>({...previous,[selected]:marks}))}/></div>}
       <button type="button" className="secondary" aria-pressed={Boolean(marking[selected])} disabled={busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'')} onClick={()=>{setMarking(previous=>({...previous,[selected]:!previous[selected]}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}>標記後送出</button>
       {Array.from(drafts[selected]??'').length>11000&&<p role="alert">訊息超過 11,000 碼位，請縮短後送出。</p>}

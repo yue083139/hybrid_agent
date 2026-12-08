@@ -34,7 +34,7 @@
 
 ## Impact
 
-`apps/web/src/{uiPreferences.ts,App.tsx,App.css,ChatResult.tsx,Conversations.tsx,SettingsPage.tsx}`、新測試、`apps/web/CLAUDE.md`、`AGENTS.md` 產生檔、`eval/acceptance/matrix.yaml`、探針 `probes/ui_preferences_jsdom_probe.mjs`。gateway、契約、出境路徑零改動；無新依賴。
+`apps/web/src/{uiPreferences.ts,App.tsx,App.css,ChatResult.tsx,Conversations.tsx,SettingsPage.tsx}`、新測試、`apps/web/vite.config.ts`（vitest 對 `App.css` 開 CSS 處理，否則 `?raw` 讀回空字串，對比測試無從計算）、`apps/web/CLAUDE.md`、`AGENTS.md` 產生檔、`eval/acceptance/matrix.yaml`、探針 `probes/ui_preferences_jsdom_probe.mjs`。gateway、契約、出境路徑零改動；無新依賴。
 
 與 override-three-choices 衝突面：同改 `apps/web/CLAUDE.md` 同一條、`App.css` 標示色、`SettingsPage.tsx`。本卡條文寫成通則並預先列入其 `hybrid-agent.highlight-alpha` 鍵，後合者只需解文字衝突；標示色變數名見 design D3。
 

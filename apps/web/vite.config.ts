@@ -26,5 +26,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
+    // themeContrast.test.ts 以 ?raw 讀 App.css 計算對比；預設不處理 CSS 時 ?raw 讀回空字串。
+    css: { include: [/App\.css/] },
   },
 });
