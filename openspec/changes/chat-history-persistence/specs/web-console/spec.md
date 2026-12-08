@@ -1,5 +1,3 @@
-版本：v0.2
-
 ## MODIFIED Requirements
 
 ### Requirement: 逐則同源請求與分頁記憶體

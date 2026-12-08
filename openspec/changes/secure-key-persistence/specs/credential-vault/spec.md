@@ -1,5 +1,3 @@
-版本：v0.2
-
 ## MODIFIED Requirements
 
 ### Requirement: 主密鑰後端不可信或暫時故障時必須停用而非重建
