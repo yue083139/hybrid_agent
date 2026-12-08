@@ -1,5 +1,3 @@
-版本：v0.2
-
 ## MODIFIED Requirements
 
 ### Requirement: 第一階段OpenAI文字對話
