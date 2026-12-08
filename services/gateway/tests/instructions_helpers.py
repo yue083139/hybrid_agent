@@ -29,6 +29,7 @@ class FakeOllama:
     def __init__(self):
         self.calls = []
         self.fail_on: set[str] = set()
+        self.garbage_on: set[str] = set()
         self.flag_on: set[str] = set()
         self.down = False
         self.local_down = False
@@ -59,6 +60,10 @@ class FakeOllama:
         text = "".join(m["content"] for m in body["messages"])
         if self.down or any(word in text for word in self.fail_on):
             raise httpx.ReadTimeout("合成")
+        if any(word in text for word in self.garbage_on):
+            return httpx.Response(
+                200, json={"message": {"content": "不是 JSON"}, "done": True, "prompt_eval_count": 10}
+            )
         if "injection" in body["format"]["properties"]:
             content = {"injection": False, "evidence": ""}
         elif any(word in text for word in self.flag_on):
@@ -77,10 +82,14 @@ class FakeCloud:
     def __init__(self):
         self.calls = []
         self.reply = "雲端回答"
+        self.reply_with = None
 
     async def __call__(self, provider, model, message, secret, **kwargs):
-        self.calls.append({"provider": provider, "model": model, "message": message, **kwargs})
-        return ProviderAnswer(text=self.reply, sources=[])
+        self.calls.append(
+            {"provider": provider, "model": model, "message": message, "system": None, **kwargs}
+        )
+        call = self.calls[-1]
+        return ProviderAnswer(text=self.reply_with(call) if self.reply_with else self.reply, sources=[])
 
     def serialized(self):
         return json.dumps(self.calls, ensure_ascii=False, default=str)

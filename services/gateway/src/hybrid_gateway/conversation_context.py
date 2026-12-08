@@ -108,7 +108,7 @@ def projected_allow(row_marks, boundaries):
     ]
 
 
-def project(rows, original, boundaries, row_spans, aggregate_spans):
+def project(rows, original, boundaries, row_spans, aggregate_spans, reserved=""):
     """把逐列遮罩投影到 JSON 碼位並與整體合併；投影或結構任一不符即拋例外。"""
     spans = []
     for (_, text), offsets, items in zip(rows, boundaries, row_spans, strict=True):
@@ -127,7 +127,8 @@ def project(rows, original, boundaries, row_spans, aggregate_spans):
             merged[-1] = Span(start=old.start, end=max(old.end, span.end), type=old.type)
         else:
             merged.append(span)
-    masked, encoded_mapping = mask(original, merged)
+    # reserved 為自訂指示原文；JSON 跳脫不影響全形占位符字樣，直接比對即可（D5）。
+    masked, encoded_mapping = mask(original, merged, reserved=reserved)
     mapping = {key: json.loads('"' + value + '"') for key, value in encoded_mapping.items()}
     parsed = json.loads(masked)
     if len(parsed) != len(rows) or any(
@@ -151,6 +152,7 @@ async def prepare_context(
     marks=(),
     override=None,
     target=None,
+    reserved: str = "",
 ):
     """OverrideRejected 往上拋，由呼叫端記失敗；其餘例外一律判高危。"""
     mask_words, deny_words = propagated(conversation, message, marks)
@@ -191,10 +193,15 @@ async def prepare_context(
                 return prepared
             first_pass = FirstPass(rows, row_marks, keys, boundaries, decisions, aggregate)
             return override_context(
-                prepared, conversation, message, marks, override, target, context_rules, first_pass
+                prepared, conversation, message, marks, override, target, context_rules, first_pass, reserved
             )
         merged, masked, mapping = project(
-            rows, original, boundaries, [d.result.spans for d in decisions], aggregate.result.spans
+            rows,
+            original,
+            boundaries,
+            [d.result.spans for d in decisions],
+            aggregate.result.spans,
+            reserved,
         )
         if highest.result.level == "SENSITIVE" and not merged:
             raise ValueError()
@@ -225,7 +232,9 @@ class FirstPass:
     aggregate: Decision
 
 
-def override_context(prepared, conversation, message, marks, override, target, context_rules, first_pass):
+def override_context(
+    prepared, conversation, message, marks, override, target, context_rules, first_pass, reserved=""
+):
     """核對合併後的判定，再排除未出境輪次並依 mode 確定性重算；重算失敗維持原高危決定。"""
     state = {}
 
@@ -260,7 +269,7 @@ def override_context(prepared, conversation, message, marks, override, target, c
             row_spans.append(exposure.override_spans(mode, ranges))
         aggregate = prepare_exposure(original, context_rules, projected_allow(row_marks, boundaries))
         merged, masked, mapping = project(
-            rows, original, boundaries, row_spans, aggregate.override_spans(mode)
+            rows, original, boundaries, row_spans, aggregate.override_spans(mode), reserved
         )
         included = sum(1 for i in keep if first_pass.keys[i][1] == "user") - 1
         usage = ContextUsage(

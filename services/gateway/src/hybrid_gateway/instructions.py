@@ -102,28 +102,58 @@ def read_instructions(state):
         return None, True
 
 
-def instruction_text(state) -> str:
-    """供訊息遮罩避開指示原文中的占位符字樣（D5 雙向避開）；讀不到時回空字串。"""
-    record, _ = read_instructions(state)
+async def attachment_for(state, client, rules, loaded, decision, original, *, will_answer, marks):
+    """訊息會被回答（雲端或本機）時才判定指示；否則不附帶也不判定。marks＝(遮罩字面值, 不出境字面值)。"""
+    if not will_answer:
+        return NOT_SET
+    return await resolve_instructions(
+        state,
+        client,
+        rules,
+        loaded,
+        mark_mask=marks[0],
+        mark_deny=marks[1],
+        reserved=original + decision.masked,
+        message_keys=tuple(decision.mapping),
+    )
+
+
+def reserved_text(loaded) -> str:
+    """供訊息遮罩避開指示原文中的占位符字樣（D5 雙向避開）；未啟用或讀不到時回空字串。"""
+    record, _ = loaded
     return record.text if record is not None and record.enabled else ""
 
 
+def instructions_status(attachment: Attachment, route: str) -> str:
+    """狀態只在最終路由定下後算（評審 m3）：BLOCK 一律 NONE，未啟用 NONE，未附帶 WITHHELD。"""
+    if route == "BLOCK" or not attachment.requested:
+        return "NONE"
+    if attachment.text is None:
+        return "WITHHELD"
+    return "APPLIED_MASKED" if attachment.masked else "APPLIED"
+
+
 async def resolve_instructions(
-    state, client, rules: RuleSet, *, mark_mask=(), mark_deny=(), reserved: str = "", message_keys=()
+    state,
+    client,
+    rules: RuleSet,
+    loaded,
+    *,
+    mark_mask=(),
+    mark_deny=(),
+    reserved: str = "",
+    message_keys=(),
 ) -> Attachment:
     """決定這一則可附帶的指示形式；預設不附帶，只有明確 SAFE／SENSITIVE 才填 text（D2、D3）。
 
     mark_mask／mark_deny 為當下的標記字面值，每則確定性比對、不進快取鍵（評審 B1）。
     reserved 為訊息原文與遮罩後文字，message_keys 為訊息還原表鍵，指示占位符須避開（D5）。
     """
-    try:
-        record, failed = read_instructions(state)
-        if failed:
-            return WITHHELD
-        if record is None or not record.enabled:
-            return NOT_SET
-    except Exception:
+    record, failed = loaded
+    if failed:
         return WITHHELD
+    if record is None or not record.enabled:
+        return NOT_SET
     try:
         verdict = await judge(record.text, client, rules, state.instructions_cache)
         if verdict.level not in {"SAFE", "SENSITIVE"}:
@@ -136,7 +166,7 @@ async def resolve_instructions(
             return WITHHELD
         if not spans:
             return Attachment(requested=True, text=record.text)
-        masked, mapping = mask(record.text, spans, reserved=reserved)
+        masked, mapping = mask(record.text, spans, reserved=reserved + "".join(message_keys))
         if set(mapping) & set(message_keys):
             return WITHHELD
         return Attachment(requested=True, text=masked, mapping=mapping, masked=True)

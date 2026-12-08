@@ -51,12 +51,19 @@ def to_original(index, start: int, end: int) -> tuple[int, int]:
 
 
 async def classify(
-    text: str, client: OllamaClient, action: str, *, rules: RuleSet = EMPTY_RULES, marks=()
+    text: str,
+    client: OllamaClient,
+    action: str,
+    *,
+    rules: RuleSet = EMPTY_RULES,
+    marks=(),
+    reserved: str = "",
 ) -> Decision:
+    """reserved 為同則會附帶的自訂指示原文：訊息占位符須避開其中字樣（custom-instructions D5），不進判定。"""
     try:
         exposure = prepare_exposure(text, rules, marks)
         spans = exposure.mask_spans(include_red=False)
-        masked, mapping = mask(text, spans)
+        masked, mapping = mask(text, spans, reserved=reserved)
         detection, index = exposure.replace(spans, mapping, with_allow=True)
         # 注入特徵只略過放行片段，其餘照原文掃，比遮罩後掃更保守。
         injection_text, injection_index = exposure.replace([], {}, with_allow=True)
@@ -191,15 +198,17 @@ def block_ranges(highlights) -> list[tuple[int, int]]:
     return [(h.start, h.end) for h in highlights if h.kind == "BLOCK" and h.source != "HISTORY"]
 
 
-def override_mask(exposure: Exposure, mode: str, highlights=()) -> tuple[str, dict[str, str], list]:
+def override_mask(
+    exposure: Exposure, mode: str, highlights=(), reserved: str = ""
+) -> tuple[str, dict[str, str], list]:
     """確定性重算：RAW 只遮憑證；MASK_ALL 遮本次判定的全部 BLOCK 標示、黃色、個資與憑證。不呼叫模型。"""
     spans = exposure.override_spans(mode, block_ranges(highlights) if mode == "MASK_ALL" else ())
-    masked, mapping = mask(exposure.text, spans)
+    masked, mapping = mask(exposure.text, spans, reserved=reserved)
     return masked, mapping, spans
 
 
 def apply_override(
-    decision: Decision, message: str, marks, override, target, recompute=None
+    decision: Decision, message: str, marks, override, target, recompute=None, reserved: str = ""
 ) -> tuple[Decision, bool]:
     """唯一的覆寫入口；回傳 (決定, 是否覆寫生效)。重算拋例外時維持原高危決定。
 
@@ -213,7 +222,7 @@ def apply_override(
             masked, mapping, spans = recompute(override.mode)
         elif decision.exposure is not None:
             masked, mapping, spans = override_mask(
-                decision.exposure, override.mode, decision.result.highlights
+                decision.exposure, override.mode, decision.result.highlights, reserved
             )
         else:
             raise ValueError()
