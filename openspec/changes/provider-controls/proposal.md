@@ -1,8 +1,8 @@
 # 供應商控制：連網搜尋開關與停用雲端供應商 v0.3
 
 版本：v0.3（提案輪評審藥方 M1～M3、m1～m4 落於 v0.2，回驗藥方 N1、N2 落於 v0.3，見文末修訂表）
-檔位：S（出境路徑：決定使用者內容送往哪家、是否再經搜尋工具外送；`contracts/` 變更）；主人：@yue083139；狀態：提案稿，待提案輪雙通道評審；契約差異（`contract-delta.md`）屬負責人 2026-12-09 預先批准範圍，評審導致契約形狀實質變化時先報。
-評審閉環否：提案輪第 1 輪紅隊 NOT CLEARED（0B/1M/2m）、架構 NOT CLEARED（0B/2M/2m），藥方落 v0.2；v0.2 回驗紅隊 CLEARED、架構 NOT CLEARED（0B/1M/1m），藥方落 v0.3，待架構通道回驗。測試與門禁綠否：提案前探針 `probes/provider_controls_probe.py`（記錄現況，不是驗收，原樣輸出 `probes/results/provider-controls-probe.txt`）；`make gate-docs` 原樣末行「gate-agents: 0 處漂移」，`openspec validate provider-controls --strict` 原樣「Change 'provider-controls' is valid」。
+檔位：S（出境路徑：決定使用者內容送往哪家、是否再經搜尋工具外送；`contracts/` 變更）；主人：@yue083139；狀態：提案定稿（v0.3，提案輪雙通道 CLEARED），待 override-three-choices 實作完成後從其分支接續實作；契約差異（`contract-delta.md`）屬負責人 2026-12-09 預先批准範圍，評審導致契約形狀實質變化時先報。
+評審閉環否：提案輪第 1 輪紅隊 NOT CLEARED（0B/1M/2m）、架構 NOT CLEARED（0B/2M/2m），藥方落 v0.2；v0.2 回驗紅隊 CLEARED、架構 NOT CLEARED（0B/1M/1m），藥方落 v0.3；開方 agent 回驗：紅隊 CLEARED（v0.2）、架構 CLEARED（v0.3）——提案輪閉環。測試與門禁綠否：提案前探針 `probes/provider_controls_probe.py`（記錄現況，不是驗收，原樣輸出 `probes/results/provider-controls-probe.txt`）；`make gate-docs` 原樣末行「gate-agents: 0 處漂移」，`openspec validate provider-controls --strict` 原樣「Change 'provider-controls' is valid」。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-150～M-159，皆 uncovered，守門皆「計畫新增」；不改既有行。
 
 1. 選「停用判斷只放在 `egress` 咽喉：`dispatch`、`provider_metadata`、`probe_capabilities` 第一句 `snapshot = require_enabled(controls, provider)`，取一次快照兼檢查，搜尋值只用該快照，皆在取金鑰前，`controls` 為無預設值的必填參數」／代價：三個入口與所有呼叫點、測試替身都要改簽名／可被「任一家停用後，`/v1/chat`、會話、模型清單、連線測試、探針 CLI 任一路徑假轉接器呼叫次數不為 0」或「把 egress 某入口的檢查刪掉後架構測試仍綠」證偽。

@@ -1,7 +1,10 @@
 # 供應商控制 v0.3 任務
 
 ## 1 提案與驗收
-- [ ] 1.1 提案輪雙通道（紅隊＋架構）派單並收斂；契約差異屬負責人 2026-12-09「一次全部做完 全部批准」範圍，評審使契約形狀實質變化時先報負責人。
+- [x] 1.1 提案輪雙通道（紅隊＋架構）派單並收斂；契約差異屬負責人 2026-12-09「一次全部做完 全部批准」範圍，評審使契約形狀實質變化時先報負責人。
+  - 第 1 輪：紅隊 NOT CLEARED（0B/1M/2m）、架構 NOT CLEARED（0B/2M/2m），藥方落 v0.2（33b169c）
+  - v0.2 回驗：紅隊 CLEARED、架構 NOT CLEARED（0B/1M/1m），藥方落 v0.3（e75c639）
+  - v0.3 回驗：架構 CLEARED；提案定稿。實作待 override-three-choices 完成後從其分支接續（egress-routing MODIFIED 以其為底、契約排在 0.5.0 之後）
 - [ ] 1.2 依序套用契約：待 override-three-choices（0.5.0）合入後，依 `contract-delta.md` 改 `contracts/openapi.yaml`、升 minor、抬頭補批准註記；`ops/tests/test_contract_schema.py` 加新 schema 驗證。
 - [ ] 1.3 先寫永久驗收並記原碼紅燈：`services/gateway/tests/test_provider_controls.py`（M-150～M-158）、`test_architecture.py` 擴充（M-153）、`apps/web/src/ProviderControls.test.tsx`（M-159）。
 
