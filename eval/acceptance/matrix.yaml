@@ -340,3 +340,58 @@ rows:
     守門: services/gateway/tests/test_local_thinking.py；apps/web/src/Thinking.test.tsx
     狀態: covered
     卡: local-thinking-fold
+  - id: M-097
+    聲明: 原文照送（Override.mode=RAW）只遮規則層憑證，標紅、黑名單、黃色、個資與模型、語意、注入標示皆以原文出境
+    守門: services/gateway/tests/test_override_modes.py（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-098
+    聲明: 自動替換為占位符（Override.mode=MASK_ALL）遮住本次判定全部 BLOCK 標示、黃色、個資與憑證後直接出境，不再呼叫本地分類器；整則紅時雲端只收到占位符
+    守門: services/gateway/tests/test_override_modes.py（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-099
+    聲明: 兩種 mode 在 /v1/chat 與會話路徑上，判定器故障且無有效覆寫、缺 mode、雜湊不符或重算拋例外時，雲端轉接器呼叫 0 次
+    守門: services/gateway/tests/test_override_failclosed_modes.py（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-100
+    聲明: 本機處理以 target=ollama 重送，LOCAL 與 BLOCK 設定下皆本地回答、雲端 0 次；本地不可用回 LOCAL_UNAVAILABLE 且按鈕停用；會話 target 由前端改回原雲端目標
+    守門: services/gateway/tests/test_local_processing.py（計畫新增）；apps/web/src/Conversations.test.tsx（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-101
+    聲明: 會話覆寫依 mode 逐列與整體重算，以輪次識別鍵對應各列標示，整體 BLOCK 標示交疊的列整列遮罩，未出境輪次不帶出
+    守門: services/gateway/tests/test_block_review_conversation.py（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-102
+    聲明: 覆寫稽核行含 mode、出境前寫出，不含原文、標記片段、雜湊與確認詞；本機處理不寫覆寫行
+    守門: services/gateway/tests/test_override_modes.py（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-103
+    聲明: 被擋輪提供自動替換（主按鈕）、本機處理、原文照送（憑證仍遮罩）三處置；原文照送先經對話框逐項揭露；紅色說明不再寫「不出境」
+    守門: apps/web/src/BlockReview.test.tsx（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-104
+    聲明: 標示以淡底色加線型（紅實線、黃點線、綠虛線）呈現；濃淡預設 10%、可調 4～30%，偏好只存一個整數，非法值回 10%；最淡與最濃時文字對比皆 ≥ 4.5:1
+    守門: apps/web/src/highlightPreferences.test.ts（計畫新增）；apps/web/src/contrast.test.ts（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-105
+    聲明: 懸停約 300ms 顯示卡片、點擊固定；Tab 逐一走訪標示、Enter 開、Esc 關並還原焦點；粗指標改底部抽屜；卡片按鈕觸控目標 ≥ 44px
+    守門: apps/web/src/HighlightCard.test.tsx（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-106
+    聲明: 卡片來源只取 gateway 的 highlight.source，前端不判定；憑證標示 source=CREDENTIAL，卡片停用改綠與存成白名單；存成規則預設紅→deny、黃→mask、綠→allow
+    守門: apps/web/src/HighlightCard.test.tsx（計畫新增）；services/gateway/tests/test_override_modes.py（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-107
+    聲明: 已完成輪次的標記可事後修改，只影響之後的上下文、修改本身雲端 0 次；未完成輪次 409、越界 422
+    守門: services/gateway/tests/test_block_review_conversation.py（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices

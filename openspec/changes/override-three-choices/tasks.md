@@ -1,0 +1,47 @@
+# Tasks v0.1
+
+## 0. 提案期（本批）
+
+- [x] 0.1 提案前探針 `services/gateway/tests/test_override_three_choices_probe.py` 實錄現況 (a)～(d)，8 passed，原樣輸出入 design「探針實錄」
+- [x] 0.2 四件套＋`contract-delta.md` v0.1；矩陣 M-097～M-107（uncovered，守門「計畫新增」）；`make gate-docs` 綠
+- [ ] 0.3 提案輪雙通道評審（紅隊＋架構，上限 1 輪），結論與修訂回填本卡
+- [ ] 0.4 負責人批准 `contract-delta.md`（原話入抬頭）並裁 D5 未決（確認詞）
+
+## 1. 契約與治理文件（先於實作）
+
+- [ ] 1.1 依批准的 `contract-delta.md` 改 `contracts/openapi.yaml`；`uv run pytest ops/tests/test_contract_schema.py` 綠
+- [ ] 1.2 ADR-0005 決策 3、4 加修訂註記指向本卡；`docs/discipline-precedents.md`「預設不出境」末條改寫；block-review-rules `proposal.md` 首屏加一行「決策 1、2 與 design Goals、D2 末段、Risks 首條由 override-three-choices 修訂」
+- [ ] 1.3 訂正落全：`git grep -n -e "紅色不出境" -e "紅色片段會以遮罩" -e "紅色與規則層" -e "不出境" -e "仍要送出" -- :/` 逐點改或登記有意不改（原樣輸出貼 PR）
+- [ ] 1.4 `apps/web/CLAUDE.md` 放行濃淡偏好（design UI1）；矩陣 M-087～M-093 中被修訂的聲明文字同步；`make sync-agents && make gate-agents && make gate-zh-hant` 綠
+
+## 2. 先寫驗收（全部先紅）
+
+- [ ] 2.1 gateway `tests/test_override_modes.py`：D1（缺 `mode` 422 零出境、本地目標附 mode 422）、D2 `test_raw_sends_everything_but_credentials`、D3 六種 `BLOCK` 來源與整則、`test_mask_all_does_not_reclassify`、D10 `test_credential_highlight_source`、D8 稽核含 `mode`
+- [ ] 2.2 gateway `tests/test_override_failclosed_modes.py`（D9）：`/v1/chat`、會話 × `RAW`、`MASK_ALL` × {無覆寫且判定器逾時、雜湊不符、缺 `mode`、重算拋例外、`prepare_exposure` 拋例外} ⇒ 假轉接器呼叫 **0 次**；每條出境路徑每種 mode 至少一列是「判定器故障且無有效覆寫」
+- [ ] 2.3 gateway `tests/test_local_processing.py`（D4）：BLOCK 設定下 `target=ollama` 本地回答、Ollama 全掛 `LOCAL_UNAVAILABLE`、兩者雲端 0 次；會話路徑同兩案
+- [ ] 2.4 gateway `tests/test_block_review_conversation.py` 增 D7 四案與 UI4 兩案（`test_patch_turn_marks_affects_next_context`、`test_patch_turn_marks_rejects_pending_and_invalid`）
+- [ ] 2.5 web：`BlockReview.test.tsx`（D6 三按鈕、對話框、`override.mode`、本機處理按鈕三種狀態、UI5 文案）、`HighlightCard.test.tsx`（UI2、UI3）、`highlightPreferences.test.ts` 與 `contrast.test.ts`（UI1，含負例）、`Conversations.test.tsx`（本機處理後 PATCH 改回 target、歷史輪改色呼叫標記端點）
+- [ ] 2.6 改寫被本卡推翻的既有測試（`test_override_masks_red`、`test_override_with_red_mark_masks_marked_text`、`test_override_after_classifier_timeout` 等依 mode 參數化），逐條列於 PR「有意改寫」段；跑一次確認 2.1～2.5 皆紅（原樣輸出貼 PR）
+
+## 3. 實作
+
+- [ ] 3.1 `models.py`：`Override.mode`、`Span.type` 加 `BLOCK_MASKED`、`Highlight.source` 加 `CREDENTIAL`、`TurnMarksUpdate`
+- [ ] 3.2 `exposure.py`：`override_spans(mode, block_highlights)`；`deterministic_highlights` 憑證改 `CREDENTIAL`
+- [ ] 3.3 `risk.py`：`apply_override`／`override_mask` 依 mode；不再呼叫模型
+- [ ] 3.4 `conversation_context.py`：`select_context` 回傳列識別鍵、`override_context` 依 mode、整體標示映射整列
+- [ ] 3.5 `egress.py`、`api/conversations.py`：本地目標一律本地回答；稽核行加 `mode`；`app.py` 稽核行加 `mode`
+- [ ] 3.6 `history.py`＋`api/conversations.py`：已完成輪次標記端點
+- [ ] 3.7 web：三按鈕與對話框、`HighlightCard.tsx`、`highlightPreferences.ts`、設定頁濃淡、`App.css` 淡色與線型、本機處理重送與 PATCH 改回、歷史輪標示與改色、文案
+- [ ] 3.8 刪除提案前探針 `test_override_three_choices_probe.py`（由 2.1～2.3 取代；其中 `test_d_block_action_target_ollama_is_refused` 應已轉紅，刪前跑一次貼 PR 作為修正生效證據）
+- [ ] 3.9 `make gate-pr` 綠；`git grep -n "不出境" -- apps/web/src ':!*.test.*'` 原樣輸出貼 PR
+
+## 4. 真棧實錄
+
+- [ ] 4.1 `make dev`＋本機 Ollama＋真雲端供應商一家（真金鑰只經金鑰庫，不入庫）：三按鈕各走一次（含 BLOCK 設定下本機處理、`MASK_ALL` 整則占位符），截圖與 gateway 日誌（只含允許欄位）貼 PR；雲端不可用時寫明未完成段
+- [ ] 4.2 介面實測：鍵盤只用 Tab／Enter／Esc 完成一次改色與存成規則；濃淡調到 4% 與 30% 各截圖；粗指標模擬下開抽屜
+
+## 5. 實作輪評審與合入
+
+- [ ] 5.1 實作輪雙通道（紅隊＋架構，上限 1 輪，只掃 diff），派單前 `Skill(review-dispatch)`；斷言清單取 design 各決策證偽欄
+- [ ] 5.2 藥方由開方 agent 回驗；偏離 design 的決策回提案改稿（准入第 5 條），PR 首屏列「design 決策 → 實作落點」對照表
+- [ ] 5.3 合併態（併入最新 `origin/dev` 後）全量 `make gate` 綠，報「都綠否」；提交訊息標 `[SECURITY]`；負責人終審
