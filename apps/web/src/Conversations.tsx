@@ -92,6 +92,11 @@ export default function Conversations(){
    }
   }catch(e){setErrors(previous=>({...previous,[cid]:errorText(e)}));}
  }
+ async function updateMarks(requestId:string,marks:Mark[]){
+  if(!current)return;const cid=current.id;
+  try{const row=parseConversation(await request('/v1/conversations/'+cid+'/turns/'+requestId+'/marks',jsonBody('PATCH',{expected_revision:current.revision,marks})));remember(row);setErrors(previous=>({...previous,[cid]:''}));}
+  catch(e){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}
+ }
  const selectionReady=target&&(target.provider==='ollama'?Boolean(target.model):Boolean(options?.some(item=>item.id===target.model)));
  return <section className="history-page">
   <p className="muted">會話加密保存在本機。重開可續聊；最近完整輪次會在每次送出前重新判定。</p>
@@ -113,7 +118,7 @@ export default function Conversations(){
      {deleting&&<div role="dialog" aria-modal="true" aria-label="刪除會話確認" className="panel"><p>刪除後不能續聊此會話。受管冷備份可能保留至下一次成功清理；已送出的生成不能撤回。</p><button type="button" onClick={()=>void remove()}>確認刪除</button><button type="button" onClick={()=>setDeleting(false)}>取消刪除</button></div>}
      <div className="conversation" aria-label="持久會話紀錄" aria-live="polite">
       {current.turns.map((turn,index)=><article className="panel" key={turn.request_id}>
-       {turn.result?<ChatResult message={turn.message} result={turn.result} review={index===current.turns.length-1&&turn.status==='completed'&&!current.pending_request_id?{judgedMarks:turn.marks,disabled:busy[selected]||!selectionReady,unsentTurns:current.turns.slice(0,-1).filter(t=>t.status==='completed'&&(t.result?.route==='LOCAL'||t.result?.route==='BLOCK')).length,onResend:(marks,override)=>send(false,false,{message:turn.message,marks,override}),onLocal:()=>processLocally(turn.message,turn.marks)}:undefined}/>:<><p className="message">{turn.message}</p><p>{turn.status==='pending'?'正在處理，結果尚未確認保存。':turn.status==='unknown'?'生成結果未知，不會自動再送出。':'此輪未完成，未納入後續上下文。'}</p></>}
+       {turn.result?<ChatResult message={turn.message} result={turn.result} review={index===current.turns.length-1&&turn.status==='completed'&&!current.pending_request_id?{judgedMarks:turn.marks,disabled:busy[selected]||!selectionReady,unsentTurns:current.turns.slice(0,-1).filter(t=>t.status==='completed'&&(t.result?.route==='LOCAL'||t.result?.route==='BLOCK')).length,onResend:(marks,override)=>send(false,false,{message:turn.message,marks,override}),onLocal:()=>processLocally(turn.message,turn.marks)}:undefined} history={turn.status==='completed'&&!current.pending_request_id&&!(index===current.turns.length-1)?{marks:turn.revised_marks??turn.marks,onChange:marks=>void updateMarks(turn.request_id,marks)}:undefined}/>:<><p className="message">{turn.message}</p><p>{turn.status==='pending'?'正在處理，結果尚未確認保存。':turn.status==='unknown'?'生成結果未知，不會自動再送出。':'此輪未完成，未納入後續上下文。'}</p></>}
        {turn.context&&<p className="muted">本輪納入 {turn.context.included_turns} 輪；省略 {turn.context.omitted_turns} 個較舊輪次。</p>}
       </article>)}
      </div>

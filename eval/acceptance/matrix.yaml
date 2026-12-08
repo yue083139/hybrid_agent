@@ -392,8 +392,8 @@ rows:
     卡: override-three-choices
   - id: M-107
     聲明: 已完成輪次的標記可事後修改（寫 revised_marks、原 marks 不變），只影響之後的上下文、修改本身雲端 0 次；同 request_id 重送不撞 REQUEST_CONFLICT；保留中 409 CONVERSATION_BUSY、未完成輪次 409、越界 422
-    守門: services/gateway/tests/test_block_review_conversation.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_override_modes_conversation.py；apps/web/src/BlockReview.test.tsx
+    狀態: covered
     卡: override-three-choices
   - id: M-108
     聲明: 本地分類器逐塊判定提早返回或故障後未判完的範圍標 UNJUDGED（BLOCK），不改等級與原因碼；確定性層短路時不標；MASK_ALL 一併遮掉，多塊首塊高危時雲端不含後段高危字

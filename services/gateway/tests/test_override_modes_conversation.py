@@ -168,3 +168,86 @@ def test_conversation_mask_all_aggregate_block_masks_rows(stack):
     ok = talk.send(message, override=ack(message, first, "MASK_ALL"))
     assert ok.status_code == 200 and len(rows(sent[-1])) == 3
     assert "甲方" not in sent[-1] and "乙方" not in sent[-1]
+
+
+# ── UI4 已完成輪次標記端點 ──
+
+
+def patch_marks(talk, request_id, marks, revision=None):
+    if revision is None:
+        revision = talk.client.get(f"/v1/conversations/{talk.cid}", headers=ORIGIN).json()["revision"]
+    return talk.client.patch(
+        f"/v1/conversations/{talk.cid}/turns/{request_id}/marks",
+        json={"expected_revision": revision, "marks": marks},
+        headers=ORIGIN,
+    )
+
+
+def test_patch_turn_marks_affects_next_context(stack):
+    talk, sent, _, _ = stack
+    first = talk.send("請假的是王小明").json()["turn"]
+    assert len(sent) == 1 and "王小明" in sent[0]
+    response = patch_marks(talk, first["request_id"], [{"start": 4, "end": 7, "action": "MASK"}])
+    assert response.status_code == 200 and len(sent) == 1
+    turn = response.json()["turns"][0]
+    assert turn["marks"] == [] and turn["revised_marks"] == [{"start": 4, "end": 7, "action": "MASK"}]
+    from test_cloud_web_search import contract_validator
+
+    contract_validator("Conversation").validate(response.json())
+    talk.send("下一則")
+    assert len(sent) == 2 and "王小明" not in sent[1]
+
+
+def test_patch_turn_marks_rejects_pending_and_invalid(stack, monkeypatch):
+    talk, sent, _, _ = stack
+    done = talk.send("請假的是王小明").json()["turn"]
+    assert (
+        patch_marks(talk, done["request_id"], [{"start": 0, "end": 99, "action": "MASK"}]).status_code == 422
+    )
+    stale = patch_marks(talk, done["request_id"], [], revision=0)
+    assert stale.status_code == 409 and stale.json() == {"code": "REVISION_CONFLICT"}
+    missing = patch_marks(talk, str(uuid4()), [])
+    assert missing.status_code == 404 and missing.json() == {"code": "TURN_NOT_FOUND"}
+
+    async def broken(*args, **kwargs):
+        raise RuntimeError("合成供應商故障")
+
+    monkeypatch.setattr(egress, "call_provider", broken)
+    failed = talk.send("第二則").json()
+    turns = talk.client.get(f"/v1/conversations/{talk.cid}", headers=ORIGIN).json()["turns"]
+    not_done = next(t for t in turns if t["status"] != "completed")
+    response = patch_marks(talk, not_done["request_id"], [])
+    assert response.status_code == 409 and response.json() == {"code": "TURN_NOT_COMPLETED"}, failed
+
+
+def test_patch_turn_marks_busy_when_reserved(stack):
+    from hybrid_gateway.conversation_models import ConversationChat
+
+    talk, _, _, _ = stack
+    done = talk.send("請假的是王小明").json()["turn"]
+    store = talk.client.app.state.history
+    revision = talk.client.get(f"/v1/conversations/{talk.cid}", headers=ORIGIN).json()["revision"]
+    body = ConversationChat(
+        request_id=str(uuid4()), expected_revision=revision, message="保留中", target=CLOUD
+    )
+    talk.client.portal.call(store.reserve, talk.cid, body)
+    response = patch_marks(talk, done["request_id"], [])
+    assert response.status_code == 409 and response.json() == {"code": "CONVERSATION_BUSY"}
+
+
+def test_patch_turn_marks_keeps_idempotency(stack):
+    talk, sent, _, _ = stack
+    revision = talk.client.get(f"/v1/conversations/{talk.cid}", headers=ORIGIN).json()["revision"]
+    body = {
+        "request_id": str(uuid4()),
+        "expected_revision": revision,
+        "message": "請假的是王小明",
+        "target": CLOUD,
+    }
+    first = talk.client.post(f"/v1/conversations/{talk.cid}/chat", json=body, headers=ORIGIN).json()
+    assert (
+        patch_marks(talk, body["request_id"], [{"start": 4, "end": 7, "action": "MASK"}]).status_code == 200
+    )
+    again = talk.client.post(f"/v1/conversations/{talk.cid}/chat", json=body, headers=ORIGIN)
+    assert again.status_code == 200 and again.json()["turn"]["request_id"] == first["turn"]["request_id"]
+    assert len(sent) == 1

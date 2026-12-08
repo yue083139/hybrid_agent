@@ -90,6 +90,8 @@ class ConversationTurn(StrictModel):
     target: Target
     # 只存位置與動作；覆寫不隨輪次保存（block-review-rules D7）。
     marks: Marks = []
+    # 事後修改只寫這裡；marks 保持送出時原值，冪等比對與內容雜湊只看 marks（override-three-choices UI4）。
+    revised_marks: Marks | None = None
     status: Literal["pending", "completed", "failed", "unknown"]
     result: ChatResponse | None
     context: ContextUsage | None
@@ -113,6 +115,8 @@ class ConversationTurn(StrictModel):
     @model_validator(mode="after")
     def valid_state(self):
         check_marks(self.message, self.marks)
+        if self.revised_marks is not None:
+            check_marks(self.message, self.revised_marks)
         if self.status == "completed" and (
             self.result is None or self.context is None or self.error_code is not None
         ):
@@ -122,6 +126,11 @@ class ConversationTurn(StrictModel):
         if self.status in {"failed", "unknown"} and (self.result is not None or self.error_code is None):
             raise ValueError("失敗狀態不符")
         return self
+
+
+class TurnMarksUpdate(StrictModel):
+    expected_revision: Revision
+    marks: Marks
 
 
 class ConversationSummary(StrictModel):

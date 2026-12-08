@@ -6,6 +6,7 @@ import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from hybrid_gateway.api.rules import load_rules
@@ -19,6 +20,7 @@ from hybrid_gateway.conversation_models import (
     ConversationList,
     ConversationSummary,
     ConversationUpdate,
+    TurnMarksUpdate,
     UUIDText,
 )
 from hybrid_gateway.egress import DispatchFailure, answers_locally, dispatch
@@ -97,6 +99,18 @@ async def update(conversation_id: UUIDText, body: ConversationUpdate, request: R
     return await store_for(request).update(
         conversation_id, body.expected_revision, title=body.title, target=body.target
     )
+
+
+@router.patch("/{conversation_id}/turns/{request_id}/marks", response_model=Conversation)
+async def update_marks(
+    conversation_id: UUIDText, request_id: UUIDText, body: TurnMarksUpdate, request: Request
+):
+    try:
+        return await store_for(request).update_marks(
+            conversation_id, request_id, body.expected_revision, body.marks
+        )
+    except ValueError:
+        raise RequestValidationError([{"loc": ("body", "marks"), "type": "value_error", "msg": ""}]) from None
 
 
 @router.delete("/{conversation_id}", status_code=204)

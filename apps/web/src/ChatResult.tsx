@@ -1,12 +1,13 @@
-import { CATEGORIES, LEVELS, REASONS, type ChatResponse } from "./api";
+import { CATEGORIES, LEVELS, REASONS, type ChatResponse, type Mark } from "./api";
 import { MarkEditor, ReviewActions, type Review } from "./BlockReview";
 
-export default function ChatResult({ message, result, review }: { message: string; result: ChatResponse; review?: Review }) {
+// history：已完成的歷史輪次可在卡片內改色，經標記端點持久化，只影響之後的上下文（override-three-choices UI4）。
+export default function ChatResult({ message, result, review, history }: { message: string; result: ChatResponse; review?: Review; history?: { marks: Mark[]; onChange: (marks: Mark[]) => void } }) {
   const route = result.route === "LOCAL" ? result.requested_provider === "ollama" ? "本地模型" : result.level === "HIGH_RISK" ? "高危降級・本地回答" : "本地回答"
     : { CLOUD: "送雲端", CLOUD_MASKED: "遮罩後送雲端", BLOCK: "已拒絕" }[result.route];
   return <>
     {review ? <ReviewActions message={message} result={result} review={review} />
-      : <MarkEditor text={message} highlights={result.highlights} spans={result.spans} marks={[]} />}
+      : <MarkEditor text={message} highlights={result.highlights} spans={result.spans} marks={history?.marks ?? []} onRunChange={history?.onChange} history={Boolean(history)} />}
     <div className="result-meta">
       <span className={`badge ${result.level.toLowerCase()}`}>{LEVELS[result.level]}</span>
       <span>{result.categories.filter((c) => c !== "NONE").map((c) => CATEGORIES[c]).join("、") || "無命中類別"}</span>

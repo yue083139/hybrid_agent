@@ -49,6 +49,11 @@ def completed_turns(conversation):
 CURRENT = ("current", "user")
 
 
+def current_marks(turn):
+    """上下文與傳播讀事後修改的標記；未修改時用送出時的原值（UI4）。"""
+    return turn.marks if turn.revised_marks is None else turn.revised_marks
+
+
 def select_rows(conversation, message, marks=(), *, exclude_unsent=False):
     """回傳 (rows, row_marks, keys, original, boundaries, usage)；keys 為各列識別鍵，助手列不帶標記。"""
     completed = completed_turns(conversation)
@@ -64,7 +69,7 @@ def select_rows(conversation, message, marks=(), *, exclude_unsent=False):
         if len(framed) > 12000:
             break
         rows = candidate
-        row_marks = [list(turn.marks), [], *row_marks]
+        row_marks = [list(current_marks(turn)), [], *row_marks]
         keys = [(turn.request_id, "user"), (turn.request_id, "assistant"), *keys]
         included += 1
     original, boundaries = serialize(rows)
@@ -84,7 +89,7 @@ def select_context(conversation, message, marks=(), *, exclude_unsent=False):
 
 def propagated(conversation, message, marks):
     """全部已完成輪次與當則的遮罩／不出境標記字面值；放行不傳播。"""
-    pairs = [(t.message, t.marks) for t in completed_turns(conversation)] + [(message, marks)]
+    pairs = [(t.message, current_marks(t)) for t in completed_turns(conversation)] + [(message, marks)]
 
     def pick(action):
         return tuple(

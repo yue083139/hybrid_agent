@@ -361,3 +361,37 @@ test("會話本機處理後把會話目標改回原雲端目標", async () => {
   expect(sent.override).toBeUndefined();
   expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ expected_revision: 2, target: cloud });
 });
+
+test("歷史輪改色呼叫標記端點並顯示修改後的標記", async () => {
+  const cid = "00000000-0000-4000-8000-000000000004";
+  const rid = "00000000-0000-4000-8000-0000000000c0";
+  const cloud = { provider: "openai", model: "m1", reasoning_effort: null };
+  const sent = { ...ok, level: "SENSITIVE", route: "CLOUD_MASKED", answer: "答", highlights: [{ start: 5, end: 7, kind: "MASK", source: "RULE" }] };
+  const turn = (id: string, extra: object = {}) => ({
+    request_id: id, message: MESSAGE, target: cloud, marks: [], status: "completed", result: sent, error_code: null,
+    context: { included_turns: 0, omitted_turns: 0, input_characters: 20 }, created_at: "2026-12-05T00:00:00Z", ...extra,
+  });
+  const row = { id: cid, title: "會話", target: cloud, revision: 2, created_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", pending_request_id: null,
+    turns: [turn(rid), turn("00000000-0000-4000-8000-0000000000c1")] };
+  install((url, init) => {
+    if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: row.title, target: cloud, revision: row.revision, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
+    if (url === `/v1/conversations/${cid}/turns/${rid}/marks`) {
+      const body = JSON.parse(init!.body as string);
+      Object.assign(row, { revision: 3, turns: [turn(rid, { revised_marks: body.marks }), row.turns[1]] });
+      return response(row);
+    }
+    if (url === `/v1/conversations/${cid}`) return response(row);
+    return undefined;
+  });
+  render(<Conversations />);
+  const [first] = await screen.findAllByRole("button", { name: "王小" });
+  await userEvent.click(first);
+  const card = screen.getByRole("dialog", { name: "「王小」標示詳情" });
+  expect(card).toHaveTextContent("只影響之後送出的上下文，已送出的內容不會收回");
+  await userEvent.click(within(card).getByRole("button", { name: "標為高危" }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/marks"))).toBe(true));
+  const patch = calls.find((c) => c.url.endsWith("/marks"))!;
+  expect(patch.method).toBe("PATCH");
+  expect(patch.body).toEqual({ expected_revision: 2, marks: [{ start: 5, end: 7, action: "BLOCK" }] });
+  await waitFor(() => expect(screen.getAllByLabelText("標記原文")[0].querySelector(".hl-block")).toHaveTextContent("王小"));
+});
