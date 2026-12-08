@@ -1,5 +1,6 @@
 """本地回答思考分欄、截斷、不出境與不入日誌；只用合成文字，假雲端記錄收到的訊息。"""
 
+import asyncio
 import json
 import logging
 from uuid import uuid4
@@ -16,6 +17,7 @@ from hybrid_gateway.app import create_app
 from hybrid_gateway.config import Settings
 from hybrid_gateway.history import ConversationStore
 from hybrid_gateway.models import ChatResponse
+from hybrid_gateway.ollama_client import OllamaClient
 from hybrid_gateway.providers import ProviderAnswer
 from hybrid_gateway.vault import Vault
 
@@ -127,6 +129,22 @@ def test_model_normalizes_without_raising():
     assert len(ChatResponse(**local, thinking="思" * 40000).thinking) == 32000
     legacy = ChatResponse(**local)
     assert legacy.thinking is None
+
+
+def test_ollama_client_clips_thinking_before_model_layer():
+    # 模型層也會截；此處直接驗 OllamaClient，單獨拿掉其截斷時要轉紅。
+    state = {"structured": [], "answers": [], "thinking": "思" * 40000}
+
+    async def scenario():
+        client = OllamaClient("http://127.0.0.1:11434", "synthetic", httpx.MockTransport(handler(state)))
+        try:
+            return await client.answer("合成問題")
+        finally:
+            await client.client.aclose()
+
+    answer = asyncio.run(scenario())
+    assert answer.text == "合成正文"
+    assert len(answer.thinking) == 32000
 
 
 def send(client, cid, revision, target, message):
