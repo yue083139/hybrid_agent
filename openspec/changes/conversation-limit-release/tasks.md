@@ -1,0 +1,13 @@
+# 保存撞會話上限時立即收尾 v0.1
+
+## 1 提案與驗收
+- [ ] 1.1 B 檔提案架構通道全卡評審一輪，收斂後回填。
+- [x] 1.2 先寫驗收 `test_conversation_limit_release.py`（D1、D3、D4 情境），記錄原碼紅燈（D1／D4 測試紅：429 後 `pending_request_id` 仍為該輪 id；D3 測試原碼即綠，理由見 design D3）。
+
+## 2 實作
+- [ ] 2.1 `ConversationStore.complete` 依 D1～D3 收尾；驗收轉綠，`test_conversations.py`、`test_conversation_api.py` 不退。
+
+## 3 收尾
+- [ ] 3.1 變異實錄：拿掉收尾後驗收轉紅。
+- [ ] 3.2 `make gate-pr` 綠；矩陣 M-096 改 covered。
+- [ ] 3.3 實作 PR 對抗通道只掃 diff 一輪，原通道回驗；PR 首屏報都綠否。
