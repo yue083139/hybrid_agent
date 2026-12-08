@@ -1,6 +1,8 @@
 """settings-risk-action 提案前探針：實錄高危處置設定的現況與倉外依賴行為。
 
 斷言的是「現況」，不是驗收；實作輪改行為時，與新口徑衝突的斷言隨卡改寫並登記於 PR。
+實作後改寫（tasks 2.7）：(b) PATCH 已成為寫入端點，改由 test_risk_action_setting 驗收，這裡只留 PUT／POST；
+(g) 改 Settings 屬性不再影響路由（單一取值點），列舉外值不再 500。
 全部合成資料；假金鑰為 sk- 後接全 0。
 """
 
@@ -58,7 +60,7 @@ def test_a_settings_get_reflects_env(monkeypatch):
     assert body["high_risk_action"] == "BLOCK"
 
 
-@pytest.mark.parametrize("method", ["put", "patch", "post"])
+@pytest.mark.parametrize("method", ["put", "post"])
 def test_b_no_write_path(method):
     with client_for(Settings(_env_file=None)) as c:
         r = getattr(c, method)("/v1/settings", json={"high_risk_action": "BLOCK"})
@@ -143,7 +145,8 @@ def test_g_runtime_action_route_and_zero_egress(monkeypatch, action):
         f"route={shown.get('route')} reason={shown.get('reason_code')} 雲端呼叫={len(calls)}"
     )
     assert calls == []
-    assert r.status_code == (500 if action == "ALLOW" else 200)
+    # 實作後：Settings 屬性已不是取值來源，三個值都依 lifespan 讀到的預設 LOCAL 路由。
+    assert (r.status_code, shown.get("route")) == (200, "LOCAL")
 
 
 def test_h_fastapi_json_body_content_type():

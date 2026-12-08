@@ -135,7 +135,7 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                     work.conversation,
                     body.message,
                     request.app.state.ollama,
-                    request.app.state.settings.high_risk_action,
+                    request.app.state.risk_action.current(),
                     rules=load_rules(request.app.state),
                     marks=body.marks,
                     override=body.override,
