@@ -1,4 +1,4 @@
-# Design：供應商控制（連網搜尋開關與停用雲端供應商）v0.2
+# Design：供應商控制（連網搜尋開關與停用雲端供應商）v0.3
 
 ## Context
 
@@ -62,13 +62,13 @@ services/gateway/src/hybrid_gateway/egress.py:95:                web_search=True
 
 | 選項 | 做法 | 優點 | 缺點 |
 |---|---|---|---|
-| A（採用） | `egress` 三入口加 keyword-only、無預設值的 `controls`；入口第一步 `snapshot = controls.snapshot()`、`require_enabled(snapshot, provider)`，皆在 `get_secret` 前 | 與既有「只有 egress 可碰轉接器與金鑰」同一層；呼叫點忘了傳 ⇒ `TypeError`，不會默默放行 | 所有呼叫點與 13 處測試要改簽名 |
+| A（採用） | `egress` 三入口加 keyword-only、無預設值的 `controls`；入口第一句即 `snapshot = require_enabled(controls, provider)`：由它取**一次**快照、檢查啟停（停用或不可用即拋 `DispatchFailure`），並回傳該快照；之後的 `web_search` 只用回傳的 `snapshot.web_search`，函式內不得再取快照。`dispatch` 的 `provider` 為 `target.provider`，為 `ollama` 時只回傳快照、不拒絕（本地不出境）。皆在 `get_secret` 前 | 與既有「只有 egress 可碰轉接器與金鑰」同一層；呼叫點忘了傳 ⇒ `TypeError`，不會默默放行 | 所有呼叫點與 13 處測試要改簽名 |
 | B | 端點層（`app.py`、`api/conversations.py`）先檢查 | 不動 egress 簽名 | 新增出境入口時容易漏；違背單一咽喉 |
 | C | 轉接器（`providers.py`）內檢查 | 最靠近網路 | 轉接器不該知道使用者設定；探針 CLI 與測試直接呼叫轉接器時繞不過也測不乾淨 |
 
-另加 AST 架構測試：`egress.py` 中凡呼叫 `call_provider`、`list_provider_models`、`probe_provider_capabilities` 的函式，函式本體內在該呼叫之前（行號較小）必須有 `require_enabled(` 呼叫；`dispatch`、`provider_metadata`、`probe_capabilities` 的 `controls` 參數不得有預設值。
+另加 AST 架構測試：`egress.py` 中凡呼叫 `call_provider`、`list_provider_models`、`probe_provider_capabilities` 的函式，函式本體第一句（docstring 之後）必須是 `snapshot = require_enabled(controls, <該函式實際的 provider 變數>)`，且函式內不得另有 `controls.snapshot(` 呼叫（保證啟停與搜尋值出自同一份快照，對齊 cloud-web-search MODIFIED「取自同一份控制快照」）；`dispatch`、`provider_metadata`、`probe_capabilities` 的 `controls` 參數不得有預設值。
 
-證偽：可證偽。驗收 M-150～M-153：三家 × `/v1/chat`（SAFE、SENSITIVE、HIGH_RISK）、會話、模型清單、連線測試、探針 CLI 停用後假轉接器計數皆 0；變異實錄——刪任一入口的 `require_enabled` 或給 `controls` 補預設值 `None`，架構測試轉紅（實作輪附 `probes/architecture_mutation_probe.py` 擴充後的原樣輸出）。
+證偽：可證偽。驗收 M-150～M-153：三家 × `/v1/chat`（SAFE、SENSITIVE、HIGH_RISK）、會話、模型清單、連線測試、探針 CLI 停用後假轉接器計數皆 0；變異實錄——刪任一入口的 `require_enabled`、給 `controls` 補預設值 `None`、把 `require_enabled` 包進死分支、改傳錯的 provider，架構測試皆轉紅（實作輪附 `probes/architecture_mutation_probe.py` 擴充後的原樣輸出）。
 
 ### D2 選到停用者的語意：一律 409、不降級、不改送
 
@@ -86,7 +86,7 @@ services/gateway/src/hybrid_gateway/egress.py:95:                web_search=True
 
 證偽：不加密屬取捨，理由：內容只有四個布林，不含使用者內容或金鑰；能改寫此檔者即本機同一使用者，同權限下本來就能刪檔或改程式。原子性可證偽：M-155——寫入途中注入例外（`os.replace` 拋錯、`secure_file` 拋錯兩列）後，GET 仍回舊值、正式檔內容不變、回 503。
 
-跨卡依賴：history-data-controls 的「刪除全部」只刪會話鍵，MUST NOT 刪除或清空 `<data_dir>/settings/`；否則刪除全部後本卡回到出廠值，使用者的停用被無聲撤銷。協調者已轉告該卡，本卡實作輪核對其最終規格。
+跨卡依賴：history-data-controls 的「刪除全部」只刪會話鍵，MUST NOT 刪除或清空 `<data_dir>/settings/`；否則刪除全部後本卡回到出廠值，使用者的停用被無聲撤銷。該卡已落稿：分支 feat/history-data-controls commit f6a37fb（其 design D6、`openspec/changes/history-data-controls/specs/persistent-conversations/spec.md:43`、`:57`、矩陣 M-144）；本卡實作輪核對其最終規格（tasks 4.5）。
 
 ### D4 讀取結果與保守值
 

@@ -1,4 +1,4 @@
-# 出境路由規格 delta v0.2（provider-controls；以 override-three-choices v0.3 同名 MODIFIED 為底，須在其後歸檔）
+# 出境路由規格 delta v0.3（provider-controls；以 override-three-choices v0.3 同名 MODIFIED 為底，須在其後歸檔）
 
 ## MODIFIED Requirements
 
@@ -7,7 +7,7 @@
 `SAFE` MUST 路由至使用者選定的雲端供應商並送原文；`SENSITIVE` MUST 只送遮罩後文字；`HIGH_RISK` MUST 依設定路由至本地模型回答或拒絕，MUST NOT 呼叫任何雲端轉接器；使用者選定本地模型時 MUST 一律本地回答（不受高危處置設定為拒絕的影響）、不呼叫雲端轉接器；本地模型不可用時 MUST 改為拒絕並附原因碼 `LOCAL_UNAVAILABLE`。經 human-exposure-review 有效人工覆寫的請求，最終等級 MUST 已依覆寫的 `mode` 重算為 `SAFE` 或 `SENSITIVE`，並依上述規則路由；規則層辨識到的憑證片段在任一 `mode` 下 MUST 一律遮罩。使用者選定的雲端目標經 provider-controls 停用，或控制設定不可用時，MUST 先於上述路由拒絕（停用 409 `PROVIDER_DISABLED`、不可用 503 `PROVIDER_CONTROLS_UNAVAILABLE`），不論最終等級與是否附有效覆寫，不產生 `route`、不本地回答，雲端轉接器呼叫次數 MUST 為 0。
 
 #### Scenario: 高危請求不出境
-- **WHEN** 最終等級為 `HIGH_RISK`
+- **WHEN** 最終等級為 `HIGH_RISK`，且雲端目標未停用、控制設定可用
 - **THEN** 雲端轉接器的呼叫次數 MUST 為 0，回應的路由欄位 MUST 為 `LOCAL` 或 `BLOCK`
 
 #### Scenario: 判定器故障時不出境

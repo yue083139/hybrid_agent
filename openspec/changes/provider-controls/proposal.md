@@ -1,11 +1,11 @@
-# 供應商控制：連網搜尋開關與停用雲端供應商 v0.2
+# 供應商控制：連網搜尋開關與停用雲端供應商 v0.3
 
-版本：v0.2（提案輪雙通道評審藥方 M1～M3、m1～m4 已落，見文末「v0.2 修訂」）
+版本：v0.3（提案輪評審藥方 M1～M3、m1～m4 落於 v0.2，回驗藥方 N1、N2 落於 v0.3，見文末修訂表）
 檔位：S（出境路徑：決定使用者內容送往哪家、是否再經搜尋工具外送；`contracts/` 變更）；主人：@yue083139；狀態：提案稿，待提案輪雙通道評審；契約差異（`contract-delta.md`）屬負責人 2026-12-09 預先批准範圍，評審導致契約形狀實質變化時先報。
-評審閉環否：提案輪第 1 輪紅隊 NOT CLEARED（0B/1M/2m）、架構 NOT CLEARED（0B/2M/2m），藥方落 v0.2，待開方 agent 回驗。測試與門禁綠否：提案前探針 `probes/provider_controls_probe.py`（記錄現況，不是驗收，原樣輸出 `probes/results/provider-controls-probe.txt`）；`make gate-docs` 原樣末行「gate-agents: 0 處漂移」，`openspec validate provider-controls --strict` 原樣「Change 'provider-controls' is valid」。
+評審閉環否：提案輪第 1 輪紅隊 NOT CLEARED（0B/1M/2m）、架構 NOT CLEARED（0B/2M/2m），藥方落 v0.2；v0.2 回驗紅隊 CLEARED、架構 NOT CLEARED（0B/1M/1m），藥方落 v0.3，待架構通道回驗。測試與門禁綠否：提案前探針 `probes/provider_controls_probe.py`（記錄現況，不是驗收，原樣輸出 `probes/results/provider-controls-probe.txt`）；`make gate-docs` 原樣末行「gate-agents: 0 處漂移」，`openspec validate provider-controls --strict` 原樣「Change 'provider-controls' is valid」。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-150～M-159，皆 uncovered，守門皆「計畫新增」；不改既有行。
 
-1. 選「停用判斷只放在 `egress` 咽喉：`dispatch`、`provider_metadata`、`probe_capabilities` 在取金鑰前先查同一份控制快照，`controls` 為無預設值的必填參數」／代價：三個入口與所有呼叫點、測試替身都要改簽名／可被「任一家停用後，`/v1/chat`、會話、模型清單、連線測試、探針 CLI 任一路徑假轉接器呼叫次數不為 0」或「把 egress 某入口的檢查刪掉後架構測試仍綠」證偽。
+1. 選「停用判斷只放在 `egress` 咽喉：`dispatch`、`provider_metadata`、`probe_capabilities` 第一句 `snapshot = require_enabled(controls, provider)`，取一次快照兼檢查，搜尋值只用該快照，皆在取金鑰前，`controls` 為無預設值的必填參數」／代價：三個入口與所有呼叫點、測試替身都要改簽名／可被「任一家停用後，`/v1/chat`、會話、模型清單、連線測試、探針 CLI 任一路徑假轉接器呼叫次數不為 0」或「把 egress 某入口的檢查刪掉後架構測試仍綠」證偽。
 2. 選「選到停用的供應商一律 409 `PROVIDER_DISABLED`、零出境，不分風險等級，不自動改送其他雲端或本地；已存會話的 `target` 指向停用者時同樣拒絕，前端停用送出鈕並提示改選」／代價：高危訊息原本可本地降級回答，選了停用者時也被拒；使用者得手動改選／可被「停用 `anthropic` 後會話送出得到 200 或任一轉接器被呼叫」證偽。
 3. 選「設定存獨立檔 `<data_dir>/settings/provider-controls.json`；載入成功前一律為不可用態；檔不存在＝出廠值（三家啟用、搜尋開，等同現況）；檔存在卻讀不出、格式不合或路徑不安全＝不可用態：三家一律視為停用、搜尋關，雲端請求 503 `PROVIDER_CONTROLS_UNAVAILABLE`，本地照常」／代價：設定檔損毀時雲端全停，直到使用者在設定頁重存；檔案不加密、無竄改偵測（屬取捨）／可被「損毀檔下任一雲端呼叫次數不為 0」或「檔不存在時行為與現況不同」證偽。
 4. 選「連網搜尋為單一全域開關，不做逐會話」；關閉時三家生成請求不帶搜尋工具與 OpenAI 固定附句、`sources` 恆空／代價：無法只在某會話開搜尋；逐會話另立 followup／可被「搜尋關時任一家生成請求含 `tools` 或 OpenAI 附句」證偽。
@@ -40,7 +40,7 @@
 - **會話**：拒絕時輪次 `failed`、`error_code` 為上述兩碼；不自動改送；會話 `target` 照 `reserve` 記為本輪所選（`history.py:249`），gateway 不另行回寫。
 - **前端**：設定頁新增「雲端供應商」區（每家啟用開關）與「連網搜尋」開關；對話與會話選單中停用者不可選並標「（已停用）」；目前選取或會話 `target` 為停用者時送出鈕停用並提示；歷史訊息的目標已停用時，重送鈕停用並提示；不對停用者打模型清單；讀控制失敗時視三家皆停用並顯示提示。
 - **稽核**：PUT 成功記 `provider_controls web_search=on|off disabled=<清單>`；拒絕記 `id=<請求 id> code=<碼> provider=<家>`；均不含原文、規則文字與金鑰。
-- **架構測試**：AST 守「egress 內凡呼叫轉接器的函式，呼叫前必先呼叫 `require_enabled`」與「`controls` 無預設值」，附變異負例；三家 × 各出境路徑「停用 ⇒ 0 次」負例。
+- **架構測試**：AST 守「egress 內凡呼叫轉接器的函式，第一句即 `snapshot = require_enabled(controls, <provider>)`、不另取快照」與「`controls` 無預設值」，附變異負例；三家 × 各出境路徑「停用 ⇒ 0 次」負例。
 - **契約**：見 `contract-delta.md`。
 
 ## Capabilities
@@ -74,4 +74,12 @@
 | m3 歷史訊息重送鈕 | design D7；spec 介面需求；M-159 |
 | m4 設定檔位置 `<data_dir>/settings/` | 本檔、design D3、Migration Plan |
 | followup（AST 判據、覆寫稽核、N10 註解、history-data-controls 依賴） | tasks 2.6、2.7；contract-delta 差異 7；design D3 |
+
+## v0.3 修訂（v0.2 回驗藥方）
+
+| 藥方 | 落點 |
+|---|---|
+| N1 AST 判據與 D1 寫法統一為第一句 `snapshot = require_enabled(controls, provider)`，取一次快照兼檢查 | design D1 選項 A 與 AST 段；tasks 2.1、2.7；本檔決策 1 與 What Changes「架構測試」 |
+| N2 egress-routing「高危請求不出境」WHEN 加限定 | `specs/egress-routing/spec.md`「高危請求不出境」情境 |
+| 外包檢查：D3 跨卡依賴落點 | design D3「跨卡依賴」段（history-data-controls commit f6a37fb） |
 
