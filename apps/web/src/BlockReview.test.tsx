@@ -175,7 +175,7 @@ test("標記改了未送時三按鈕停用", async () => {
 
 test("本機處理以分類模型重送且不帶覆寫", async () => {
   chatReplies = [blocked, { ...blocked, route: "LOCAL", answer: "本地回答", requested_provider: "ollama" }];
-  install((url) => url === "/v1/settings" ? response({ high_risk_action: "BLOCK", classifier_model: "qwen3:14b" }) : undefined);
+  install((url) => url === "/v1/settings" ? response({ high_risk_action: "BLOCK", high_risk_action_source: "RUNTIME", classifier_model: "qwen3:14b" }) : undefined);
   await sendCloud();
   await userEvent.click(screen.getByRole("button", { name: "本機處理" }));
   await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
@@ -262,7 +262,7 @@ test("設定頁名單列出、新增、刪除", async () => {
   const rule = { id: "a".repeat(32), list: "mask", text: "王小明", created_at: "2026-12-05T00:00:00Z" };
   let rules = [rule];
   install((url, init) => {
-    if (url === "/v1/settings") return response({ high_risk_action: "LOCAL", classifier_model: "qwen3:14b" });
+    if (url === "/v1/settings") return response({ high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:14b" });
     if (url === "/v1/keys") return response({ keys: ["openai", "gemini", "anthropic"].map((provider) => ({ provider, configured: false, last4: null, updated_at: null })) });
     if (url === "/v1/rules" && !init?.method) return response({ rules });
     if (url === "/v1/rules" && init?.method === "POST") {
@@ -359,7 +359,7 @@ test("會話本機處理後把會話目標改回原雲端目標", async () => {
   const row = { id: cid, title: "會話", target: cloud as unknown, revision: 1, created_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", pending_request_id: null,
     turns: [turn("00000000-0000-4000-8000-0000000000b0", MESSAGE, blocked, cloud)] as unknown[] };
   install((url, init) => {
-    if (url === "/v1/settings") return response({ high_risk_action: "BLOCK", classifier_model: "qwen3:14b" });
+    if (url === "/v1/settings") return response({ high_risk_action: "BLOCK", high_risk_action_source: "RUNTIME", classifier_model: "qwen3:14b" });
     if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: row.title, target: row.target, revision: row.revision, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
     if (url === `/v1/conversations/${cid}/chat`) {
       const body = JSON.parse(init!.body as string);
