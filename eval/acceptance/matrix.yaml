@@ -340,3 +340,48 @@ rows:
     守門: services/gateway/tests/test_local_thinking.py；apps/web/src/Thinking.test.tsx
     狀態: covered
     卡: local-thinking-fold
+  - id: M-130
+    聲明: PATCH /v1/settings 寫入高危處置時以原子置換耐久保存後才回 200，重啟後生效值等於寫入值；任一步寫入失敗回 503，生效值與原檔不變
+    守門: services/gateway/tests/test_risk_action_setting.py（計畫新增）
+    狀態: uncovered
+    卡: settings-risk-action
+  - id: M-131
+    聲明: 高危處置優先序為環境變數（鎖定）＞設定檔＞預設 LOCAL；環境變數有設時 GET 來源為 ENV、PATCH 回 409 SETTING_LOCKED 且設定檔不變
+    守門: services/gateway/tests/test_risk_action_setting.py（計畫新增）
+    狀態: uncovered
+    卡: settings-risk-action
+  - id: M-132
+    聲明: 設定檔讀不出、非合法 JSON、鍵或版本不符、值非 LOCAL／BLOCK 或超過 1 KiB 時以 BLOCK 生效、來源 FALLBACK；取值點遇列舉外值改回 BLOCK、不回 500
+    守門: services/gateway/tests/test_risk_action_setting.py（計畫新增）
+    狀態: uncovered
+    卡: settings-risk-action
+  - id: M-133
+    聲明: 任一高危處置值與來源（含 FALLBACK）下，/v1/chat 與會話路徑的判定器故障且無有效覆寫時雲端轉接器呼叫 0 次
+    守門: services/gateway/tests/test_egress_failclosed.py（計畫新增案例）
+    狀態: uncovered
+    卡: settings-risk-action
+  - id: M-134
+    聲明: PATCH /v1/settings 只收迴路來源、白名單 Host 與 Origin、Content-Type 恰為 application/json 且本體只含 high_risk_action 的請求；其餘非 2xx 且生效值與設定檔不變
+    守門: services/gateway/tests/test_risk_action_setting.py（計畫新增）
+    狀態: uncovered
+    卡: settings-risk-action
+  - id: M-135
+    聲明: 改值、被鎖、寫入失敗與讀檔回退各記一行稽核，只含設定名、新舊值、來源或固定原因碼；不含請求本體、檔案內容、路徑與例外訊息
+    守門: services/gateway/tests/test_risk_action_setting.py（計畫新增）
+    狀態: uncovered
+    卡: settings-risk-action
+  - id: M-136
+    聲明: /v1/classify、/v1/chat 與會話路徑只經單一取值點取得高危處置，PATCH 後下一則請求即生效；src 內取值點以外不得讀 .high_risk_action
+    守門: services/gateway/tests/test_risk_action_setting.py；services/gateway/tests/test_architecture.py（計畫新增）
+    狀態: uncovered
+    卡: settings-risk-action
+  - id: M-137
+    聲明: 高危處置只管雲端目標；BLOCK 設定下 target=ollama 的高危請求仍本地回答（與 override-three-choices D4 一致）
+    守門: services/gateway/tests/test_risk_action_setting.py（計畫新增）
+    狀態: uncovered
+    卡: settings-risk-action
+  - id: M-138
+    聲明: 設定頁可二選一修改高危處置，以伺服器回應為準；來源 ENV 時停用並說明環境變數鎖定，FALLBACK 時警示；分類模型維持唯讀，設定值不寫瀏覽器儲存
+    守門: apps/web/src/SettingsPage.test.tsx；apps/web/src/api.test.ts（計畫新增）
+    狀態: uncovered
+    卡: settings-risk-action

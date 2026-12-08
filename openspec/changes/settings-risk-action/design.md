@@ -1,0 +1,144 @@
+# Design：高危預設處置改為設定頁可寫 v0.1
+
+## Context
+
+動機見 proposal.md「Why」。行號錨以 `2b80504`（`origin/dev`）為準：
+
+- 設定來源只有環境變數：`services/gateway/src/hybrid_gateway/config.py:10`「env_prefix="HYBRID_", env_file=".env"」、`:15`「high_risk_action: str = "LOCAL"」、`:37`「@field_validator("high_risk_action")」只收 `LOCAL`／`BLOCK`。
+- 取值點有三處，皆讀同一個 `Settings` 物件：`app.py:159`「decision = await classify(body.text, ollama, settings.high_risk_action」（`/v1/classify`）、`app.py:165`「body.message, ollama, settings.high_risk_action」（`/v1/chat`）、`api/conversations.py:124`「request.app.state.settings.high_risk_action,」（會話）。唯讀端點 `app.py:150`「@app.get("/v1/settings")」。
+- 設定值即高危路由：`risk.py:75`「route = action if level == "HIGH_RISK"」；判定器故障也用它：`risk.py:68`「reason_code="CLASSIFIER_UNAVAILABLE", route=action」。`egress.py:73`「if result.level != "HIGH_RISK" or result.route != "BLOCK":」決定是否本地回答；override-three-choices D4 將改為 `target=ollama` 一律本地回答。
+- 來源守衛：`api_guard.py` `origin_allowed` 要求迴路來源、Host 白名單與 Origin 白名單，套用於全部 `/v1/*`（`app.py:107`「app.add_middleware(OriginGuard, settings=settings)」）。媒體型別守衛只管 `PUT /v1/keys/*`（`api/keys.py:38`「scope["method"] == "PUT" and scope["path"].startswith("/v1/keys/")」）。
+- 資料根：`storage_paths.py:41`「class DataPaths:」只有 `root`／`vault`／`backups`；lifespan 對三者 `secure_directory`（限 OS 使用者與系統管理者）。單一 gateway 由 `LifecycleLock` 保證。
+- 前端：`apps/web/src/SettingsPage.tsx:118`「由 gateway 管理，這裡僅供查看。」；`apps/web/src/api.ts:125` `parseSettings` 只取兩欄、忽略多餘鍵（舊前端遇新欄位不壞）。
+- 契約：`contracts/openapi.yaml:183`「summary: 目前設定（唯讀；寫入另立卡）」；`Settings` 為 `additionalProperties: false`、`required: [high_risk_action, classifier_model]`（`:995`「    Settings:」起）。
+- 測試隔離：`services/gateway/tests/conftest.py` 已把 `HYBRID_DATA_DIR` 指到 `tmp_path`，新設定檔不會碰到真實資料根；但不清 `HYBRID_HIGH_RISK_ACTION`，實作輪須補 `monkeypatch.delenv`，否則開發機環境變數會讓測試落到「鎖定」分支。
+
+### 探針實錄（提案前，記錄現況）
+
+指令：`cd services/gateway && uv run pytest -q -s tests/test_settings_risk_action_probe.py`。依賴版本（`uv run python -c "import importlib.metadata as m; ..."` 原樣）：`{'pydantic-settings': '2.15.0', 'pydantic': '2.13.5', 'fastapi': '0.142.2', 'starlette': '1.7.0'}`。原樣輸出（亦存 `probes/results/2026-12-09-settings-risk-action-probe.txt`）：
+
+```
+[探針] (a) 環境變數 BLOCK 時 GET /v1/settings: {'high_risk_action': 'BLOCK', 'classifier_model': 'qwen3:4b'}
+[探針] (b) PUT /v1/settings: status=405 之後=LOCAL
+[探針] (b) PATCH /v1/settings: status=405 之後=LOCAL
+[探針] (b) POST /v1/settings: status=405 之後=LOCAL
+[探針] (c) 外來 Host: GET=403 {'code': 'ORIGIN_REJECTED'} PATCH=403
+[探針] (c) 外來 Origin: GET=403 {'code': 'ORIGIN_REJECTED'} PATCH=403
+[探針] (c) 非迴路來源: GET=403 {'code': 'ORIGIN_REJECTED'} PATCH=403
+[探針] (d) 環境變數='ALLOW': ValidationError 錯誤數=1
+[探針] (d) 環境變數='block': ValidationError 錯誤數=1
+[探針] (d) 環境變數='': ValidationError 錯誤數=1
+[探針] (e) model_fields_set 含 high_risk_action: {'預設': False, '環境變數（值同預設）': True, '.env 檔': True, '建構參數': True}
+[探針] (f) 指派 ALLOW 後屬性值: ALLOW
+[探針] (g) 執行期改 settings.high_risk_action=LOCAL: status=200 route=LOCAL reason=CREDENTIAL 雲端呼叫=0
+[探針] (g) 執行期改 settings.high_risk_action=BLOCK: status=200 route=BLOCK reason=CREDENTIAL 雲端呼叫=0
+[探針] (g) 執行期改 settings.high_risk_action=ALLOW: status=500 route=None reason=None 雲端呼叫=0
+[探針] (h) FastAPI JSON 本體依 Content-Type: {'application/json': 200, 'text/plain': 422, '（無）': 422}
+16 passed in 11.52s
+```
+
+讀法：(b) 目前沒有任何寫入路徑。(c) 來源守衛已涵蓋 `/v1/settings` 的讀與寫，本卡不必新增守衛。(d) 環境變數不合法時 `Settings()` 拋例外、gateway 起不來，屬既有的「不起即不出境」，本卡不改。(e) 倉外行為：pydantic-settings 2.15.0 把環境變數、`.env` 檔與建構參數都算入 `model_fields_set`，值等於預設也算，預設則不算——決策 D2 用它判斷「環境變數有設」。(f)(g) `Settings` 沒開 `validate_assignment`，指派列舉外的值不被擋，`ClassifyResponse` 建構時才拋、回 500（雲端仍 0 次）；所以 D3 不能靠「改 `Settings` 屬性」做執行期設定。(h) 倉外行為：FastAPI 0.142.2 對 `text/plain` 與缺 `Content-Type` 的 JSON 本體回 422，跨站簡單請求打不進模型；D6 仍加 415 守衛，不依賴框架版本。
+
+### 對標（知識時點 2026-12-09）
+
+- **Open WebUI**（[O3'] https://docs.openwebui.com/reference/env-configuration ，2026-12-09 存取）：`PersistentConfig` 的變數「On first launch, all environment variables are treated equally」，之後「will use the internally stored values」；預設「Values saved in the database (via the Admin UI) take precedence」；`ENABLE_PERSISTENT_CONFIG=False` 時「you may still be able to edit settings in the Admin UI. However, these changes are NOT saved」。即：資料庫優先、環境變數首啟後靜默失效，關閉持久化時介面改了也不存。
+- **LibreChat**（設定頁對標研究 [L2]）：介面與保留政策寫在 `librechat.yaml`，只能改檔重啟，無執行期寫入。
+- **Gemini 公司與學校帳號**（同研究 [M1]）：管理員政策鎖定時使用者不能自管活動紀錄設定——「上層來源鎖定、介面唯讀並說明」。
+- 裁剪：取 Open WebUI「介面可寫、持久化到資料根」，**不取**其「資料庫優先」與「改了卻不存」兩種靜默行為，改取 Gemini 式「上層來源鎖定並明示」（D2）。Microsoft Presidio、LLM Guard、NeMo Guardrails 的處置設定皆為部署期組態檔，無執行期寫入可對標（據公開文件，知識時點 2026-06，未另探針）。
+
+## Goals / Non-Goals
+
+Goals：設定頁可改高危處置；重啟後保留；環境變數與執行期設定的優先序明確；讀檔失敗或值不合法時落 `BLOCK`；改值留稽核；只收本機同源寫入。
+
+Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `LOCAL`／`BLOCK` 以外的處置（不新增「放行」）；不改環境變數不合法時啟動失敗的既有行為；不做多使用者權限；外部手改設定檔不即時生效（重啟才讀）。
+
+## Decisions
+
+### D1 持久化位置與格式
+
+- 路徑 `<data_dir>/settings/high-risk-action.json`；`DataPaths` 加 `settings` 目錄，lifespan 與其他資料目錄一起 `secure_directory`。
+- 內容固定 `{"version": 1, "value": "LOCAL"|"BLOCK"}`，UTF-8，無其他鍵。
+- 寫入：同目錄暫存檔 → `flush`＋`os.fsync` → `os.replace` → 成功後才更新記憶體值並回 200。任一步拋例外 ⇒ 刪暫存檔、記憶體值不變、回 503 `SETTINGS_UNAVAILABLE`。程序內以 `threading.Lock` 串行化寫入；跨程序由既有 `LifecycleLock` 排除。
+- 一個設定一個檔：其他設定卡若也要執行期設定，各用自己的檔，一個檔損毀不會連帶把這個值打成 `BLOCK`，也不會讓別的設定失效。
+- 不進 vault.db：值不是機密；進 SQLite 要加表（資料庫 migration，另一層 S 審查）且讓「金鑰庫不可用」連帶「設定讀不到」。代價：完整性只靠目錄 ACL，與 `.env` 同級。
+
+**證偽欄**：可證偽。`test_patch_persists_across_restart`：PATCH `BLOCK` 回 200 後以同一 `data_dir` 重建 app，GET 回 `BLOCK`／`RUNTIME`。`test_patch_write_failure_keeps_old_value`：monkeypatch `os.replace` 拋 `OSError`，斷言 503、檔內容與 GET 皆為舊值、無殘留暫存檔。
+
+### D2 優先序：環境變數鎖定＞設定檔＞預設
+
+| 條件 | 生效值 | `high_risk_action_source` | PATCH |
+|---|---|---|---|
+| `"high_risk_action" in settings.model_fields_set`（環境變數、`.env`、建構參數） | 環境值 | `ENV` | 409 `SETTING_LOCKED`，不寫檔 |
+| 否則設定檔存在且合法 | 檔內值 | `RUNTIME` | 可寫 |
+| 否則設定檔存在但不合法或讀不出 | `BLOCK` | `FALLBACK` | 可寫（寫入即修復） |
+| 否則（檔不存在） | `LOCAL` | `DEFAULT` | 可寫 |
+
+- 判斷「環境變數有設」用 `model_fields_set`（探針 (e) 已實錄倉外行為；值等於預設也算有設）。
+- 不採 Open WebUI 的「資料庫優先」：`.env` 寫了 `BLOCK` 卻被頁面上的舊值蓋掉，而且沒有任何提示，是靜默失效。也不採「兩者取較保守」：使用者在頁面改成 `LOCAL` 會看似成功卻不生效。
+- 屬取捨，理由：鎖定讓「誰說了算」只有一個答案、介面可明示；代價是已在 `.env` 設此鍵的人要刪掉才能用頁面（proposal 未決 1）。
+
+**證偽欄**：可證偽。`test_env_locks_setting`：環境變數 `BLOCK`、預先寫入 `LOCAL` 檔，斷言 GET 為 `BLOCK`／`ENV`、PATCH `LOCAL` 回 409 `SETTING_LOCKED`、檔內容不變、高危雲端目標請求 `route=BLOCK`。`test_source_default_and_runtime`：無環境變數、無檔 ⇒ `LOCAL`／`DEFAULT`；PATCH 後 ⇒ `RUNTIME`。
+
+### D3 fail-closed：讀不出或不合法一律 `BLOCK`
+
+- 「不合法」＝下列任一：`open`／`read` 拋 `FileNotFoundError` 以外的 `OSError`；非 UTF-8；JSON 解析失敗；頂層非物件；鍵集合不等於 `{"version","value"}`；`version` 不是整數 `1`；`value` 不是字串 `LOCAL` 或 `BLOCK`（大小寫敏感，`block` 不合法）；檔大於 1 KiB（不讀全文）。
+- 讀取時機：首次取值時讀並快取，之後只讀記憶體；PATCH 成功後更新快取；重啟重讀。不每請求讀檔（避免每請求 IO，也避免同一請求的判定與會話上下文看到不同值）。
+- 取值點回傳前再驗一次 `value ∈ {LOCAL, BLOCK}`，否則回 `BLOCK`——擋住探針 (f)(g) 的「指派繞過驗證 ⇒ 500」。`Settings.high_risk_action` 不再於執行期被指派（架構測試守，D4）。
+- `FALLBACK` 時記一行 WARNING（D5），GET 照實回 `FALLBACK`，設定頁顯示警示。
+- 判定器故障仍 `route=action`（`risk.py:68`）：兩個值都不出境，fail-closed 不受本卡影響；本卡對每條判定路徑 × 兩值各補一條雲端 0 次負例。
+
+**證偽欄**：可證偽。`test_corrupt_file_falls_back_to_block`（參數化：非 JSON、非 UTF-8、`{"version":1,"value":"ALLOW"}`、`"block"`、多一鍵、`version` 為 2、陣列、1 KiB＋1、讀取 `PermissionError`）：每案 GET 為 `BLOCK`／`FALLBACK`，`/v1/chat` 與會話的高危雲端目標請求 `route=BLOCK`、雲端 0 次。`test_invalid_runtime_value_is_block`：把快取值改成 `ALLOW`，斷言回 200、`route=BLOCK`（現況探針 (g) 的 500 屆時轉為 200，即證修正生效）。`test_classifier_fault_zero_egress_under_both_actions`：`/v1/chat`、會話 × `LOCAL`／`BLOCK` × 判定器逾時 ⇒ 雲端 0 次。
+
+### D4 語意與單一取值點，對齊 override-three-choices D4
+
+- 設定的語意定為「**高危且目標為雲端模型時**的自動處置」：`LOCAL`＝改由本機模型回答，`BLOCK`＝拒絕（使用者可再依 override-three-choices 三選一）。`target.provider=ollama` 一律本地回答，不受此設定影響（override-three-choices D4）。判定器故障同樣依此設定路由（不出境）。
+- 取值點：新增 `hybrid_gateway/runtime_settings.py` 的 `RiskActionSetting`，掛在 `app.state.risk_action`；`/v1/classify`、`/v1/chat`、會話 `prepare_context` 三處一律 `app.state.risk_action.current()`。每請求只在進入判定前取一次值傳下去，請求中途改值不影響本請求。
+- 架構測試 `test_risk_action_single_source`：掃 `services/gateway/src/`，`.high_risk_action` 屬性讀取只准出現在 `config.py` 與 `runtime_settings.py`；負例：在暫存複本的 `app.py` 加回 `settings.high_risk_action` 讀取，測試須紅（變異實錄貼 PR）。
+- 實作順序：本卡實作排在 override-three-choices 合入 `dev` 之後（契約亦基於其 0.5.0）。
+
+**證偽欄**：可證偽。`test_patch_takes_effect_next_request`：PATCH `BLOCK` 後下一則高危雲端目標請求（`/v1/chat` 與會話各一）`route=BLOCK`，再 PATCH `LOCAL` 後 `route=LOCAL`、`answer` 非 null，四次雲端皆 0。`test_ollama_target_ignores_block_setting`（D4 合入後）：`BLOCK` 下 `target=ollama` 高危 `route=LOCAL`。架構測試如上。
+
+### D5 稽核日誌
+
+- logger `hybrid_gateway.settings`：
+  - 成功：INFO `setting=high_risk_action old=%s new=%s source=RUNTIME`（`old` 為改前生效值，可為 `FALLBACK` 下的 `BLOCK`）。
+  - 被鎖：INFO `setting=high_risk_action rejected=SETTING_LOCKED`。
+  - 寫入失敗：WARNING `setting=high_risk_action write=failed`。
+  - 讀檔落保守值：WARNING `setting=high_risk_action fallback=BLOCK reason=%s`，`reason ∈ {UNREADABLE, INVALID}`。
+- 參數只來自固定列舉；不記請求本體、檔案內容、檔案路徑、例外訊息（`OSError` 訊息含使用者目錄路徑）、來源位址。
+- 不另建稽核檔：沿用既有日誌出口，與覆寫稽核（`app.py:180`「"id=%s override=true original_reason=%s categories=%s route=%s",」）同一層級。
+
+**證偽欄**：可證偽。`test_settings_audit_log_fields`：caplog 擷取 PATCH 成功、被鎖、寫入失敗、損毀回退四案，斷言每行符合 `^setting=high_risk_action( [a-z_]+=[A-Z_]+)+$`，且不含 `data_dir` 字串、`{`、`Errno`。
+
+### D6 寫入端點與本機限制
+
+- `PATCH /v1/settings`，本體 `SettingsUpdate {high_risk_action: LOCAL|BLOCK}`，必填、`extra=forbid`；回 200 與完整 `Settings`。錯誤：403 `ORIGIN_REJECTED`（既有守衛）、409 `SETTING_LOCKED`、415 `UNSUPPORTED_MEDIA_TYPE`、422、503 `SETTINGS_UNAVAILABLE`（含 lifespan 判定資料根不可用時）。
+- 同值寫入照寫檔、回 200（把 `DEFAULT`／`FALLBACK` 固化為 `RUNTIME`），稽核照記。
+- 本機限制沿用 `OriginGuard`（探針 (c) 已證涵蓋 PATCH）；`KeyMediaGuard` 擴及 `PATCH /v1/settings`，`Content-Type` 不是唯一的 `application/json` ⇒ 415（不依賴探針 (h) 的框架行為）。不加 CORS；不加權杖。
+- 屬取捨（不加權杖），理由：單人本機產品；能以迴路＋白名單 Host＋同源 Origin 打進來的程式，已能讀寫規則與金鑰，加權杖不提高門檻；兩個值都不出境，被改的最壞結果是「本地回答」與「拒絕」互換。
+
+**證偽欄**：可證偽。`test_patch_rejects_foreign_and_non_json`（外來 Host、外來 Origin、非迴路、`text/plain`、缺 `Content-Type`、兩個 `Content-Type`）：皆非 2xx，事後檔不存在、GET 仍為 `DEFAULT`。`test_patch_body_validation`：`{}`、`{"high_risk_action":"ALLOW"}`、多一鍵 ⇒ 422，`loc` 不回顯未知鍵名（沿用 `validation_no_echo`）。
+
+### D7 設定頁
+
+- 「目前設定」區塊改名「風險處置」：單選「高危內容選雲端模型時」——「改由本機模型回答」／「拒絕，不回答」，按「儲存」才送 PATCH；送出中停用；以回應為準，不樂觀更新；失敗顯示錯誤並保留伺服器值。
+- `ENV`：選項停用，說明「由環境變數 HYBRID_HIGH_RISK_ACTION 鎖定；要在這裡修改，請移除該環境變數後重啟」。`FALLBACK`：`role="alert"`「設定檔無法讀取，暫以『拒絕』處理；重新儲存即可修復」。
+- 說明一行：「選本機模型（Ollama）時一律本機回答，不受此設定影響。兩種處置都不會把內容送出本機。」
+- 分類模型仍唯讀顯示。
+
+**證偽欄**：可證偽。`SettingsPage.test.tsx`：四種 source 的呈現與停用狀態；儲存送出 `PATCH` 本體只含 `high_risk_action`；409／503 回應時畫面值不變並顯示錯誤；`api.test.ts` `parseSettings` 對缺 `high_risk_action_source` 或列舉外值拋錯。
+
+## Risks / Trade-offs
+
+- [環境變數鎖定讓既有 `.env` 使用者無法用頁面改] → 介面明示原因與做法；proposal 未決 1 請負責人自查 `.env`。
+- [外部手改設定檔要重啟才生效] → 屬 Non-Goal；手改成不合法值也只會在重啟後落 `BLOCK`。
+- [與 override-three-choices、其他設定卡同改 `Settings` 契約] → `contract-delta.md` 標明基於 0.5.0 之後、依合入順序套用並各自升次版號。
+- [設定檔非加密] → 值非機密；完整性與 `.env` 同級，由資料根目錄 ACL 保護。
+
+## Migration Plan
+
+無資料遷移：首次啟動無檔即 `DEFAULT`＝`LOCAL`，與現行預設相同；已用環境變數者行為不變（鎖定）。回滾：刪 `settings/high-risk-action.json` 即回到環境變數／預設。
+
+## Open Questions
+
+見 proposal「未決呈裁」兩項，皆不阻塞並已照「我傾向」寫入本稿。
