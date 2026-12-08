@@ -1,4 +1,4 @@
-# 高危處置可寫契約差異草案（v0.1）
+# 高危處置可寫契約差異草案（v0.2）
 
 狀態：負責人 2026-12-09「一次全部做完 全部批准」涵蓋本卡定稿版契約差異；定稿（提案輪評審收斂）後才改 `contracts/openapi.yaml`，抬頭補一行本卡批准註記（含原話）。依據：design D2、D3、D6。
 
@@ -51,12 +51,13 @@
         "503": { description: 設定無法寫入（SETTINGS_UNAVAILABLE），生效值不變, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
 ```
 
-5. 抬頭註記區加一行：`# settings-risk-action：/v1/settings 新增 PATCH 與 high_risk_action_source，負責人 2026-12-09 原話「一次全部做完 全部批准」。`
+5. `components.schemas.ErrorBody.properties.code.enum` 末尾加入 `SETTING_LOCKED`、`SETTINGS_UNAVAILABLE`（409／503 回應的 `code`；批准範圍內的列舉補值，v0.2 依提案輪架構通道 M2 補）。
+6. 抬頭註記區加一行：`# settings-risk-action：/v1/settings 新增 PATCH 與 high_risk_action_source，負責人 2026-12-09 原話「一次全部做完 全部批准」。`
 
 ## 不改
 
-`/v1/chat`、會話端點、`ClassifyResponse.route` 列舉、`ReasonCode`、`ErrorBody` 形狀皆不改；`classifier_model` 維持唯讀。
+`/v1/chat`、會話端點、`ClassifyResponse.route` 列舉、`ReasonCode` 皆不改；`classifier_model` 維持唯讀。
 
 ## 驗證
 
-`uv run --project services/gateway pytest ops/tests/test_contract_schema.py` 綠；`test_contract_schema` 補 `SettingsUpdate` 與 `PATCH /v1/settings` 回應碼集合的斷言，負例：刪掉 409 回應時須紅。
+`uv run --project services/gateway pytest ops/tests/test_contract_schema.py` 綠；`test_contract_schema` 補 `SettingsUpdate` 與 `PATCH /v1/settings` 回應碼集合的斷言，負例：刪掉 409 回應時須紅。以 `ErrorBody` schema 驗 `{"code":"SETTING_LOCKED"}` 與 `{"code":"SETTINGS_UNAVAILABLE"}` 必須通過（正例），驗 `{"code":"SETTING_LOCKED_X"}` 必須失敗（負例）。

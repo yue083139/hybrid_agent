@@ -351,7 +351,7 @@ rows:
     狀態: uncovered
     卡: settings-risk-action
   - id: M-132
-    聲明: 設定檔讀不出、非合法 JSON、鍵或版本不符、值非 LOCAL／BLOCK 或超過 1 KiB 時以 BLOCK 生效、來源 FALLBACK；取值點遇列舉外值改回 BLOCK、不回 500
+    聲明: 設定檔讀不出、非合法 JSON、鍵或版本不符、值非 LOCAL／BLOCK 或超過 1 KiB，或資料根不可用、設定目錄不在、啟動未完成讀檔時，以 BLOCK 生效、來源 FALLBACK 且請求不回 500；只有資料根可用且目錄存在而檔不存在才為 DEFAULT；取值點遇列舉外值改回 BLOCK
     守門: services/gateway/tests/test_risk_action_setting.py（計畫新增）
     狀態: uncovered
     卡: settings-risk-action
@@ -361,7 +361,7 @@ rows:
     狀態: uncovered
     卡: settings-risk-action
   - id: M-134
-    聲明: PATCH /v1/settings 只收迴路來源、白名單 Host 與 Origin、Content-Type 恰為 application/json 且本體只含 high_risk_action 的請求；其餘非 2xx 且生效值與設定檔不變
+    聲明: PATCH /v1/settings 只收迴路來源、白名單 Host 與 Origin、只有一個 Content-Type 且媒體型別為 application/json（容許參數）、本體只含 high_risk_action 的請求；資料根不可用（含另一程序持鎖）回 503；其餘非 2xx 且生效值與設定檔不變
     守門: services/gateway/tests/test_risk_action_setting.py（計畫新增）
     狀態: uncovered
     卡: settings-risk-action
