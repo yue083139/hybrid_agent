@@ -392,7 +392,8 @@ def test_override_reason_or_category_mismatch_zero_egress(stack):
     assert wrong_reason.status_code == missing_category.status_code == 409 and sent == []
 
 
-def test_credential_override_requires_phrase(stack):
+def test_credential_override_requires_phrase(stack, caplog):
+    caplog.set_level(logging.DEBUG)
     client, sent, _, _ = stack
     message = "幫我看設定 " + KEY
     categories = chat(client, message).json()["categories"]
@@ -402,6 +403,9 @@ def test_credential_override_requires_phrase(stack):
     assert missing.json() == {"code": "OVERRIDE_CONFIRMATION_REQUIRED"} and sent == []
     ok = chat(client, message, override=ack(message, "CREDENTIAL", categories, phrase=PHRASE))
     assert ok.status_code == 200 and len(sent) == 1 and KEY not in sent[0]
+    for phrase in (PHRASE, "我確認"):
+        assert phrase not in caplog.text
+        assert all(phrase not in r.text for r in (missing, wrong, ok))
 
 
 def test_private_key_body_never_leaves_on_override(stack):
