@@ -351,3 +351,47 @@ def test_chat_thinking_contract_rejects(instance):
 )
 def test_chat_thinking_contract_accepts(instance):
     assert valid("ChatResponse", instance)
+
+
+# settings-risk-action：PATCH /v1/settings 與 high_risk_action_source（contract-delta 第 1～5 項）
+SETTINGS_OK = {
+    "high_risk_action": "LOCAL",
+    "high_risk_action_source": "DEFAULT",
+    "classifier_model": "qwen3:4b",
+}
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance"),
+    [
+        ("Settings", SETTINGS_OK),
+        ("Settings", {**SETTINGS_OK, "high_risk_action_source": "FALLBACK", "high_risk_action": "BLOCK"}),
+        ("SettingsUpdate", {"high_risk_action": "BLOCK"}),
+        ("ErrorBody", {"code": "SETTING_LOCKED"}),
+        ("ErrorBody", {"code": "SETTINGS_UNAVAILABLE"}),
+    ],
+)
+def test_settings_contract_accepts(schema, instance):
+    assert valid(schema, instance)
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance"),
+    [
+        ("Settings", {k: v for k, v in SETTINGS_OK.items() if k != "high_risk_action_source"}),
+        ("Settings", {**SETTINGS_OK, "high_risk_action_source": "USER"}),
+        ("SettingsUpdate", {}),
+        ("SettingsUpdate", {"high_risk_action": "ALLOW"}),
+        ("SettingsUpdate", {"high_risk_action": "BLOCK", "classifier_model": "x"}),
+        ("ErrorBody", {"code": "SETTING_LOCKED_X"}),
+    ],
+)
+def test_settings_contract_rejects(schema, instance):
+    assert not valid(schema, instance)
+
+
+def test_settings_patch_responses():
+    patch = DOC["paths"]["/v1/settings"]["patch"]
+    assert set(patch["responses"]) == {"200", "403", "409", "415", "422", "503"}
+    body = patch["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+    assert body == "#/components/schemas/SettingsUpdate"
