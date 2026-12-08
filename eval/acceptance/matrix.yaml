@@ -340,3 +340,43 @@ rows:
     守門: services/gateway/tests/test_local_thinking.py；apps/web/src/Thinking.test.tsx
     狀態: covered
     卡: local-thinking-fold
+  - id: M-140
+    聲明: 會話保留期限只可為不限／30／90／365 天，預設不限；縮短須確認，設定毀損時全部會話端點固定 503
+    守門: services/gateway/tests/test_history_retention.py（計畫新增）
+    狀態: uncovered
+    卡: history-data-controls
+  - id: M-141
+    聲明: 到期以最後一則訊息時間判定，改名與讀取不延長；到期會話即使清掃失敗也不可讀、不可續聊、不進匯出，雲端呼叫零次
+    守門: services/gateway/tests/test_history_retention.py（計畫新增）
+    狀態: uncovered
+    卡: history-data-controls
+  - id: M-142
+    聲明: 啟動時、每小時與設定變更後清掃，物理刪除到期且無進行中請求的會話，清掃結果於設定頁明示
+    守門: services/gateway/tests/test_history_retention.py；probes/history_data_controls_probe.py（計畫新增）
+    狀態: uncovered
+    卡: history-data-controls
+  - id: M-143
+    聲明: 刪除全部須確認字，原子刪除不留部分會話，進行中請求不復活已刪會話
+    守門: services/gateway/tests/test_history_purge.py（計畫新增）
+    狀態: uncovered
+    卡: history-data-controls
+  - id: M-144
+    聲明: 刪除全部後重寫 AOF 並刪受管備份，舊密文不留 live AOF；失敗明示不報完全清除；金鑰庫與主密鑰不變
+    守門: services/gateway/tests/test_history_purge.py；probes/history_data_controls_probe.py（計畫新增）
+    狀態: uncovered
+    卡: history-data-controls
+  - id: M-145
+    聲明: 匯出預設遮罩版，不含敏感範圍原文、本地或高危輪次內容與思考；含原文版須確認旗標否則 422
+    守門: services/gateway/tests/test_history_export.py（計畫新增）
+    狀態: uncovered
+    卡: history-data-controls
+  - id: M-146
+    聲明: 匯出只經同源下載，不呼叫雲端轉接器、不在伺服器或瀏覽器持久儲存留明文；任一會話損毀整次 503
+    守門: services/gateway/tests/test_history_export.py；services/gateway/tests/test_architecture.py；apps/web/src/DataControls.test.tsx（計畫新增）
+    狀態: uncovered
+    卡: history-data-controls
+  - id: M-147
+    聲明: 刪除全部、清掃、改保留期限與匯出的稽核日誌只含事件 ID、動作、計數與結果，不含會話 ID、標題或內容
+    守門: services/gateway/tests/test_history_purge.py；services/gateway/tests/test_history_export.py（計畫新增）
+    狀態: uncovered
+    卡: history-data-controls

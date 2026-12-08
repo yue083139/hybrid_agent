@@ -1,0 +1,25 @@
+delete_stale_revision: REVISION_CONFLICT
+delete_current_revision: OK
+read_after_delete: CONVERSATION_NOT_FOUND
+keys_after_delete: 0
+delete_while_reserved: OK
+start_after_delete: CONVERSATION_NOT_FOUND
+delete_while_started: OK
+renew_after_delete: CONVERSATION_NOT_FOUND
+complete_after_delete: CONVERSATION_NOT_FOUND
+keys_after_complete: 0
+sequential_delete_outcomes: OK,OK,HISTORY_UNAVAILABLE,OK,OK
+keys_after_partial_delete_all: 1
+updated_at_moves_on_rename: True
+created_at_stable_on_rename: True
+stored_turn_fields: context,created_at,error_code,marks,message,request_id,result,status,target
+stored_message_is_raw: True
+stored_answer_is_restored: True
+redis_version: 7.4.11
+auto_aof_rewrite: {'auto-aof-rewrite-min-size': '67108864', 'auto-aof-rewrite-percentage': '100'}
+aof_files_with_marker_after_set: 1
+aof_files_with_marker_after_del: 1
+aof_files_with_marker_after_rewrite: 0
+aof_last_bgrewrite_status: ok
+waitaof_after_rewrite: ['1', '0']
+PROBE_DONE
