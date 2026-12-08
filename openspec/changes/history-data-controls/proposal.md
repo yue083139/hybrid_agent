@@ -2,8 +2,8 @@
 
 版本：v0.3
 
-檔位：S（資料寫入與刪除、契約、明文匯出離開加密庫）；主人：@yue083139；狀態：v0.3 依 v0.2 回驗（紅隊 B1 殘留、架構 N1／N2）改稿，待原通道回驗。
-評審閉環否：提案輪紅隊 NOT CLEARED（1B/2M/2m）、架構 NOT CLEARED（1B/2M/1m），v0.2 已逐條落稿；v0.2 回驗紅隊仍 NOT CLEARED（B1 殘留）、架構 NOT CLEARED（0B/1M/1m），v0.3 已落稿，待回驗；測試與門禁綠否：本稿只含文件與探針，`make gate-docs` 見 PR。
+檔位：S（資料寫入與刪除、契約、明文匯出離開加密庫）；主人：@yue083139；狀態：v0.3 提案定稿（兩通道回驗 CLEARED）；實作待 override-three-choices（0.5.0）實作完成後從其分支接續。
+評審閉環否：提案輪紅隊 NOT CLEARED（1B/2M/2m）、架構 NOT CLEARED（1B/2M/1m），v0.2 已逐條落稿；v0.2 回驗紅隊仍 NOT CLEARED（B1 殘留）、架構 NOT CLEARED（0B/1M/1m），v0.3 已落稿；v0.3 回驗紅隊 CLEARED、架構 CLEARED，提案輪閉環（架構 followup「重置條件收窄為設定鍵無法以目前金鑰解密」已採納進 D4）；測試與門禁綠否：本稿只含文件與探針，`make gate-docs` 見 PR。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-140～M-147（本批同改）；M-148、M-149 保留不用。
 批准範圍：負責人 2026-12-09 原話「增加設定頁面可設定的各項常用功能 可另立卡 參考openai claude gemini的介面…或參考開源harness」，勾選本卡（會話保留期限、刪除全部會話、匯出全部會話），並裁「一次全部做完 全部批准」。批准範圍＝本卡提案定稿版的 contract-delta.md 與下列「我傾向」的未決。
 
@@ -44,6 +44,6 @@ merge 第三問：需求屬**推得**（docs/reviews/settings-page-benchmark.md 
 - web：設定頁新增資料控制區塊與兩個確認對話框。
 - 契約：見 contract-delta.md（基於 0.5.0／override-three-choices 之後套用）。
 - 不影響：`/v1/chat` 單則語意、金鑰庫 `vault.py`、出境路徑 `egress.py`。
-- 初始化：金鑰遺失並刪除全部後重新初始化時，一併重置殘留的保留期限設定並明示。
+- 初始化：金鑰遺失並刪除全部後重新初始化時，一併重置殘留且無法以新金鑰解密的保留期限設定並明示；金鑰仍在時不重置。
 - 依賴：override-three-choices（0.5.0）的 `USER_OVERRIDE` 輪次與 `revised_marks`，本卡實作排在其後。
 - 文件：ADR-0003「活資料保留至手動刪除」一句隨本卡改寫。
