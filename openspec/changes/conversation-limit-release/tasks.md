@@ -1,8 +1,8 @@
 # 保存撞會話上限時立即收尾 v0.1
 
 ## 1 提案與驗收
-- [ ] 1.1 B 檔提案架構通道全卡評審一輪，收斂後回填。
-- [x] 1.2 先寫驗收 `test_conversation_limit_release.py`（D1、D3、D4 情境），記錄原碼紅燈（D1／D4 測試紅：429 後 `pending_request_id` 仍為該輪 id；D3 測試原碼即綠，理由見 design D3）。
+- [x] 1.1 B 檔提案架構通道全卡評審一輪：CLEARED（0B/0M/2m）。次要 1（OOM 未實測）已補探針，落 design D2；次要 2（前端文案與 contract-delta 描述）列 followup。
+- [x] 1.2 先寫驗收 `test_conversation_limit_release.py`（D1、D3、D4 情境），記錄原碼紅燈（D1、D4 同一測試函式紅：429 後 `pending_request_id` 仍為該輪 id；D3 測試原碼即綠，理由見 design D3）。
 
 ## 2 實作
 - [ ] 2.1 `ConversationStore.complete` 依 D1～D3 收尾；驗收轉綠，`test_conversations.py`、`test_conversation_api.py` 不退。

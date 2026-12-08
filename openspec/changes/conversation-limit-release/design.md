@@ -14,6 +14,12 @@
 ### D2 只處理 HISTORY_LIMIT
 
 `complete()` 期間 `HISTORY_LIMIT` 只有兩個來源，都是確定未寫入：加密前長度檢查（`history.py:107`，未觸及後端），以及 Redis `OutOfMemoryError`（`history_redis.py:107`，伺服器拒絕寫入）。建立時的 `-2`（128 會話上限）不會發生在 `complete`。其他錯誤如 `HISTORY_UNAVAILABLE`（耐久確認失敗，可能已寫入）、`REVISION_CONFLICT`、金鑰／損毀錯誤，寫入結果不確定或狀態已不可信，維持現況，等租約到期由 `get()` 轉 `REQUEST_OUTCOME_UNKNOWN`，符合主規格「已開始生成而結果未知」。
+OOM 一項依賴倉外行為，以一次性容器探針 `probes/redis_eval_oom_probe.py` 驗證（產品固定 Redis 映像 digest，CAS 同形 EVAL 內 SET），原樣輸出存 `probes/results/redis-eval-oom-probe.json`：
+
+~~~text
+{"exception": "OutOfMemoryError", "message": "command not allowed when used memory > 'maxmemory'. script: c2a0c867878569edd93f0d00e7f209081e8f154f, on @user_script:1.", "value_after": "old", "redis_version": "7.4.11", "redis_py": "6.4.0", "at": "2026-12-08T17:27:19+00:00"}
+~~~
+
 證偽欄：屬取捨，理由是把「未知」誤標成「失敗」會讓使用者以為沒保存而重送；代價是這些情境仍等 300 秒。若能舉出 `complete` 中 `HISTORY_LIMIT` 卻已寫入的路徑，本決策即錯。
 
 ### D3 收尾失敗不遮蔽原錯誤
