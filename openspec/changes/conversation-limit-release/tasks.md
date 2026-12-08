@@ -10,4 +10,4 @@
 ## 3 收尾
 - [x] 3.1 變異實錄：拿掉收尾 → `test_complete_over_limit_releases_turn_immediately`、`test_turn_and_byte_limits_reject_without_mutating_ciphertext` FAILED（2 failed, 17 passed）；不吞收尾錯誤 → `test_release_write_failure_keeps_original_limit_error` FAILED（1 failed, 1 passed）；還原後 34 passed。
 - [x] 3.2 `make gate-pr` 綠；矩陣 M-096 改 covered。
-- [ ] 3.3 實作 PR 對抗通道只掃 diff 一輪，原通道回驗；PR 首屏報都綠否。
+- [x] 3.3 實作 PR 對抗通道只掃 diff 一輪：CLEARED（0B/0M），評審另做「上限放寬到 4 MiB」變異證實 A-2 斷言能區分超量寫入；唯一措辭意見（`history.py` 註解「Redis 拒絕整個腳本」偏寬）已改為「update 腳本內 SET 遇 OOM」，屬註解不涉行為，不再派回驗。PR 首屏報都綠否。
