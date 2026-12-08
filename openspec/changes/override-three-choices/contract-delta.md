@@ -1,6 +1,6 @@
 # 覆寫三選一與會話標示契約差異（v0.3）
 
-狀態：負責人 2026-12-09 原話「一次全部做完 全部批准」，批准範圍＝本稿第 1～9 項全部（含提案輪評審後新增的 `UNJUDGED`、`Mark.description`、`ConversationTurn.revised_marks`）。實作輪依此同步 `contracts/openapi.yaml`，抬頭補一行：「# override-three-choices：v0.2 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』」。依據：design D1、D3、D4、D10、D11、UI4。
+狀態：負責人 2026-12-09 原話「一次全部做完 全部批准」，批准範圍＝本稿第 1～9 項全部（含提案輪評審後新增的 `UNJUDGED`、`Mark.description`、`ConversationTurn.revised_marks`）。實作輪依此同步 `contracts/openapi.yaml`，抬頭補一行：「# override-three-choices：v0.3 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』」。依據：design D1、D3、D4、D10、D11、UI4。
 
 ## 精確差異
 

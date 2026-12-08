@@ -1,4 +1,4 @@
-# override-three-choices：v0.2 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』
+# override-three-choices：v0.3 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』
 # local-thinking-fold：ChatResponse 新增選填 thinking（只在 route=LOCAL 可為字串、上限 32000 字），負責人 2026-12-05 於對話中原話「批准契約差異」。
 # block-review-rules：v0.3 契約差異（highlights／marks／override／/v1/rules，原因碼與 Span.type 擴充），負責人 2026-12-05 於對話中批准。
 # chat-history-persistence：負責人 2026-10-10 原話「批准 v0.2 契約草案」，新增會話入口及固定錯誤。
@@ -1305,7 +1305,7 @@ components:
           default: []
           items:
             $ref: '#/components/schemas/Mark'
-          description: 該輪使用者標記（只存位置與動作），送出時原值，永不修改；冪等比對與內容雜湊只看此欄
+          description: 該輪使用者標記（只存位置與動作）；歷史重判時套用並傳播字面值；送出時原值，永不修改
         revised_marks:
           anyOf:
           - type: array
