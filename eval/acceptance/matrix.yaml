@@ -340,3 +340,53 @@ rows:
     守門: services/gateway/tests/test_local_thinking.py；apps/web/src/Thinking.test.tsx
     狀態: covered
     卡: local-thinking-fold
+  - id: M-160
+    聲明: 自訂指示以金鑰庫主金鑰加密存於金鑰庫資料庫，瀏覽器任何 storage 不含指示；上限 1500 字，超過或空白 422 且不寫入不判定
+    守門: services/gateway/tests/test_custom_instructions_store.py；apps/web/src/SettingsPage.test.tsx（計畫新增）
+    狀態: uncovered
+    卡: custom-instructions
+  - id: M-161
+    聲明: 金鑰庫由版本 1 升為 2 前留備份，升版後金鑰與名單仍可解密；任一指示列竄改即整庫不可用
+    守門: services/gateway/tests/test_custom_instructions_store.py（計畫新增）
+    狀態: uncovered
+    卡: custom-instructions
+  - id: M-162
+    聲明: 指示寫入時當場經完整判定鏈判定，送出時以指示雜湊與名單為鍵查快取，名單變更即重判
+    守門: services/gateway/tests/test_custom_instructions_verdict.py（計畫新增）
+    狀態: uncovered
+    卡: custom-instructions
+  - id: M-163
+    聲明: 指示判 SAFE 原文附帶、SENSITIVE 遮罩後附帶、HIGH_RISK 不附帶雲端，訊息照自身判定路由，回應揭露 instructions_status
+    守門: services/gateway/tests/test_custom_instructions_egress.py（計畫新增）
+    狀態: uncovered
+    卡: custom-instructions
+  - id: M-164
+    聲明: 指示判定器故障、逾時、輸出無法解析或名單不可用時，/v1/chat 與會話路徑的雲端呼叫參數皆不含指示文字
+    守門: services/gateway/tests/test_custom_instructions_egress.py（計畫新增）
+    狀態: uncovered
+    卡: custom-instructions
+  - id: M-165
+    聲明: 指示與訊息的遮罩占位符不重號，回答中的占位符各自還原為對應原文
+    守門: services/gateway/tests/test_custom_instructions_egress.py（計畫新增）
+    狀態: uncovered
+    卡: custom-instructions
+  - id: M-166
+    聲明: 指示只經出境咽喉以供應商原生系統欄位附帶；未設定時三家轉接器呼叫參數不變；本機回答以 system 訊息原文附帶
+    守門: services/gateway/tests/test_custom_instructions_egress.py（計畫新增）
+    狀態: uncovered
+    卡: custom-instructions
+  - id: M-167
+    聲明: 訊息的分類與注入偵測請求不含指示文字，指示判定不改變訊息的等級與路由；指示不設注入豁免
+    守門: services/gateway/tests/test_custom_instructions_verdict.py（計畫新增）
+    狀態: uncovered
+    卡: custom-instructions
+  - id: M-168
+    聲明: 日誌與錯誤回應不含指示文字、字數或雜湊，只記啟用狀態、等級、原因碼、類別與 instructions_status
+    守門: services/gateway/tests/test_custom_instructions_logging.py（計畫新增）
+    狀態: uncovered
+    卡: custom-instructions
+  - id: M-169
+    聲明: 設定頁依 gateway 判定顯示指示會附帶、遮罩後附帶或不附帶雲端；對話結果在指示被扣下或遮罩時提示
+    守門: apps/web/src/SettingsPage.test.tsx；apps/web/src/ChatResult.test.tsx（計畫新增）
+    狀態: uncovered
+    卡: custom-instructions
