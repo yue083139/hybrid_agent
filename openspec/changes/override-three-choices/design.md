@@ -1,4 +1,6 @@
-# Design：高危處置三選一與會話標示介面 v0.2
+# Design：高危處置三選一與會話標示介面 v0.3
+
+v0.3：依 v0.2 回驗的兩項淨回歸改稿（紅隊 N1：非例外的模型失敗返回也標 `UNJUDGED`；架構 N2：改寫 block-review-rules「逐則標記隨輪次持久化」以容納 `revised_marks`）。
 
 v0.2：依提案輪雙通道評審（紅隊 R1～R4、架構 A1～A4）改稿；負責人 2026-12-09 裁「一次全部做完 全部批准」，三項未決照傾向、契約差異批准。
 
@@ -83,8 +85,9 @@ v0.2：依提案輪雙通道評審（紅隊 R1～R4、架構 A1～A4）改稿；
 - **不重判**：遮罩後直接進 `egress.dispatch`，不再呼叫本地分類器或注入偵測器。
 - **整則紅**（模型分段涵蓋整則、名單後備、`RULES_UNAVAILABLE`）：雲端只收到占位符。照裁定仍送出，不停用按鈕；對話框明示「整則將以占位符送出，雲端只會看到占位符」。
 - **模型沒判到的部分分兩種**：
-  - 模型迴圈**已開始**後提早返回（某塊判高危、不一致、偵測器判注入）或中途故障：其後各塊（故障時含故障那一塊）從未判過，gateway 以 `UNJUDGED` 標示（D11），`MASK_ALL` 一併遮掉。提案輪紅隊實錄：6514 字、首塊含高危字、6007 處另有高危字，判定只回 `[('MODEL_CHUNK',0,3000)]`、分類器呼叫 1 次，後段原文會在 `MASK_ALL` 下出境；D11 即為此修。
-  - 模型迴圈**未開始**（憑證、標紅、注入特徵、超長、語意命中或語意層故障在確定性層短路）：整則都沒經模型，不產生 `UNJUDGED`，`MASK_ALL` 只遮有標示的部分，其餘以原文出境；對話框在這些原因碼（`CREDENTIAL`、`USER_BLOCK`、`PROMPT_INJECTION`、`INPUT_TOO_LONG`、`SEMANTIC_RULE`、`RULES_UNAVAILABLE`、語意層故障的 `CLASSIFIER_UNAVAILABLE`）時明示「本地模型沒有判定其餘文字，未標示的部分以原文送出」。不把這種情況也標 `UNJUDGED`：那會讓憑證短路時整則成為占位符，使最常見的「遮掉金鑰再送」用途失效；而且使用者看到的是單一確定性原因，與「模型已在這則找到高危、卻只判了一部分」的誤導性不同。
+  - 模型迴圈**已開始**後，第 k 塊拿到有效判定且判高危、不一致或偵測器判注入：第 k+1 塊起從未判過；第 k 塊**沒拿到有效判定**（例外與非例外的返回皆是，見 D11 的清單）：第 k 塊起從未判過。gateway 以 `UNJUDGED` 標示（D11），`MASK_ALL` 一併遮掉。提案輪紅隊實錄：6514 字、首塊含高危字、6007 處另有高危字，判定只回 `[('MODEL_CHUNK',0,3000)]`、分類器呼叫 1 次，後段原文會在 `MASK_ALL` 下出境；D11 即為此修。
+  - 模型迴圈**未開始**（憑證、標紅、注入特徵、超長、語意命中或語意層故障在確定性層短路）：整則都沒經模型，不產生 `UNJUDGED`，`MASK_ALL` 只遮有標示的部分，其餘以原文出境；對話框明示「本地模型沒有判定其餘文字，未標示的部分以原文送出」。
+  - **提醒集合**（對話框顯示上述或「模型未完成判定」說明的原因碼）：確定性層短路的 `CREDENTIAL`、`USER_BLOCK`、`PROMPT_INJECTION`、`INPUT_TOO_LONG`、`SEMANTIC_RULE`、`RULES_UNAVAILABLE`，加上模型未拿到有效判定的 `CLASSIFIER_UNAVAILABLE`、`CLASSIFIER_INVALID_OUTPUT`、`CLASSIFIER_TRUNCATED`、`UNMATCHED`。後四者在 `MASK_ALL` 下已由 `UNJUDGED` 遮掉，仍留在提醒集合，讓使用者知道雲端收到的占位符來自「模型沒判成」而不是「模型判高危」（v0.2 把它們移出，屬回驗 N1 指出的淨回歸）。不把這種情況也標 `UNJUDGED`：那會讓憑證短路時整則成為占位符，使最常見的「遮掉金鑰再送」用途失效；而且使用者看到的是單一確定性原因，與「模型已在這則找到高危、卻只判了一部分」的誤導性不同。
   - 不採「出境前對遮罩版重跑模型」：裁定明言不重判。
 - **注入片段遮罩後仍出境**：判斷是應出境。注入防線（`injection_guard.py` 模組說明）保護的是本地分類器的判定不被操縱；`MASK_ALL` 不依賴分類結果，注入特徵命中的字句已換成占位符，偵測器判定的注入是整塊遮。剩下的是使用者自己訊息中的文字，送給使用者自己選的雲端模型，與一般 `SAFE` 請求同級。
 - 等級：有遮罩片段 `SENSITIVE`／`CLOUD_MASKED`，否則 `SAFE`／`CLOUD`（實務上不會發生，高危必有 `BLOCK` 標示或憑證；沒有時照 `SAFE` 送）；原因碼 `USER_OVERRIDE`。
@@ -154,9 +157,9 @@ v0.2：依提案輪雙通道評審（紅隊 R1～R4、架構 A1～A4）改稿；
 
 ### D11 模型迴圈未判完的範圍標 `UNJUDGED`
 
-`Highlight.source` 新增 `UNJUDGED`（與 `CREDENTIAL` 同批加入列舉）。`risk.classify` 的逐塊迴圈（`risk.py:114`「for chunk, (chunk_start, chunk_end) in zip(chunks(detection), chunk_ranges(detection), strict=True):」至 `:145`）在第 k 塊提早返回時，第 k+1 塊起至全文結尾回推成原文範圍，追加一筆 `kind=BLOCK`、`source=UNJUDGED` 標示；在第 k 塊故障（`ModelFailure` 或其他例外）時，自第 k 塊起至結尾標 `UNJUDGED`。迴圈未開始（確定性層短路）時不標（理由見 D3）。範圍與 `MODEL_CHUNK` 重疊的部分不重複標（塊之間有 200 字重疊，取「最後一個已判塊的結尾」之後為起點）。自動路徑上它只影響顯示（前端畫紅、卡片來源「模型未判定」），不改等級與原因碼；`MASK_ALL` 一併遮掉（D3）；`RAW` 對話框把它計入原文項目（D6）。
+`Highlight.source` 新增 `UNJUDGED`（與 `CREDENTIAL` 同批加入列舉）。`risk.classify` 的逐塊迴圈（`risk.py:114`「for chunk, (chunk_start, chunk_end) in zip(chunks(detection), chunk_ranges(detection), strict=True):」至 `:145`）在第 k 塊**拿到有效判定**並提早返回（`MODEL_FLAGGED`、`MODEL_INCONSISTENT`、偵測器判注入的 `PROMPT_INJECTION`）時，第 k+1 塊起至全文結尾回推成原文範圍，追加一筆 `kind=BLOCK`、`source=UNJUDGED` 標示。第 k 塊**沒拿到有效判定**的所有返回，不論是例外還是一般 `return`，一律自第 k 塊起至結尾標 `UNJUDGED`：`risk.py:118-122` 標記撞名的 `PROMPT_INJECTION`（`request.marker_in_text or request.marker in text`、`detect.marker in text`）、`:126-127`「if verdict is None:」的 `CLASSIFIER_INVALID_OUTPUT`、`:135-136`「if raw_detection is None:」的 `UNMATCHED`、`:138-139`「if injection is None:」偵測器輸出無效的 `CLASSIFIER_INVALID_OUTPUT`、`:142-145` 的 `ModelFailure` 與其他例外。實作上以單一 helper 包住迴圈內每個返回點，依「該塊是否已有有效判定」決定起點，不逐點手寫。迴圈未開始（確定性層短路）時不標（理由見 D3）。範圍與 `MODEL_CHUNK` 重疊的部分不重複標（塊之間有 200 字重疊，取「最後一個已判塊的結尾」之後為起點）。自動路徑上它只影響顯示（前端畫紅、卡片來源「模型未判定」），不改等級與原因碼；`MASK_ALL` 一併遮掉（D3）；`RAW` 對話框把它計入原文項目（D6）。
 
-**證偽欄**：可證偽。`test_unjudged_tail_highlighted`：重用提案輪紅隊的合成文字（`"SECRETA"`＋甲×3000＋乙×3000＋`"SECRETB"`＋丙×500，假分類器見 `SECRET` 即判高危），斷言有一筆 `source=UNJUDGED` 標示涵蓋 `SECRETB`（位置 6007）、分類器呼叫 1 次；`test_unjudged_after_model_failure`：第一塊即逾時，斷言 `UNJUDGED` 涵蓋整則；`test_no_unjudged_on_deterministic_short_circuit`：含金鑰的訊息不得有 `UNJUDGED`。
+**證偽欄**：可證偽。`test_unjudged_tail_highlighted`：重用提案輪紅隊的合成文字（`"SECRETA"`＋甲×3000＋乙×3000＋`"SECRETB"`＋丙×500，假分類器見 `SECRET` 即判高危），斷言有一筆 `source=UNJUDGED` 標示涵蓋 `SECRETB`（位置 6007）、分類器呼叫 1 次；`test_unjudged_after_model_failure`（參數化五種：第一塊逾時、單塊分類輸出無效 JSON、偵測器回空（`UNMATCHED`）、偵測器輸出無效、標記撞名返回）：斷言 `UNJUDGED` 涵蓋該塊起至結尾，且以 `MASK_ALL` 覆寫時雲端收到的文字不含該塊任何原文；`test_no_unjudged_on_deterministic_short_circuit`：含金鑰的訊息不得有 `UNJUDGED`。
 
 ## 介面決策（會話標示；負責人 2026-12-09 定案，參考畫布 https://claude.ai/artifact/Fx3khmEhxnHJAJqJQVoKzi 推薦版 A）
 
@@ -213,7 +216,7 @@ v0.2：依提案輪雙通道評審（紅隊 R1～R4、架構 A1～A4）改稿；
 - [BLOCK 設定的語意收窄為「只管雲端目標」] → 對齊既有規格；本地回答不出境。
 - [會話 `target` 被本機處理改成 ollama] → 前端 PATCH 改回，失敗時停在本地（安全方向）並提示。
 - [舊用戶端送無 `mode` 的覆寫一律 422] → 只有本 repo 的前端是用戶端，同 PR 更新。
-- [新增歷史輪標記端點擴大寫入面] → 只寫 `marks`、受 `revision` 保護、不觸發出境。
+- [新增歷史輪標記端點擴大寫入面] → 只寫 `revised_marks`（原 `marks` 不變）、受 `revision` 保護、保留中回 409、不觸發出境。
 
 ## Migration Plan
 
@@ -222,4 +225,4 @@ v0.2：依提案輪雙通道評審（紅隊 R1～R4、架構 A1～A4）改稿；
 - 舊輪次沒有 `revised_marks`，讀取時預設 null。
 - 回滾：前後端一起退版即回到 #36 語意；若只退 gateway 不退前端，舊 gateway 以 `StrictModel` 拒收 `mode` 欄位（422，零出境），歷史輪標記端點 404。localStorage 的濃淡鍵退版後無人讀取，無害。
 - 回滾補充：舊 gateway 以 `StrictModel` 讀到含 `revised_marks` 的輪次會判 `HISTORY_CORRUPT`，回滾前須清除該欄（PR 回滾段寫明）。
-- 歸檔順序：block-review-rules 必須先歸檔。本卡三份規格差異都依賴它的版本：`human-exposure-review`（整個能力由它新增，本卡 MODIFIED 四條）、`egress-routing`（「路由必須依最終風險等級與使用者選擇決定」以它的 v0.3 文字為底改寫）、`persistent-conversations`（「歷史上下文安全」以它的 v0.3 文字為底改寫）。
+- 歸檔順序：block-review-rules 必須先歸檔。本卡三份規格差異都依賴它的版本：`human-exposure-review`（整個能力由它新增，本卡 MODIFIED 四條）、`egress-routing`（「路由必須依最終風險等級與使用者選擇決定」以它的 v0.3 文字為底改寫）、`persistent-conversations`（「歷史上下文安全」以它的 v0.3 文字為底改寫；「逐則標記隨輪次持久化」由它新增、本卡 v0.3 改寫以容納 `revised_marks`）。

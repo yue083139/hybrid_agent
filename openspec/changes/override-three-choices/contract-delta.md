@@ -1,4 +1,4 @@
-# 覆寫三選一與會話標示契約差異（v0.2）
+# 覆寫三選一與會話標示契約差異（v0.3）
 
 狀態：負責人 2026-12-09 原話「一次全部做完 全部批准」，批准範圍＝本稿第 1～9 項全部（含提案輪評審後新增的 `UNJUDGED`、`Mark.description`、`ConversationTurn.revised_marks`）。實作輪依此同步 `contracts/openapi.yaml`，抬頭補一行：「# override-three-choices：v0.2 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』」。依據：design D1、D3、D4、D10、D11、UI4。
 
@@ -16,7 +16,7 @@
 
    `description` 改為「人工覆寫；只在重新判定為 HIGH_RISK 時生效，不保存；目標為本地模型時回 422」。
 3. `components.schemas.Span.properties.type.enum` 末尾加入 `BLOCK_MASKED`（`MASK_ALL` 下由 BLOCK 標示轉成的遮罩片段）。
-4. `components.schemas.Highlight.properties.source.enum` 末尾依序加入 `CREDENTIAL`、`UNJUDGED`：規則層憑證的 BLOCK 標示改用 `CREDENTIAL`，個資仍為 `RULE`；本地模型逐塊判定提早返回或故障後未判完的範圍以 `UNJUDGED` 標為 BLOCK（design D11）。
+4. `components.schemas.Highlight.properties.source.enum` 末尾依序加入 `CREDENTIAL`、`UNJUDGED`：規則層憑證的 BLOCK 標示改用 `CREDENTIAL`，個資仍為 `RULE`；本地模型逐塊判定時，拿到有效判定後提早返回的其後各塊、或未拿到有效判定（例外與非例外的返回皆是）的該塊起至結尾，以 `UNJUDGED` 標為 BLOCK（design D11）。v0.3 只改此說明文字，列舉值與批准範圍不變。
 5. `/v1/chat` 與 `/v1/conversations/{conversation_id}/chat` 的 description 補：「`target.provider=ollama` 時一律本地回答，不受 `high_risk_action=BLOCK` 影響；本地不可用時 `route=BLOCK`、`reason_code=LOCAL_UNAVAILABLE`」。
 6. 新端點：
 

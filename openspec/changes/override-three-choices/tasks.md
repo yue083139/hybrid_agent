@@ -1,11 +1,12 @@
-# Tasks v0.2
+# Tasks v0.3
 
 ## 0. 提案期（本批）
 
 - [x] 0.1 提案前探針 `services/gateway/tests/test_override_three_choices_probe.py` 實錄現況 (a)～(d)，8 passed，原樣輸出入 design「探針實錄」
 - [x] 0.2 四件套＋`contract-delta.md` v0.1；矩陣 M-097～M-107，v0.2 增 M-108（皆 uncovered，守門「計畫新增」）；`make gate-docs` 綠
 - [x] 0.3 提案輪雙通道評審（紅隊 NOT CLEARED 0B/3M/1m、架構 NOT CLEARED 0B/1M/3m）；v0.2 依 R1～R4、A1～A4 改稿
-- [ ] 0.3.1 開方 agent 回驗 v0.2 藥方落點（提案輪上限已用完，只收淨回歸／使原修復失效／假綠三類）
+- [x] 0.3.1 開方 agent 回驗 v0.2：架構 CLEARED（次要淨回歸 N2）、紅隊 NOT CLEARED 0B/1M（N1）；v0.3 改稿
+- [ ] 0.3.2 回驗 v0.3 的 N1、N2 落點
 - [x] 0.4 負責人 2026-12-09「一次全部做完 全部批准」：三項未決照傾向、`contract-delta.md` 第 1～9 項批准（原話已入 contract-delta 狀態行與 proposal 首屏）
 
 ## 1. 契約與治理文件（先於實作）
@@ -18,7 +19,7 @@
 
 ## 2. 先寫驗收（全部先紅）
 
-- [ ] 2.1 gateway `tests/test_override_modes.py`：D1（缺 `mode` 422 零出境、本地目標附 mode 422）、D2 `test_raw_sends_everything_but_credentials`、D3 七種 `BLOCK` 來源與整則、`test_mask_all_unjudged_tail_masked`（多塊、首塊高危、後段含高危字，斷言雲端不含後段高危字）、`test_mask_all_does_not_reclassify`、D10 `test_credential_highlight_source`、D11 `test_unjudged_tail_highlighted`／`test_unjudged_after_model_failure`／`test_no_unjudged_on_deterministic_short_circuit`、D8 稽核含 `mode`、遷移 `test_legacy_credential_highlight_mapped`
+- [ ] 2.1 gateway `tests/test_override_modes.py`：D1（缺 `mode` 422 零出境、本地目標附 mode 422）、D2 `test_raw_sends_everything_but_credentials`、D3 七種 `BLOCK` 來源與整則、`test_mask_all_unjudged_tail_masked`（多塊、首塊高危、後段含高危字，斷言雲端不含後段高危字）、`test_mask_all_does_not_reclassify`、D10 `test_credential_highlight_source`、D11 `test_unjudged_tail_highlighted`／`test_unjudged_after_model_failure`（參數化五種：逾時、單塊輸出無效、`UNMATCHED`、偵測器輸出無效、標記撞名；皆斷言 `MASK_ALL` 時雲端不含該塊原文）／`test_no_unjudged_on_deterministic_short_circuit`、D8 稽核含 `mode`、遷移 `test_legacy_credential_highlight_mapped`
 - [ ] 2.2 gateway `tests/test_override_failclosed_modes.py`（D9）：`test_failclosed_no_override`（`/v1/chat`、會話 × 判定器逾時且未附覆寫）；`test_failclosed_matrix`（`/v1/chat`、會話 × `RAW`、`MASK_ALL` × {雜湊不符、原因不符、類別不符、缺確認詞、缺 `mode`、`exposure=None`＋其餘有效的覆寫、重算拋例外}，判定器皆故障）⇒ 假轉接器呼叫 **0 次**；變異實錄：`apply_override` 的 `except` 改放行時「重算拋例外」列轉紅
 - [ ] 2.3 gateway `tests/test_local_processing.py`（D4）：BLOCK 設定下 `target=ollama` 本地回答、Ollama 全掛 `LOCAL_UNAVAILABLE`、兩者雲端 0 次；會話路徑同兩案，另斷言會話路徑在 BLOCK 設定＋`target=ollama` 時走 `store.run_with_lease`（替身計數 1 次）；架構測試 `test_answers_locally_single_source`（`api/conversations.py` 匯入 `egress.answers_locally`、不自寫條件）
 - [ ] 2.4 gateway `tests/test_block_review_conversation.py` 增 D7 各案（含 `test_conversation_override_keeps_first_pass_rows`：超過 8 輪＋1 輪 `LOCAL`，`MASK_ALL` 成功且遮罩對到正確列；`test_history_highlight_even_when_current_high_risk`）與 UI4 三案（`test_patch_turn_marks_affects_next_context`、`test_patch_turn_marks_rejects_pending_and_invalid`（含保留中 409 `CONVERSATION_BUSY`）、`test_patch_turn_marks_keeps_idempotency`）
@@ -29,7 +30,7 @@
 
 - [ ] 3.1 `models.py`：`Override.mode`、`Span.type` 加 `BLOCK_MASKED`、`Highlight.source` 加 `CREDENTIAL` 與 `UNJUDGED`、`TurnMarksUpdate`；`conversation_models.py`：`revised_marks`、讀出舊輪次時 `RULE`＋`BLOCK` 對應為 `CREDENTIAL`
 - [ ] 3.2 `exposure.py`：`override_spans(mode, block_highlights)`；`deterministic_highlights` 憑證改 `CREDENTIAL`
-- [ ] 3.3 `risk.py`：逐塊迴圈提早返回或故障時追加 `UNJUDGED`（D11）；`apply_override`／`override_mask` 依 mode；不再呼叫模型
+- [ ] 3.3 `risk.py`：逐塊迴圈的每個返回點經單一 helper 追加 `UNJUDGED`（D11：有效判定後提早返回自下一塊起、未拿到有效判定的例外與非例外返回自本塊起）；`apply_override`／`override_mask` 依 mode；不再呼叫模型
 - [ ] 3.4 `conversation_context.py`：`select_context` 回傳列識別鍵；`override_context` 固定用首判列、只移除未出境輪次、依 mode 重算、整體標示映射整列；`HISTORY` 標示改為只看歷史列；列標記與傳播讀 `revised_marks ?? marks`
 - [ ] 3.5 `egress.py` 匯出 `answers_locally()`，`dispatch` 與 `api/conversations.py` 共用；稽核行加 `mode`（`app.py`、`api/conversations.py`）
 - [ ] 3.6 `history.py`＋`api/conversations.py`：已完成輪次標記端點（寫 `revised_marks`、保留中 409 `CONVERSATION_BUSY`、冪等比對只看 `marks`）

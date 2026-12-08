@@ -1,4 +1,4 @@
-# 持久會話規格 delta v0.2（override-three-choices）
+# 持久會話規格 delta v0.3（override-three-choices）
 
 ## MODIFIED Requirements
 
@@ -33,6 +33,30 @@
 #### Scenario: 原文照送時歷史紅色以原文出境、憑證仍遮
 - **WHEN** 歷史輪含 deny 名單字與一把合成金鑰，當則附有效人工覆寫（`mode=RAW`）與確認詞
 - **THEN** 雲端收到的上下文 MUST 含該 deny 名單字，MUST NOT 含該金鑰
+
+### Requirement: 逐則標記隨輪次持久化
+
+使用者訊息附帶的 `marks` MUST 隨該輪次加密保存（只存位置與動作，不另存原文副本），並 MUST 在之後每次以該輪作為歷史上下文重判時重新套用；該輪 `revised_marks` 非 null 時 MUST 以其取代 `marks`，重新套用與字面值傳播皆同。本會話全部已完成輪次（不限於進入上下文者）的 `MASK` 與 `BLOCK` 標記所標範圍的原文字面值，MUST 在該次上下文的每一列（含助手回答列）以相同動作比對；`ALLOW` 標記 MUST 只作用於原列原範圍。輪次結果的 `highlights` MUST 隨輪次保存，供重新載入時顯示。
+
+#### Scenario: 上一輪標黃的片段
+- **WHEN** 第一輪把「王小明」標為 `MASK` 後送出，第二輪的歷史上下文納入第一輪
+- **THEN** 第二輪雲端收到的上下文 MUST NOT 含「王小明」
+
+#### Scenario: 雲端回答引用了標黃片段
+- **WHEN** 第一輪把「王小明」標為 `MASK`，雲端回答引用其占位符並在本機還原為「王小明」後保存，第二輪的歷史上下文納入第一輪的使用者與助手列
+- **THEN** 第二輪雲端收到的上下文 MUST NOT 含「王小明」
+
+#### Scenario: 標記輪次已滑出上下文窗口
+- **WHEN** 第一輪把「王小明」標為 `MASK`，第二輪雲端回答引用並在本機還原為「王小明」，第十輪的上下文只含第二至第九輪
+- **THEN** 第十輪雲端收到的上下文 MUST NOT 含「王小明」
+
+#### Scenario: 上一輪標紅的片段
+- **WHEN** 第一輪把某片段標為 `BLOCK`（因而走本地），第二輪的歷史上下文納入第一輪
+- **THEN** 第二輪最終等級 MUST 為 `HIGH_RISK`，除非第二輪附有效人工覆寫
+
+#### Scenario: 事後修改取代原標記
+- **WHEN** 第一輪送出時把「王小明」標為 `MASK`，事後經已完成輪次標記端點改為空陣列（`revised_marks` 為 `[]`），第二輪的歷史上下文納入第一輪
+- **THEN** 第二輪的重判 MUST NOT 套用第一輪原 `marks` 中的 `MASK`
 
 ## ADDED Requirements
 

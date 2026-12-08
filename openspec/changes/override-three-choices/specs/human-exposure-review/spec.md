@@ -1,4 +1,4 @@
-# 人工審閱出境 delta v0.2（override-three-choices）
+# 人工審閱出境 delta v0.3（override-three-choices）
 
 ## MODIFIED Requirements
 
@@ -94,11 +94,15 @@
 
 ### Requirement: 模型未判完的範圍必須標示
 
-本地分類器逐塊判定時，若在某塊提早返回（判高危、不一致或偵測到注入），其後各塊 MUST 以 `kind=BLOCK`、`source=UNJUDGED` 標示；若在某塊故障，自該塊起至結尾 MUST 以 `UNJUDGED` 標示。逐塊判定未開始（確定性層已定案）時 MUST NOT 產生 `UNJUDGED`。`UNJUDGED` MUST NOT 改變等級與原因碼。
+本地分類器逐塊判定時，若某塊拿到有效判定並提早返回（判高危、不一致或偵測到注入），其後各塊 MUST 以 `kind=BLOCK`、`source=UNJUDGED` 標示；若某塊沒有拿到有效判定（例外與非例外的返回皆是，含逾時、輸出無效、偵測器無回應、偵測器輸出無效、標記撞名），自該塊起至結尾 MUST 以 `UNJUDGED` 標示。逐塊判定未開始（確定性層已定案）時 MUST NOT 產生 `UNJUDGED`。`UNJUDGED` MUST NOT 改變等級與原因碼。
 
 #### Scenario: 首塊判高危
 - **WHEN** 一則 6514 字的訊息，首塊被判 `HIGH_RISK`，位置 6007 另有合成高危字
 - **THEN** 回應 MUST 含涵蓋位置 6007 的 `UNJUDGED` 標示，分類器呼叫次數 MUST 為 1
+
+#### Scenario: 單塊輸出無效
+- **WHEN** 一則短訊息，本地分類器回傳無法解析的輸出（`CLASSIFIER_INVALID_OUTPUT`），請求附有效 `override`（`mode=MASK_ALL`）
+- **THEN** 判定結果 MUST 含涵蓋整則的 `UNJUDGED` 標示，雲端轉接器收到的文字 MUST NOT 含該訊息任何原文
 
 #### Scenario: 憑證短路不標未判定
 - **WHEN** 請求含 `sk-` 後接 40 個 `0`

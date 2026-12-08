@@ -1,8 +1,8 @@
-# 高危處置三選一與會話標示介面 v0.2
+# 高危處置三選一與會話標示介面 v0.3
 
-版本：v0.2
-檔位：S（出境路徑與遮罩口徑、`contracts/` 變更、修訂 #36 block-review-rules 已定的覆寫口徑與 ADR-0005；併入的會話標示介面本屬 B 檔，隨本卡走 S 檔流程）；主人：@yue083139；狀態：提案定稿 v0.2，負責人 2026-12-09 原話「一次全部做完 全部批准」——批准範圍：本卡全部決策（含三項未決照我的傾向）與 `contract-delta.md` 第 1～9 項契約差異。
-評審閉環否：提案輪雙通道已評（紅隊 NOT CLEARED 0B/3M/1m、架構 NOT CLEARED 0B/1M/3m），v0.2 依藥方 R1～R4、A1～A4 全數改稿，待開方 agent 回驗；提案輪上限已用完。測試與門禁綠否：提案前探針 `services/gateway/tests/test_override_three_choices_probe.py` 8 passed（記錄現況，不是驗收）；`make gate-docs` 綠。
+版本：v0.3
+檔位：S（出境路徑與遮罩口徑、`contracts/` 變更、修訂 #36 block-review-rules 已定的覆寫口徑與 ADR-0005；併入的會話標示介面本屬 B 檔，隨本卡走 S 檔流程）；主人：@yue083139；狀態：提案定稿 v0.3，負責人 2026-12-09 原話「一次全部做完 全部批准」——批准範圍：本卡全部決策（含三項未決照我的傾向）與 `contract-delta.md` 第 1～9 項契約差異。
+評審閉環否：提案輪雙通道已評（紅隊 NOT CLEARED 0B/3M/1m、架構 NOT CLEARED 0B/1M/3m），v0.2 依藥方 R1～R4、A1～A4 全數改稿；v0.2 回驗架構 CLEARED（1 項次要淨回歸 N2）、紅隊 NOT CLEARED 0B/1M（淨回歸 N1），v0.3 兩項已改，待回驗；提案輪上限已用完，只收淨回歸／使原修復失效／假綠。測試與門禁綠否：提案前探針 `services/gateway/tests/test_override_three_choices_probe.py` 8 passed（記錄現況，不是驗收）；`make gate-docs` 綠。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-097～M-108，皆 uncovered，守門皆「計畫新增」；不改既有行的覆蓋聲明（M-087～M-093 的聲明文字在實作輪隨 ADR-0005 修訂同步改寫，屬本卡 tasks 1.4）。
 
 1. 選「`Override` 加必填 `mode`（`RAW`｜`MASK_ALL`），本機處理不走覆寫、改以 `target=ollama` 重送」／代價：契約加一個必填欄位（舊形狀的覆寫一律 422），另須修 `egress.dispatch` 讓 BLOCK 設定下的 `target=ollama` 也本地回答，會話的 `target` 會被這一輪改成 ollama、由前端 PATCH 改回／可被「缺 `mode` 的覆寫回 200」或「BLOCK 設定下 `target=ollama` 的高危請求 `route` 不為 `LOCAL`」證偽。
@@ -72,7 +72,7 @@
 
 - `human-exposure-review`：覆寫分兩種 mode、確認畫面揭露、稽核欄位、標示介面與懸停卡片（修訂 block-review-rules 的同名需求，歸檔順序須在 block-review-rules 之後）。
 - `egress-routing`：覆寫後的遮罩集合依 mode；本地目標一律本地回答。
-- `persistent-conversations`：會話覆寫依 mode 逐列與整體重算；歷史輪標記可事後修改。
+- `persistent-conversations`：會話覆寫依 mode 逐列與整體重算；歷史輪標記可事後修改；改寫 block-review-rules 的「逐則標記隨輪次持久化」，`revised_marks` 非 null 時取代 `marks`（重新套用與傳播皆同），避免兩卡歸檔後出現互斥的 MUST。
 
 ## Impact
 
