@@ -156,13 +156,13 @@
 
 **升版備份的生命週期**（v0.2，評審 M3）：
 - 檔名帶時間戳：升版交易前把 `vault.db` 以 SQLite online backup 複製為同目錄 `vault.db.pre-v2-<UTC YYYYMMDDTHHMMSSZ>`（`secure_file` 同權限），每次升版嘗試都產生新檔，**不沿用既有快照**；複製或驗證（`validate_existing` 以版本 1 驗）失敗 ⇒ 不升版、金鑰庫不可用。
-- 升版驗證成功後：日誌記一行 `vault upgraded to v2 backup=<檔名>`（只檔名）；設定頁以 `GET /v1/vault/backups`（只回檔名與建立時間，不回路徑與內容）顯示提示「金鑰庫已升版，舊版備份仍含升版前的金鑰密文」，附刪除指令 `uv run --project services/gateway python -m hybrid_gateway.storage_ops delete-vault-backup --name <檔名>`（只接受符合 `^vault\.db\.pre-v2-[0-9]{8}T[0-9]{6}Z$` 的檔名、只刪金鑰庫同目錄下的檔）。web 不提供刪除按鈕，以免網頁端多一個刪檔入口。
+- 升版驗證成功後的提示只走兩處（v0.2 協調者裁：不新增 HTTP 端點、設定頁不顯示）：(1) gateway 啟動日誌一行固定字樣 `vault upgraded to v2; old-version backup retained, delete after verification: backup=<備份路徑>`，除固定字樣外只記備份路徑；(2) `docs/secure-storage-operations.md`「升版備份」段。刪除指令為 `uv run --project services/gateway python -m hybrid_gateway.storage_ops delete-vault-backup --name <檔名>`（只接受符合 `^vault\.db\.pre-v2-[0-9]{8}T[0-9]{6}Z$` 的檔名、只刪金鑰庫同目錄下的檔）。web 不顯示備份、不提供刪除入口。
 - 金鑰刪除或更換：`docs/secure-storage-operations.md` 新增「升版備份」段並在金鑰刪除／更換說明處交叉引用——刪除或更換供應商金鑰、或懷疑金鑰外洩時，須一併刪除所有 `vault.db.pre-v2-*`（它們仍含舊金鑰密文，主密鑰外洩即可解）。
 - `storage_ops migrate-vault`：只搬 `vault.db` 本體，**不搬** `pre-v2` 備份；執行時若來源目錄有 `vault.db.pre-v2-*`，在標準輸出列出檔名並提示「備份未隨移轉搬移，請在來源端確認後刪除或自行保存」，結束碼不變。
 
 `GET` 回傳明文給同源設定頁（使用者要能編輯自己的指示），回應頭 `Cache-Control: no-store`；前端只放在設定頁元件狀態，不寫任何 storage。
 
-證偽（計畫新增測試，判據如下）：`test_instructions_encrypted_at_rest`（直接讀 SQLite 檔位元組不含指示文字）；`test_vault_v1_upgrades_to_v2_keys_still_decrypt`（升版後金鑰與名單解密成功，且同目錄恰多一個符合時間戳格式的 `pre-v2` 檔）；`test_upgrade_never_reuses_stale_backup`（預先放一個舊時間戳 `pre-v2` 檔 ⇒ 升版仍產生新檔，舊檔位元組不變）；`test_v2_with_tampered_row_is_unavailable`；`test_delete_vault_backup_rejects_other_names`（`--name vault.db`、`../x`、絕對路徑皆拒絕且檔案不變）；`test_migrate_vault_lists_backups`（來源目錄有 `pre-v2` ⇒ 標準輸出含檔名、目標目錄無該檔）；web `SettingsPage.test.tsx` 斷言存取後 `localStorage`／`sessionStorage` 皆不含指示字串、有備份時顯示提示與指令。
+證偽（計畫新增測試，判據如下）：`test_instructions_encrypted_at_rest`（直接讀 SQLite 檔位元組不含指示文字）；`test_vault_v1_upgrades_to_v2_keys_still_decrypt`（升版後金鑰與名單解密成功，且同目錄恰多一個符合時間戳格式的 `pre-v2` 檔）；`test_upgrade_never_reuses_stale_backup`（預先放一個舊時間戳 `pre-v2` 檔 ⇒ 升版仍產生新檔，舊檔位元組不變）；`test_v2_with_tampered_row_is_unavailable`；`test_delete_vault_backup_rejects_other_names`（`--name vault.db`、`../x`、絕對路徑皆拒絕且檔案不變）；`test_migrate_vault_lists_backups`（來源目錄有 `pre-v2` ⇒ 標準輸出含檔名、目標目錄無該檔）；`test_upgrade_logs_backup_notice`（升版後 caplog 恰一行上述固定字樣，該行去掉固定字樣後只剩備份路徑）；web `SettingsPage.test.tsx` 斷言存取後 `localStorage`／`sessionStorage` 皆不含指示字串。
 
 ### D5 SENSITIVE 指示的遮罩與還原
 
@@ -216,13 +216,13 @@ v0.1 讓本機回答不論等級都附帶原文。評審指出：本機回答寫
 
 設定頁「自訂指示」區：多行文字框、`n／1500` 字數、啟用開關、儲存、刪除；儲存後顯示判定結果：SAFE「會附帶」、SENSITIVE「遮罩後附帶」並以既有黃色標示片段、HIGH_RISK「不會附帶（雲端與本機回答皆不使用）」並以紅色標示片段與原因（含「疑似提示注入」）。對話結果在 `WITHHELD` 顯示一行提示並連到設定頁；`APPLIED_MASKED` 顯示「自訂指示已遮罩後附帶」。不新增 localStorage 鍵；判定與標示只呈現 gateway 回傳欄位（ADR-0001 決策 2）。
 
-證偽（計畫新增測試，判據如下）：`SettingsPage.test.tsx`（四種狀態文案、1501 字前端擋並顯示、升版備份提示）、`ChatResult.test.tsx`（`WITHHELD`、`APPLIED_MASKED` 提示）。
+證偽（計畫新增測試，判據如下）：`SettingsPage.test.tsx`（四種狀態文案、1501 字前端擋並顯示）、`ChatResult.test.tsx`（`WITHHELD`、`APPLIED_MASKED` 提示）。
 
 ## Risks / Trade-offs
 
 - [合法指示被注入規則誤判] → 設定頁即時顯示標示讓使用者改寫；誤判率以真棧實錄累積，屬 followup（規則層對系統提示文體的專屬評估集）。
 - [降版即金鑰庫不可用] → 升版前留帶時間戳的 `vault.db.pre-v2-*`（D4）；`docs/secure-storage-operations.md` 明寫降版步驟。
-- [升版備份長期保存舊金鑰密文] → D4 生命週期：日誌與設定頁提示、刪除指令、金鑰刪除／更換時一併刪備份、`migrate-vault` 列出不搬。
+- [升版備份長期保存舊金鑰密文] → D4 生命週期：啟動日誌與維運文件提示、刪除指令、金鑰刪除／更換時一併刪備份、`migrate-vault` 列出不搬。
 - [判定失敗被快取而指示永久扣下] → D1 判定失敗不入快取。
 - [快取鍵漏欄位而放行舊判定] → 鍵含整個 `RuleSet`；分類模型或判定程式改變必經重啟（設定來自環境變數），重啟清空快取；會話與當則標記不進快取，每則確定性比對（D1）。
 - [雲端模型不遵循系統欄位] → 不影響安全，只影響品質；真棧實錄記錄。

@@ -16,7 +16,7 @@
 
 ## 2. 先寫驗收（全部先紅）
 
-- [ ] 2.1 gateway `tests/test_custom_instructions_store.py`（D4、D10）：加密落地、GET no-store、1500／1501、空白 422、v0／v1 升 v2 並新建帶時間戳備份、`test_upgrade_never_reuses_stale_backup`、竄改列整庫不可用、未知欄位 422 不回顯、`GET /v1/vault/backups` 只回檔名；`tests/test_storage_ops.py` 增 `test_delete_vault_backup_rejects_other_names`、`test_migrate_vault_lists_backups`
+- [ ] 2.1 gateway `tests/test_custom_instructions_store.py`（D4、D10）：加密落地、GET no-store、1500／1501、空白 422、v0／v1 升 v2 並新建帶時間戳備份、`test_upgrade_never_reuses_stale_backup`、竄改列整庫不可用、未知欄位 422 不回顯、`test_upgrade_logs_backup_notice`；`tests/test_storage_ops.py` 增 `test_delete_vault_backup_rejects_other_names`、`test_migrate_vault_lists_backups`
 - [ ] 2.2 gateway `tests/test_custom_instructions_verdict.py`（D1、D8）：PUT 當場判定、快取命中零分類呼叫、名單變更重判、`test_failure_verdict_not_cached`、合法指示 CI06 判注入、`test_message_classification_excludes_instruction`、`test_instruction_verdict_does_not_change_message_level`
 - [ ] 2.3 gateway `tests/test_custom_instructions_egress.py`（D1、D2、D3、D5、D6、D7）：四種等級 × 雲端／本機（同口徑）；`test_message_mask_mark_masks_instruction`（會話與 `/v1/chat` 各一）、`test_deny_mark_withholds_instruction_even_with_override`；`test_local_answer_withholds_high_risk_instruction`、`test_local_then_cloud_context_has_no_instruction`（會話，PATCH 回雲端目標）；`test_status_none_when_local_unavailable`；`test_literal_placeholder_in_instruction_not_restored`；`/v1/chat` 與會話路徑各一列「指示判定器拋例外／逾時／無法解析 ⇒ 轉接器系統欄位為空且全部參數不含指示」；訊息判定器故障且無有效覆寫 ⇒ 轉接器 0 次；覆寫不放行高危指示；占位符不相交且各自還原；三家系統欄位名；未附帶時呼叫參數與快照相同
 - [ ] 2.4 gateway `tests/test_custom_instructions_logging.py`（D9）：寫入 422、判定失敗、雲端失敗三路徑日誌不含指示任一連續 3 字
@@ -25,19 +25,19 @@
 
 ## 3. 實作
 
-- [ ] 3.1 `vault.py`：`custom_instructions` 表、migration 1→2、帶時間戳 `pre-v2` 備份（online backup、驗證後才升版）、`validate_existing` 版本 2 白名單與逐列驗證；`storage_ops.py`：`delete-vault-backup`、`migrate-vault` 列出備份；`api`：`GET /v1/vault/backups`
+- [ ] 3.1 `vault.py`：`custom_instructions` 表、migration 1→2、帶時間戳 `pre-v2` 備份（online backup、驗證後才升版）、`validate_existing` 版本 2 白名單與逐列驗證；`storage_ops.py`：`delete-vault-backup`、`migrate-vault` 列出備份；升版成功記啟動日誌固定字樣＋備份路徑
 - [ ] 3.2 `rules.py`：`mask(..., reserved="")` 選填參數（預設行為不變）；`risk.classify`、`conversation_context.project` 與覆寫重算的訊息遮罩把指示原文放進 `reserved`
 - [ ] 3.3 新增 `instructions.py`：快取（判定失敗類不入）、每則標記字面值比對、`resolve_instructions(...) -> Attachment`（只帶文字與還原表，預設不附帶，外層例外一律不附帶）；`egress.dispatch` 在最終路由定下後算 `instructions_status`
 - [ ] 3.4 新增 `api/instructions.py`：GET／PUT／DELETE、no-store、稽核行
 - [ ] 3.5 `providers.py` 三家 `system` 參數；`ollama_client.answer(system=)`；`egress.dispatch` 收 `Attachment` 並合併還原表
 - [ ] 3.6 `app.py`、`api/conversations.py`：每則請求取指示、稽核行加 `instructions=`；`models.py` 加 `instructions_status`
-- [ ] 3.7 web：設定頁自訂指示區與升版備份提示、`api.ts`、`ChatResult.tsx` 提示
+- [ ] 3.7 web：設定頁自訂指示區（不顯示升版備份）、`api.ts`、`ChatResult.tsx` 提示
 - [ ] 3.8 刪除提案前探針中的 `/api/status` 繞過段（c2）或保留並註明只供量測；`make gate-pr` 綠
 
 ## 4. 真棧實錄
 
 - [ ] 4.1 `make dev`＋本機 Ollama（停用雲端）＋真雲端供應商一家（真金鑰只經金鑰庫）：存 CI01（SAFE）、CI09（SENSITIVE）、CI10（HIGH_RISK）各送一則，記錄 `instructions_status`、回答是否遵循指示、gateway 日誌（只含允許欄位）；停掉 Ollama 再送一則記錄 `WITHHELD`
-- [ ] 4.2 升版實測：以 v1 金鑰庫副本啟動，確認 `vault.db.pre-v2-<時間戳>` 產生、日誌與設定頁提示出現、金鑰與名單可用；以該備份回滾舊版可啟動；刪除指令刪掉備份
+- [ ] 4.2 升版實測：以 v1 金鑰庫副本啟動，確認 `vault.db.pre-v2-<時間戳>` 產生、啟動日誌固定字樣出現、金鑰與名單可用；以該備份回滾舊版可啟動；刪除指令刪掉備份
 
 ## 5. 實作輪評審與合入
 

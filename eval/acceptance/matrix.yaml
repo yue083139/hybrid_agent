@@ -346,7 +346,7 @@ rows:
     狀態: uncovered
     卡: custom-instructions
   - id: M-161
-    聲明: 金鑰庫由版本 1 升為 2 前新建帶時間戳備份（不沿用舊備份），升版後金鑰與名單仍可解密並提示備份與刪除指令；刪除指令只收備份檔名，移轉不搬備份；任一指示列竄改即整庫不可用
+    聲明: 金鑰庫由版本 1 升為 2 前新建帶時間戳備份（不沿用舊備份），升版後金鑰與名單仍可解密，啟動日誌以固定字樣提示備份路徑（不經 HTTP 揭露）；刪除指令只收備份檔名，移轉不搬備份；任一指示列竄改即整庫不可用
     守門: services/gateway/tests/test_custom_instructions_store.py；services/gateway/tests/test_storage_ops.py（計畫新增）
     狀態: uncovered
     卡: custom-instructions

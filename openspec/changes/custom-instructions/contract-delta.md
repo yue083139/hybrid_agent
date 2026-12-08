@@ -1,6 +1,6 @@
 # 自訂指示契約差異（v0.2）
 
-修訂紀錄：v0.2 依提案輪評審——版本號改為相對寫法（m4）；刪除「LOCAL ⇒ NONE／APPLIED」不變量（M1：本機回答與雲端同口徑）；新增 `GET /v1/vault/backups`（M3）；`InstructionsStatus` 說明改寫。
+修訂紀錄：v0.2 依提案輪評審——版本號改為相對寫法（m4）；刪除「LOCAL ⇒ NONE／APPLIED」不變量（M1：本機回答與雲端同口徑）；M3 的升版備份提示只走啟動日誌與維運文件，不新增 HTTP 端點（協調者裁）；`InstructionsStatus` 說明改寫。
 
 狀態：負責人 2026-12-09「一次全部做完 全部批准」涵蓋本卡定稿版差異；提案輪評審若改動本檔，以定稿版為準。**基於 0.5.0（override-three-choices）之後**：本卡實作時 `contracts/openapi.yaml` 須已套用 override-three-choices 的差異；若屆時該卡未合入，先等它或與負責人另議順序，不得兩卡各自升同一個版本號。抬頭批准註記於套用時補一行，照錄上列原話。依據：design D1、D2、D4、D9、D10。
 
@@ -41,16 +41,6 @@
         "204": { description: 已刪除 }
         "403": { $ref: "#/components/responses/OriginRejected" }
         "503": { $ref: "#/components/responses/VaultUnavailable" }
-  /v1/vault/backups:
-    get:
-      summary: 列出金鑰庫升版備份（只檔名與建立時間）；刪除只經本機指令 storage_ops delete-vault-backup
-      responses:
-        "200":
-          description: 備份清單；無備份時為空陣列
-          headers: { Cache-Control: { schema: { type: string, const: no-store } } }
-          content: { application/json: { schema: { $ref: "#/components/schemas/VaultBackupList" } } }
-        "403": { $ref: "#/components/responses/OriginRejected" }
-        "503": { $ref: "#/components/responses/VaultUnavailable" }
 ```
 
 3. 新 schema：
@@ -89,21 +79,6 @@
       type: string
       enum: [NONE, APPLIED, APPLIED_MASKED, WITHHELD]
       description: 由 gateway 在最終路由定下後算出；雲端與本機回答同口徑。NONE＝未設定、停用或未呼叫任何模型（含本地不可用）；APPLIED＝原文附帶；APPLIED_MASKED＝遮罩後附帶（含標記遮罩命中）；WITHHELD＝判定為高危、判定失敗或命中不出境標記，未附帶
-    VaultBackupList:
-      type: object
-      additionalProperties: false
-      required: [backups]
-      properties:
-        backups:
-          type: array
-          maxItems: 50
-          items:
-            type: object
-            additionalProperties: false
-            required: [name, created_at]
-            properties:
-              name: { type: string, pattern: '^vault\.db\.pre-v2-[0-9]{8}T[0-9]{6}Z$' }
-              created_at: { type: string, format: date-time }
 ```
 
 4. `components.schemas.ChatResponse.properties` 加入（**不**加入 `required`，舊會話輪次結果缺此欄時讀作 `NONE`）：
@@ -127,7 +102,7 @@
 ## 非契約檔但屬「資料庫 migration」的差異（同受契約即法律）
 
 7. 金鑰庫 `PRAGMA user_version` 1 → 2，升版前留 `vault.db.pre-v2-<UTC YYYYMMDDTHHMMSSZ>`（每次新建、不沿用）；新表 `custom_instructions (id TEXT PRIMARY KEY, ciphertext BLOB NOT NULL, updated_at TEXT NOT NULL)`，唯一合法列 `id='default'`；`ciphertext`＝Fernet(`{"version":1,"text":str,"enabled":bool}`)。版本白名單 `{0:[api_keys], 1:[api_keys, exposure_rules], 2:[api_keys, custom_instructions, exposure_rules]}`。
-8. 本機指令（非 HTTP 契約）：`storage_ops delete-vault-backup --name <檔名>`；`storage_ops migrate-vault` 不搬 `pre-v2` 備份並列出其檔名。
+8. 本機指令與日誌（非 HTTP 契約）：`storage_ops delete-vault-backup --name <檔名>`；`storage_ops migrate-vault` 不搬 `pre-v2` 備份並列出其檔名；升版成功時 gateway 啟動日誌一行固定字樣＋備份路徑。升版備份**不**經任何 HTTP 端點揭露。
 
 其餘欄位、原因碼、路由不變量、`/v1/chat` 與會話請求本體、`/v1/rules`、金鑰端點均無差異。
 

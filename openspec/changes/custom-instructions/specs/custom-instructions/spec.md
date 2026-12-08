@@ -20,7 +20,11 @@ gateway MUST 將自訂指示以金鑰庫主金鑰 Fernet 加密，存於金鑰�
 
 ### Requirement: 金鑰庫升版備份必須有可見的生命週期
 
-升版驗證成功後 gateway MUST 在日誌記錄備份檔名，並以 `GET /v1/vault/backups` 只回備份檔名與建立時間；設定頁 MUST 提示備份仍含升版前的金鑰密文並顯示刪除指令。刪除 MUST 只經本機指令 `storage_ops delete-vault-backup`，且只接受符合備份檔名格式、位於金鑰庫同目錄的檔。`storage_ops migrate-vault` MUST NOT 搬移備份，並 MUST 列出來源目錄的備份檔名。
+升版驗證成功後 gateway MUST 在啟動日誌記一行固定字樣，除固定字樣外只含備份路徑；MUST NOT 經任何 HTTP 端點揭露備份，設定頁 MUST NOT 顯示此提示。刪除 MUST 只經本機指令 `storage_ops delete-vault-backup`，且只接受符合備份檔名格式、位於金鑰庫同目錄的檔。`storage_ops migrate-vault` MUST NOT 搬移備份，並 MUST 列出來源目錄的備份檔名。
+
+#### Scenario: 升版提示只在日誌
+- **WHEN** gateway 開啟版本 1 的金鑰庫並升版成功
+- **THEN** 日誌 MUST 恰有一行升版備份固定字樣，該行去掉固定字樣後 MUST 只剩備份路徑
 
 #### Scenario: 刪除指令拒絕其他檔名
 - **WHEN** 以 `--name vault.db` 或含路徑分隔字元的名稱執行刪除指令
@@ -112,7 +116,7 @@ gateway MUST 將自訂指示以金鑰庫主金鑰 Fernet 加密，存於金鑰�
 
 ### Requirement: 設定頁必須呈現指示的判定結果，對話結果必須揭露未附帶
 
-設定頁 MUST 提供指示的編輯、字數（上限 1500）、啟用、儲存與刪除，並依 gateway 回傳的判定摘要顯示「會附帶」「遮罩後附帶」「不會附帶（雲端與本機回答皆不使用）」三種狀態與標示，並在有升版備份時顯示提示與刪除指令；對話結果在 `instructions_status` 為 `WITHHELD` 時 MUST 顯示提示，為 `APPLIED_MASKED` 時 MUST 顯示已遮罩附帶。web MUST NOT 自行判定指示等級。
+設定頁 MUST 提供指示的編輯、字數（上限 1500）、啟用、儲存與刪除，並依 gateway 回傳的判定摘要顯示「會附帶」「遮罩後附帶」「不會附帶（雲端與本機回答皆不使用）」三種狀態與標示；對話結果在 `instructions_status` 為 `WITHHELD` 時 MUST 顯示提示，為 `APPLIED_MASKED` 時 MUST 顯示已遮罩附帶。web MUST NOT 自行判定指示等級。
 
 #### Scenario: 被扣下時提示
 - **WHEN** 回應 `instructions_status=WITHHELD`
