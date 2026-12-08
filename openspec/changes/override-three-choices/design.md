@@ -1,4 +1,6 @@
-# Design：高危處置三選一與會話標示介面 v0.1
+# Design：高危處置三選一與會話標示介面 v0.2
+
+v0.2：依提案輪雙通道評審（紅隊 R1～R4、架構 A1～A4）改稿；負責人 2026-12-09 裁「一次全部做完 全部批准」，三項未決照傾向、契約差異批准。
 
 ## Context
 
@@ -75,53 +77,58 @@
 
 ### D3 自動替換為占位符（`MASK_ALL`）：所有 `BLOCK` 標示＋黃色＋個資＋憑證，直接出境、不重判
 
-- 遮罩集合＝本次請求伺服器端判定結果的全部 `kind=BLOCK` 標示（`CREDENTIAL`（D9）、`SEMANTIC`、`INJECTION`、`DENY_LIST`、`USER_MARK`、`MODEL_CHUNK`、`RULES`）＋`exposure` 的黃色與個資＋憑證；放行不可扣其中任何 `BLOCK` 範圍。`HISTORY` 標示只是前端提示、範圍是當則整則，不進遮罩集合（會話路徑另算，D7）。
+- 遮罩集合＝本次請求伺服器端判定結果的全部 `kind=BLOCK` 標示（`CREDENTIAL`（D10）、`SEMANTIC`、`INJECTION`、`DENY_LIST`、`USER_MARK`、`MODEL_CHUNK`、`UNJUDGED`（D11）、`RULES`）＋`exposure` 的黃色與個資＋憑證；放行不可扣其中任何 `BLOCK` 範圍。`HISTORY` 標示只是前端提示、範圍是當則整則，不進遮罩集合（會話路徑另算，D7）。
 - 用的是**伺服器在這次覆寫請求中重新判定**得到的標示，不是前端送來的；雜湊、原因、類別核對成立代表與使用者看到的是同一判定。
 - 由 `BLOCK` 標示轉成的遮罩片段，`Span.type` 為新值 `BLOCK_MASKED`；使用者標紅與 deny 名單沿用 `USER_BLOCK`。
 - **不重判**：遮罩後直接進 `egress.dispatch`，不再呼叫本地分類器或注入偵測器。
 - **整則紅**（模型分段涵蓋整則、名單後備、`RULES_UNAVAILABLE`）：雲端只收到占位符。照裁定仍送出，不停用按鈕；對話框明示「整則將以占位符送出，雲端只會看到占位符」。
-- **模型沒判到的部分**：合併表在憑證、標紅、注入、超長、語意命中時短路，模型沒跑；判定器故障時模型沒判完。這些情況沒有 `MODEL_CHUNK` 標示，`MASK_ALL` 只遮有標示的部分，其餘以原文出境。對話框在原因碼屬於「模型未完成判定」集合（`CREDENTIAL`、`USER_BLOCK`、`PROMPT_INJECTION`、`INPUT_TOO_LONG`、`SEMANTIC_RULE`、`RULES_UNAVAILABLE`、`CLASSIFIER_*`、`UNMATCHED`）時明示「本地模型沒有判定其餘文字，未標示的部分以原文送出」。不採「出境前對遮罩版重跑模型」（裁定明言不重判），也不採「未判定部分一律視為紅」（憑證短路時就會整則占位符，使最常見的「遮掉金鑰再送」用途失效）。
+- **模型沒判到的部分分兩種**：
+  - 模型迴圈**已開始**後提早返回（某塊判高危、不一致、偵測器判注入）或中途故障：其後各塊（故障時含故障那一塊）從未判過，gateway 以 `UNJUDGED` 標示（D11），`MASK_ALL` 一併遮掉。提案輪紅隊實錄：6514 字、首塊含高危字、6007 處另有高危字，判定只回 `[('MODEL_CHUNK',0,3000)]`、分類器呼叫 1 次，後段原文會在 `MASK_ALL` 下出境；D11 即為此修。
+  - 模型迴圈**未開始**（憑證、標紅、注入特徵、超長、語意命中或語意層故障在確定性層短路）：整則都沒經模型，不產生 `UNJUDGED`，`MASK_ALL` 只遮有標示的部分，其餘以原文出境；對話框在這些原因碼（`CREDENTIAL`、`USER_BLOCK`、`PROMPT_INJECTION`、`INPUT_TOO_LONG`、`SEMANTIC_RULE`、`RULES_UNAVAILABLE`、語意層故障的 `CLASSIFIER_UNAVAILABLE`）時明示「本地模型沒有判定其餘文字，未標示的部分以原文送出」。不把這種情況也標 `UNJUDGED`：那會讓憑證短路時整則成為占位符，使最常見的「遮掉金鑰再送」用途失效；而且使用者看到的是單一確定性原因，與「模型已在這則找到高危、卻只判了一部分」的誤導性不同。
+  - 不採「出境前對遮罩版重跑模型」：裁定明言不重判。
 - **注入片段遮罩後仍出境**：判斷是應出境。注入防線（`injection_guard.py` 模組說明）保護的是本地分類器的判定不被操縱；`MASK_ALL` 不依賴分類結果，注入特徵命中的字句已換成占位符，偵測器判定的注入是整塊遮。剩下的是使用者自己訊息中的文字，送給使用者自己選的雲端模型，與一般 `SAFE` 請求同級。
 - 等級：有遮罩片段 `SENSITIVE`／`CLOUD_MASKED`，否則 `SAFE`／`CLOUD`（實務上不會發生，高危必有 `BLOCK` 標示或憑證；沒有時照 `SAFE` 送）；原因碼 `USER_OVERRIDE`。
 
-**代價**：模型分段整塊遮，短訊息常整則占位符；模型未判定的部分以原文出境。
-**證偽欄**：可證偽。`test_mask_all_masks_every_block_highlight`：分別以模型判高危、語意、規則注入、deny、標紅、名單後備六種情境覆寫，斷言雲端收到的文字不含任一 `BLOCK` 標示範圍內的原文。`test_mask_all_does_not_reclassify`：計數假 Ollama 的 `structured` 呼叫，斷言覆寫請求的呼叫次數等於同訊息未覆寫時的判定次數（不多一次）。`test_mask_all_whole_message`：模型判整則高危時雲端只收到一個占位符。
+**代價**：模型分段整塊遮，短訊息常整則占位符；多塊訊息首塊判高危時其後整段都遮；確定性層短路時模型未判定的文字以原文出境。
+**證偽欄**：可證偽。`test_mask_all_unjudged_tail_masked`：6000 字以上、首塊含模型判高危的合成字、後段（第三塊）另含合成高危字，以 `MASK_ALL` 覆寫，斷言雲端收到的文字不含後段高危字。`test_mask_all_masks_every_block_highlight`：分別以模型判高危、語意、規則注入、deny、標紅、名單後備、`UNJUDGED` 七種情境覆寫，斷言雲端收到的文字不含任一 `BLOCK` 標示範圍內的原文。`test_mask_all_does_not_reclassify`：計數假 Ollama 的 `structured` 呼叫，斷言覆寫請求的呼叫次數等於同訊息未覆寫時的判定次數（不多一次）。`test_mask_all_whole_message`：模型判整則高危時雲端只收到一個占位符。
 
 ### D4 本機處理
 
 - 前端按「本機處理」＝以 `target={provider:"ollama", model:<GET /v1/settings 的 classifier_model>}`、新 `request_id`、同一 `marks`、不帶 `override` 重送。用 `classifier_model` 是因為高危自動降級的本地回答就是用它（`app.py:54`），兩條路徑回答一致。
-- **gateway 修正**：`egress.dispatch` 與 `api/conversations.py` 的 `local_answer` 改為「`target.provider == "ollama"` ⇒ 一律嘗試本地回答（含 `HIGH_RISK`＋BLOCK 設定）」；BLOCK 設定只管雲端目標的高危自動處置。對齊 egress-routing 規格既有條文；本地回答不出境，不影響「預設不出境」。
+- **gateway 修正**：「要不要本地回答」現有兩份條件（`egress.py:72-73`「if target.provider == "ollama" or result.level == "HIGH_RISK":」／「if result.level != "HIGH_RISK" or result.route != "BLOCK":」與 `api/conversations.py:159-161`「local_answer = (」），改為 `egress` 匯出單一函式 `answers_locally(result, target) -> bool`，`dispatch` 與會話的 `local_answer`（決定是否走 `run_with_lease`）共用。新條件：「`target.provider == "ollama"` ⇒ 一律本地回答（含 `HIGH_RISK`＋BLOCK 設定）；雲端目標且 `HIGH_RISK` ⇒ 依設定」。BLOCK 設定只管雲端目標的高危自動處置。對齊 egress-routing 規格既有條文；本地回答不出境，不影響「預設不出境」。負責人 2026-12-09 已批（未決 2）。
 - **按鈕狀態**只看這次回應，不另打就緒檢查（`/readyz` 只反映暖機，見探針 (d)）：
   - `route=LOCAL` 且有 `answer`：已在本機回答，按鈕停用，文字「已由本機回答」。
   - `reason_code=LOCAL_UNAVAILABLE`：停用，文字「本機模型目前無法回答」。
   - 其餘（BLOCK 設定下被擋）：可按。按下後若本地失敗，回應即為 `LOCAL_UNAVAILABLE`，按鈕轉停用。
 - **會話路徑的 target**：這一輪的 `ConversationTurn.target` 如實記為 ollama（`requested_provider=ollama`、`route=LOCAL`），之後的上下文依 `UNSENT` 規則不會把它帶出境。預約會把會話 `target` 改成 ollama（`history.py:249`），前端在本機處理完成後以 `PATCH /v1/conversations/{id}`（`expected_revision` 取回應的 `revision`）改回原雲端目標；PATCH 失敗時會話停在 ollama（安全方向），介面以既有會話供應商下拉顯示，並提示「會話已切到本地模型」。
 
-**證偽欄**：可證偽。`test_local_target_answers_under_block_action`：BLOCK 設定、模型判高危，`target=ollama` 斷言 `route=LOCAL`、`answer` 非 null、雲端 0 次（現況探針 `test_d_block_action_target_ollama_is_refused` 屆時轉紅，即證明修正生效）。`test_local_target_unavailable`：Ollama 全掛，斷言 `LOCAL_UNAVAILABLE`、0 次。前端 `BlockReview.test.tsx`：三種回應下按鈕的停用狀態與文字；`Conversations.test.tsx`：本機處理後送出 PATCH 改回原 target。
+**證偽欄**：可證偽。`test_local_target_answers_under_block_action`：BLOCK 設定、模型判高危，`target=ollama` 斷言 `route=LOCAL`、`answer` 非 null、雲端 0 次（現況探針 `test_d_block_action_target_ollama_is_refused` 屆時轉紅，即證明修正生效）。`test_conversation_local_target_uses_lease_under_block_action`：會話路徑 BLOCK 設定＋`target=ollama`，以替身包住 `store.run_with_lease` 斷言被呼叫一次。`test_answers_locally_single_source`：架構測試斷言 `api/conversations.py` 不再自寫條件、改匯入 `egress.answers_locally`。`test_local_target_unavailable`：Ollama 全掛，斷言 `LOCAL_UNAVAILABLE`、0 次。前端 `BlockReview.test.tsx`：三種回應下按鈕的停用狀態與文字；`Conversations.test.tsx`：本機處理後送出 PATCH 改回原 target。
 
-### D5 憑證確認詞（未決）
+### D5 憑證確認詞（已裁：兩種 mode 都保留）
 
-**未決**：類別含 `CREDENTIAL` 時，兩種 mode 都已遮住規則層憑證，確認詞是否仍要求。**我傾向**兩種 mode 都保留（與 #36 相同）：確認詞防的是「規則層認不得的憑證形狀以原文出境」，這個風險在兩種 mode 下都在（`MASK_ALL` 在憑證短路時模型也沒判其餘文字，D3）。**不阻塞**：照傾向實作；若負責人裁定拿掉，只改 `check_override` 一個條件與前端對話框一處，驗收 `test_credential_override_requires_phrase` 依 mode 參數化即可。
+負責人 2026-12-09 裁「一次全部做完 全部批准」，未決 1 照傾向：類別含 `CREDENTIAL` 時兩種 mode 都要求確認詞（與 #36 相同）。理由：確認詞防的是「規則層認不得的憑證形狀以原文出境」，這個風險在兩種 mode 下都在（`MASK_ALL` 在憑證短路時模型也沒判其餘文字，D3）。驗收 `test_credential_override_requires_phrase` 依 mode 參數化。
 
 **證偽欄**：屬取捨，理由：多一步摩擦換一個憑證外洩的明確確認點；無機械判據可證其優劣。
 
 ### D6 確認對話框與按鈕
 
 - 被擋輪下方依序：「自動替換為占位符後送出」（主按鈕）、「本機處理」、「原文照送（憑證仍遮罩）」，另保留「依標記重新送出」。標記已改未送時三按鈕停用（沿用 #36「請先依標記重新送出」）。
-- 「原文照送」一律開對話框，列出：會以原文送出的項目（各來源片段數）、會遮罩的只有憑證、`RULES_UNAVAILABLE` 文案（沿用）、先前未出境輪次文案（沿用）、憑證確認詞（D5）。
+- 「原文照送」一律開對話框，列出：會以原文送出的項目（各來源片段數，`UNJUDGED` 計入並稱「模型未判定」）、會遮罩的只有憑證、有 `HISTORY` 標示時「先前輪次的高危內容也會以原文送出」（D7）、`RULES_UNAVAILABLE` 文案（沿用）、先前未出境輪次文案（沿用）、憑證確認詞（D5）。
 - 「自動替換」直接送出；只有在需要確認詞（D5）、整則占位符、或模型未完成判定（D3）時開對話框說明。
 - 舊文案「系統認得的憑證、個資與紅色片段會以遮罩送出」刪除。
 
-**證偽欄**：可證偽。`BlockReview.test.tsx`：三按鈕順序與主按鈕樣式；`RAW` 送出的 `override.mode` 為 `RAW`、`MASK_ALL` 為 `MASK_ALL`；`RAW` 對話框含「以原文送出」與各來源計數；模型整則紅時 `MASK_ALL` 對話框含「整則將以占位符送出」；畫面不再出現「紅色片段會以遮罩送出」。
+**證偽欄**：可證偽。`BlockReview.test.tsx`：三按鈕順序與主按鈕樣式；`RAW` 送出的 `override.mode` 為 `RAW`、`MASK_ALL` 為 `MASK_ALL`；`RAW` 對話框含「以原文送出」與各來源計數（含「模型未判定」）；有 `HISTORY` 標示時 `RAW` 對話框含「先前輪次的高危內容也會以原文送出」；模型整則紅時 `MASK_ALL` 對話框含「整則將以占位符送出」；畫面不再出現「紅色片段會以遮罩送出」。
 
 ### D7 會話路徑（`conversation_context.py`）
 
-- `prepare_context` 照舊先算各列與整體、合併後才呼叫 `apply_override`（#36 D7 不變），`override_context` 依 `override.mode` 選重算方式；排除路由為 `LOCAL`／`BLOCK` 的歷史輪次（不變）。
-- `RAW`：每一列與整體 JSON 都只遮憑證（`exposure.override_spans("RAW")`），投影與合併沿用 `project`。mode 一致套用到上下文所有列：歷史列的紅色也以原文出境，對話框在有 `HISTORY` 標示時明示「先前輪次的高危內容也會以原文送出」。
-- `MASK_ALL`：每一列的遮罩集合＝該列第一輪判定 `decisions[i].result.highlights` 中的 `BLOCK` 範圍＋該列黃色、個資、憑證。`select_context` 改為同時回傳每列的識別鍵（歷史列為 `(turn.request_id, role)`，當則為 `("current","user")`），排除未出境輪次後以鍵取回各列標示，不以位置對應。整體 JSON 判定的 `BLOCK` 標示（座標屬排除前的 JSON）以排除前的 `boundaries` 映射回所交疊的列，**整列遮罩**；映射失敗即拋例外（⇒ 零出境）。
-- 兩種 mode 的重算都只用確定性資料與第一輪已有的標示，不再呼叫模型。
+- `prepare_context` 照舊先算各列與整體、合併後才呼叫 `apply_override`（#36 D7 不變），`override_context` 依 `override.mode` 選重算方式。
+- **重算固定使用首判選定的列**（提案輪紅隊 R3）：現行 `override_context` 以 `select_context(…, exclude_unsent=True)` 重新取最近 8 輪（`conversation_context.py:197`「rows, row_marks, original, boundaries, usage = select_context(」），排除後視窗前移，會吃進首判沒判過的列（實錄：首判列為第 3～10 輪，重算列變成第 2～9 輪）。改為：`select_context` 同時回傳每列識別鍵（歷史列 `(turn.request_id, role)`、當則 `("current","user")`）；重算取首判的列清單，只刪除路由為 `LOCAL`／`BLOCK` 輪次的兩列，不重新取視窗，再重新序列化、重算 `usage`。重算列必為首判列的子集，各列標示以鍵取回、不以位置對應；任一鍵取不到即拋例外（⇒ 零出境）。
+- **`HISTORY` 標示改為只看歷史列**（提案輪紅隊 R2）：現行只在當則非高危時追加（`conversation_context.py:166`「if decisions[-1].result.level != "HIGH_RISK":」），當則本身高危時，先前輪次的高危內容在 `RAW` 下會無聲出境。改為：首判中任一歷史列（使用者或助手）帶 `kind=BLOCK` 標示，就追加一筆整則範圍、`source=HISTORY` 的 `BLOCK` 標示，不看當則等級；不加新欄位。
+- `RAW`：每一列與整體 JSON 都只遮憑證（`exposure.override_spans("RAW")`），投影與合併沿用 `project`。mode 一致套用到上下文所有列：歷史列的紅色也以原文出境，對話框依 `HISTORY` 標示明示「先前輪次的高危內容也會以原文送出」。
+- `MASK_ALL`：每一列的遮罩集合＝該列首判 `decisions[i].result.highlights` 中的 `BLOCK` 範圍（含 `UNJUDGED`）＋該列黃色、個資、憑證。整體 JSON 判定的 `BLOCK` 標示（座標屬首判 JSON）以首判 `boundaries` 映射回所交疊列的鍵，這些列在重算中**整列遮罩**；映射失敗即拋例外（⇒ 零出境）。
+- 兩種 mode 的重算都只用確定性資料與首判已有的標示，不再呼叫模型。
 
-**證偽欄**：可證偽。`test_conversation_raw_history_red_leaves_raw`：歷史輪含 deny 字、當則 `RAW` 覆寫，斷言雲端上下文含該字。`test_conversation_mask_all_history_model_chunk_masked`：歷史使用者列被模型判高危（第一輪該列 `MODEL_CHUNK`），當則 `MASK_ALL`，斷言雲端上下文不含該列原文。`test_conversation_mask_all_aggregate_block_masks_rows`：各列皆安全、整體 JSON 被判高危，`MASK_ALL` 後斷言交疊列整列為占位符。`test_conversation_mask_all_row_keys_after_exclusion`：中間一輪為 `LOCAL` 被排除，斷言其後各列的遮罩仍對到正確列。
+**證偽欄**：可證偽。`test_conversation_override_keeps_first_pass_rows`：會話已有 10 輪、其中第 10 輪路由 `LOCAL`，當則某歷史列被模型判高危，`MASK_ALL` 覆寫，斷言覆寫成功（200、`USER_OVERRIDE`）、雲端上下文不含第 2 輪（首判視窗外）與第 10 輪，且被判高危的那一列為占位符。`test_history_highlight_even_when_current_high_risk`：歷史列含 deny 字、當則也被標紅，斷言當則標示含 `source=HISTORY`；`RAW` 覆寫時雲端上下文含該 deny 字。`test_conversation_raw_history_red_leaves_raw`：歷史輪含 deny 字、當則 `RAW` 覆寫，斷言雲端上下文含該字。`test_conversation_mask_all_history_model_chunk_masked`：歷史使用者列被模型判高危（第一輪該列 `MODEL_CHUNK`），當則 `MASK_ALL`，斷言雲端上下文不含該列原文。`test_conversation_mask_all_aggregate_block_masks_rows`：各列皆安全、整體 JSON 被判高危，`MASK_ALL` 後斷言交疊列整列為占位符。`test_conversation_mask_all_row_keys_after_exclusion`：中間一輪為 `LOCAL` 被排除，斷言其後各列的遮罩仍對到正確列。
 
 ### D8 稽核日誌
 
@@ -134,15 +141,22 @@
 - 未附 `override`、`override` 缺 `mode`、雜湊／原因／類別不符、缺確認詞：零出境（422／409，沿用與 D1）。
 - `prepare_exposure` 本身拋例外（`decision.exposure is None`）：兩種 mode 都無法確定遮罩集合（`RAW` 找不到憑證位置），維持 `HIGH_RISK`、零出境。
 - 確定性重算（含 D7 的鍵對應與整體映射）任一例外：維持原高危決定、零出境（沿用 `apply_override` 的 `except`）。
-- 每條出境路徑 × 每種 mode：判定器故障（分類器逾時）且**無有效覆寫** ⇒ 雲端 0 次。
+- 每條出境路徑：判定器故障（分類器逾時）且**未附覆寫** ⇒ 雲端 0 次（未附覆寫時沒有 mode，這一列只按路徑參數化）。
+- 每條出境路徑 × 每種 mode：判定器故障且附**無效**覆寫 ⇒ 雲端 0 次。
 
-**證偽欄**：可證偽。`test_failclosed_matrix`（參數化：`/v1/chat`、會話 × `RAW`、`MASK_ALL` × {無覆寫、雜湊不符、缺 mode、重算拋例外}），一律斷言假轉接器呼叫 0 次；另以變異實錄證明會紅：暫把 `apply_override` 的 `except` 改為放行，`test_failclosed_matrix` 的「重算拋例外」列必須轉紅（實錄貼 PR）。
+**證偽欄**：可證偽。`test_failclosed_no_override`（`/v1/chat`、會話 × 判定器逾時、未附覆寫）與 `test_failclosed_matrix`（`/v1/chat`、會話 × `RAW`、`MASK_ALL` × {雜湊不符、原因不符、類別不符、缺確認詞、缺 mode、`prepare_exposure` 拋例外（`exposure=None`）＋其餘皆有效的覆寫、重算拋例外}），一律斷言假轉接器呼叫 0 次；另以變異實錄證明會紅：暫把 `apply_override` 的 `except` 改為放行，`test_failclosed_matrix` 的「重算拋例外」列必須轉紅（實錄貼 PR）。
 
 ### D10 憑證標示改用 `source=CREDENTIAL`
 
 `Highlight.source` 新增 `CREDENTIAL`，規則層憑證的 `BLOCK` 標示改用它（原為 `RULE`）；個資仍為 `RULE`。理由：介面要依「是不是憑證」停用改綠與存成放行（UI3），前端不得自行判定（ADR-0001 決策 2），也不該靠 `kind`＋`source` 組合推斷。伺服器端保護不變：`valid_rule_text` 拒收憑證形狀的放行規則、放行標記不能扣憑證。
 
 **證偽欄**：可證偽。`test_credential_highlight_source`：含金鑰的訊息，斷言該範圍的標示 `source=CREDENTIAL`；email 的標示仍為 `RULE`。
+
+### D11 模型迴圈未判完的範圍標 `UNJUDGED`
+
+`Highlight.source` 新增 `UNJUDGED`（與 `CREDENTIAL` 同批加入列舉）。`risk.classify` 的逐塊迴圈（`risk.py:114`「for chunk, (chunk_start, chunk_end) in zip(chunks(detection), chunk_ranges(detection), strict=True):」至 `:145`）在第 k 塊提早返回時，第 k+1 塊起至全文結尾回推成原文範圍，追加一筆 `kind=BLOCK`、`source=UNJUDGED` 標示；在第 k 塊故障（`ModelFailure` 或其他例外）時，自第 k 塊起至結尾標 `UNJUDGED`。迴圈未開始（確定性層短路）時不標（理由見 D3）。範圍與 `MODEL_CHUNK` 重疊的部分不重複標（塊之間有 200 字重疊，取「最後一個已判塊的結尾」之後為起點）。自動路徑上它只影響顯示（前端畫紅、卡片來源「模型未判定」），不改等級與原因碼；`MASK_ALL` 一併遮掉（D3）；`RAW` 對話框把它計入原文項目（D6）。
+
+**證偽欄**：可證偽。`test_unjudged_tail_highlighted`：重用提案輪紅隊的合成文字（`"SECRETA"`＋甲×3000＋乙×3000＋`"SECRETB"`＋丙×500，假分類器見 `SECRET` 即判高危），斷言有一筆 `source=UNJUDGED` 標示涵蓋 `SECRETB`（位置 6007）、分類器呼叫 1 次；`test_unjudged_after_model_failure`：第一塊即逾時，斷言 `UNJUDGED` 涵蓋整則；`test_no_unjudged_on_deterministic_short_circuit`：含金鑰的訊息不得有 `UNJUDGED`。
 
 ## 介面決策（會話標示；負責人 2026-12-09 定案，參考畫布 https://claude.ai/artifact/Fx3khmEhxnHJAJqJQVoKzi 推薦版 A）
 
@@ -160,7 +174,7 @@
 - 指標停在標示上約 300ms 顯示卡片，點一下固定、點外面或 Esc 關閉。
 - 每個標示以真 `<button>`（內含該段文字、樣式同 `mark`）呈現，不用 `div`／`span` 加 `role`，Tab 依文件順序逐個走訪，Enter 開啟卡片，Esc 關閉並把焦點還給該標示。
 - 觸控裝置（`pointer: coarse`）改為點一下開底部抽屜，內容同卡片。卡片與抽屜內所有按鈕觸控目標 ≥ 44×44px。
-- 卡片顯示：詞（以碼位切出的原文）、目前顏色、來源（`highlight.source` 對照中文名稱，如 `MODEL_CHUNK`→「本地模型判定」、`DENY_LIST`→「黑名單」）。來源只取 gateway 回傳的欄位，前端不做任何判定。
+- 卡片顯示：詞（以碼位切出的原文）、目前顏色、來源（`highlight.source` 對照中文名稱，如 `MODEL_CHUNK`→「本地模型判定」、`UNJUDGED`→「模型未判定」、`CREDENTIAL`→「憑證」、`DENY_LIST`→「黑名單」）。來源只取 gateway 回傳的欄位，前端不做任何判定。
 
 **證偽欄**：可證偽。`HighlightCard.test.tsx`：假計時器推進 299ms 無卡片、300ms 出現；點擊後移開指標仍在；`userEvent.tab()` 逐一聚焦三個標示，Enter 開、Esc 關且焦點回到標示；`matchMedia('(pointer: coarse)')` 為真時點擊開抽屜；卡片按鈕的計算尺寸 ≥ 44px（以 class 斷言 `min-height`／`min-width`）；來源文字與 `highlight.source` 一一對應，`apps/web/src` 不新增任何判定字樣（沿用 web-console 驗收 #3 的掃描）。
 
@@ -175,10 +189,12 @@
 ### UI4 歷史輪次的標示與改色
 
 - 歷史輪次同樣以 `turn.result.highlights` 顯示並可懸停、存成規則。
-- 歷史輪改色需要持久化該輪的 `marks`，否則下一輪的標記傳播（#36 D7 `propagated`）讀不到。新增端點 `PATCH /v1/conversations/{conversation_id}/turns/{request_id}/marks`，本體 `{expected_revision, marks}`：只接受 `status=completed` 的輪次，以該輪 `message` 驗證 `marks`（越界、重疊 422），寫入後 `revision+1`。只改標記，不改該輪的 `result`，不觸發任何判定或出境。
+- 歷史輪改色需要持久化，否則下一輪的標記傳播（#36 D7 `propagated`）讀不到。新增端點 `PATCH /v1/conversations/{conversation_id}/turns/{request_id}/marks`，本體 `{expected_revision, marks}`：只接受 `status=completed` 的輪次，以該輪 `message` 驗證標記（越界、重疊 422），寫入後 `revision+1`。只改標記，不改該輪的 `result`，不觸發任何判定或出境。負責人 2026-12-09 已批（未決 3）。
+- **冪等不受影響**（提案輪架構 A4）：`history.reserve` 比對既有輪次時看 `found.marks`（`history.py:208`「if found.message != body.message or found.target != body.target or found.marks != body.marks:」）；若 PATCH 直接改 `marks`，同 `request_id` 的重送會撞 `REQUEST_CONFLICT`。寫死做法：`marks` 保持送出時的原值、永不改；PATCH 寫入新欄位 `ConversationTurn.revised_marks`（選填，預設 null）。冪等比對與 `content_sha256` 只看 `marks`；上下文的列標記與標記傳播改讀 `revised_marks ?? marks`；前端顯示同樣以 `revised_marks` 優先。
+- 會話有保留中的請求（`pending_request_id` 非 null）時 PATCH 一律回 409 `CONVERSATION_BUSY`，避免與進行中的判定交錯。
 - 卡片明示「只影響之後送出的上下文，已送出的內容不會收回」。
 
-**證偽欄**：可證偽。`test_patch_turn_marks_affects_next_context`：第一輪送雲端（含「王小明」），PATCH 把「王小明」標黃，第二輪斷言雲端上下文不含「王小明」；同一測試斷言 PATCH 本身假轉接器 0 次。`test_patch_turn_marks_rejects_pending_and_invalid`：未完成輪次 409、越界 422、revision 不符 409。
+**證偽欄**：可證偽。`test_patch_turn_marks_affects_next_context`：第一輪送雲端（含「王小明」），PATCH 把「王小明」標黃，第二輪斷言雲端上下文不含「王小明」；同一測試斷言 PATCH 本身假轉接器 0 次。`test_patch_turn_marks_rejects_pending_and_invalid`：未完成輪次 409、越界 422、revision 不符 409、會話有保留中請求時 409 `CONVERSATION_BUSY`。`test_patch_turn_marks_keeps_idempotency`：PATCH 後以同 `request_id`、原 `marks` 重送，斷言拿回原輪次（不回 `REQUEST_CONFLICT`）、雲端 0 次。
 
 ### UI5 紅色的標註文字
 
@@ -193,7 +209,7 @@
 
 - [`RAW` 讓紅色、個資、使用者標黃以原文出境] → 負責人裁定的產品定位；以對話框逐項揭露、稽核 `mode` 緩解；憑證仍遮。
 - [`MASK_ALL` 對短訊息常整則占位符，雲端回答無意義] → 對話框明示；模型句級定位列 followup。
-- [`MASK_ALL` 下模型未判定的文字以原文出境] → 對話框明示；屬「不重判」裁定的直接代價。
+- [`MASK_ALL` 下確定性層短路時，模型未判定的文字以原文出境] → 對話框明示；屬「不重判」裁定的直接代價。模型迴圈已開始後未判完的部分由 `UNJUDGED` 遮掉（D11）。
 - [BLOCK 設定的語意收窄為「只管雲端目標」] → 對齊既有規格；本地回答不出境。
 - [會話 `target` 被本機處理改成 ollama] → 前端 PATCH 改回，失敗時停在本地（安全方向）並提示。
 - [舊用戶端送無 `mode` 的覆寫一律 422] → 只有本 repo 的前端是用戶端，同 PR 更新。
@@ -201,7 +217,9 @@
 
 ## Migration Plan
 
-- 契約差異（`contract-delta.md`）經負責人批准後才改 `contracts/openapi.yaml`，info.version 0.4.0→0.5.0。
-- 舊會話輪次的標示 `source=RULE` 且 `kind=BLOCK` 者仍可讀（列舉只增不減）；前端把這組合也視為憑證以停用改綠（只為相容舊資料的顯示，不參與任何出境判斷）。
+- 契約差異（`contract-delta.md`）負責人 2026-12-09 已批准（「一次全部做完 全部批准」），實作輪 tasks 1.1 照差異改 `contracts/openapi.yaml`，info.version 0.4.0→0.5.0。
+- 舊會話輪次的憑證標示是 `source=RULE`、`kind=BLOCK`（#36 只有憑證會產生這個組合，`exposure.py` `deterministic_highlights`）。由 gateway 讀出歷史時（`conversation_models` 的載入驗證）把這個組合對應成 `source=CREDENTIAL` 再回給前端；前端不做任何推斷（D10、ADR-0001 決策 2）。對應只改回應，不回寫儲存。驗收 `test_legacy_credential_highlight_mapped`：以 #36 形狀的輪次資料讀出，斷言該標示 `source=CREDENTIAL`、個資標示仍為 `RULE`。
+- 舊輪次沒有 `revised_marks`，讀取時預設 null。
 - 回滾：前後端一起退版即回到 #36 語意；若只退 gateway 不退前端，舊 gateway 以 `StrictModel` 拒收 `mode` 欄位（422，零出境），歷史輪標記端點 404。localStorage 的濃淡鍵退版後無人讀取，無害。
-- 歸檔順序：block-review-rules 必須先歸檔，本卡 `specs/` 的 MODIFIED 才有對象。
+- 回滾補充：舊 gateway 以 `StrictModel` 讀到含 `revised_marks` 的輪次會判 `HISTORY_CORRUPT`，回滾前須清除該欄（PR 回滾段寫明）。
+- 歸檔順序：block-review-rules 必須先歸檔。本卡三份規格差異都依賴它的版本：`human-exposure-review`（整個能力由它新增，本卡 MODIFIED 四條）、`egress-routing`（「路由必須依最終風險等級與使用者選擇決定」以它的 v0.3 文字為底改寫）、`persistent-conversations`（「歷史上下文安全」以它的 v0.3 文字為底改寫）。

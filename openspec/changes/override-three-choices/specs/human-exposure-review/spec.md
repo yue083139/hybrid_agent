@@ -1,4 +1,4 @@
-# 人工審閱出境 delta v0.1（override-three-choices）
+# 人工審閱出境 delta v0.2（override-three-choices）
 
 ## MODIFIED Requirements
 
@@ -17,6 +17,10 @@
 #### Scenario: 自動替換遮住模型判定的範圍
 - **WHEN** 本地分類器判一則短訊息 `HIGH_RISK`（`MODEL_FLAGGED`），請求附有效 `override`（`mode=MASK_ALL`）
 - **THEN** 雲端轉接器收到的文字 MUST 只含占位符、MUST NOT 含該訊息的任何原文；本地分類器在此請求中的呼叫次數 MUST 等於未覆寫時的判定次數
+
+#### Scenario: 自動替換遮住模型未判完的後段
+- **WHEN** 一則超過 6000 字的訊息，本地分類器判首塊 `HIGH_RISK`，第三塊另含合成高危字，請求附有效 `override`（`mode=MASK_ALL`）
+- **THEN** 雲端轉接器收到的文字 MUST NOT 含第三塊的高危字
 
 #### Scenario: 自動替換遮住語意、注入與名單標示
 - **WHEN** 請求的 `BLOCK` 標示分別來自語意規則、規則層注入特徵、deny 名單與使用者標紅，附有效 `override`（`mode=MASK_ALL`）
@@ -52,7 +56,7 @@
 
 ### Requirement: 覆寫確認畫面必須揭露不會套用的保護
 
-前端被擋時 MUST 提供「自動替換為占位符後送出」（主按鈕）、「本機處理」、「原文照送（憑證仍遮罩）」三個處置與「依標記重新送出」。「原文照送」MUST 先開頁內確認對話框，列出原因、類別與會以原文送出的標示來源及數量。原因為 `RULES_UNAVAILABLE` 時 MUST 明示「名單無法讀取，這次不會套用你的遮罩與黑名單」；類別含 `CREDENTIAL` 時 MUST 要求逐字輸入確認詞，並明示「系統只能遮住它認得的憑證格式」；`MASK_ALL` 會使整則成為占位符時 MUST 明示「整則將以占位符送出」；本地模型未完成判定其餘文字時 MUST 明示「未標示的部分以原文送出」；會話中有先前未出境的輪次時 MUST 明示「先前未出境的 N 輪不會一起送出」。覆寫與本機處理的重送 MUST 使用新的 `request_id`。「本機處理」MUST 以 `target.provider=ollama`、`target.model` 為 `/v1/settings` 的 `classifier_model` 重送且不附 `override`；回應已為本地回答或原因碼為 `LOCAL_UNAVAILABLE` 時該按鈕 MUST 停用。
+前端被擋時 MUST 提供「自動替換為占位符後送出」（主按鈕）、「本機處理」、「原文照送（憑證仍遮罩）」三個處置與「依標記重新送出」。「原文照送」MUST 先開頁內確認對話框，列出原因、類別與會以原文送出的標示來源及數量（`UNJUDGED` MUST 計入並稱「模型未判定」）；回應含 `source=HISTORY` 標示時 MUST 明示「先前輪次的高危內容也會以原文送出」。原因為 `RULES_UNAVAILABLE` 時 MUST 明示「名單無法讀取，這次不會套用你的遮罩與黑名單」；類別含 `CREDENTIAL` 時 MUST 要求逐字輸入確認詞，並明示「系統只能遮住它認得的憑證格式」；`MASK_ALL` 會使整則成為占位符時 MUST 明示「整則將以占位符送出」；本地模型未完成判定其餘文字時 MUST 明示「未標示的部分以原文送出」；會話中有先前未出境的輪次時 MUST 明示「先前未出境的 N 輪不會一起送出」。覆寫與本機處理的重送 MUST 使用新的 `request_id`。「本機處理」MUST 以 `target.provider=ollama`、`target.model` 為 `/v1/settings` 的 `classifier_model` 重送且不附 `override`；回應已為本地回答或原因碼為 `LOCAL_UNAVAILABLE` 時該按鈕 MUST 停用。
 
 #### Scenario: 原文照送的對話框
 - **WHEN** 回應含 `SEMANTIC` 與 `DENY_LIST` 標示，使用者按「原文照送（憑證仍遮罩）」
@@ -78,11 +82,27 @@
 
 ### Requirement: 憑證標示來源
 
-規則層憑證片段的 `BLOCK` 標示 `source` MUST 為 `CREDENTIAL`；規則層個資的標示 `source` MUST 仍為 `RULE`。
+規則層憑證片段的 `BLOCK` 標示 `source` MUST 為 `CREDENTIAL`；規則層個資的標示 `source` MUST 仍為 `RULE`。gateway 讀出舊會話輪次時，`source=RULE` 且 `kind=BLOCK` 的標示 MUST 在回應中對應為 `CREDENTIAL`；前端 MUST NOT 自行推斷憑證。
 
 #### Scenario: 金鑰與 email 並存
 - **WHEN** 請求同時含 `sk-` 後接 40 個 `0` 與一個 email
 - **THEN** 金鑰範圍的標示 `source` MUST 為 `CREDENTIAL`，email 範圍的標示 `source` MUST 為 `RULE`
+
+#### Scenario: 舊輪次的憑證標示
+- **WHEN** 讀出一個 #36 時期保存、含 `source=RULE`、`kind=BLOCK` 標示的會話輪次
+- **THEN** 回應中該標示的 `source` MUST 為 `CREDENTIAL`
+
+### Requirement: 模型未判完的範圍必須標示
+
+本地分類器逐塊判定時，若在某塊提早返回（判高危、不一致或偵測到注入），其後各塊 MUST 以 `kind=BLOCK`、`source=UNJUDGED` 標示；若在某塊故障，自該塊起至結尾 MUST 以 `UNJUDGED` 標示。逐塊判定未開始（確定性層已定案）時 MUST NOT 產生 `UNJUDGED`。`UNJUDGED` MUST NOT 改變等級與原因碼。
+
+#### Scenario: 首塊判高危
+- **WHEN** 一則 6514 字的訊息，首塊被判 `HIGH_RISK`，位置 6007 另有合成高危字
+- **THEN** 回應 MUST 含涵蓋位置 6007 的 `UNJUDGED` 標示，分類器呼叫次數 MUST 為 1
+
+#### Scenario: 憑證短路不標未判定
+- **WHEN** 請求含 `sk-` 後接 40 個 `0`
+- **THEN** 回應 MUST NOT 含 `UNJUDGED` 標示
 
 ### Requirement: 標示以淡色與線型呈現
 

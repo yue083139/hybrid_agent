@@ -1,13 +1,13 @@
-# 高危處置三選一與會話標示介面 v0.1
+# 高危處置三選一與會話標示介面 v0.2
 
-版本：v0.1
-檔位：S（出境路徑與遮罩口徑、`contracts/` 變更、修訂 #36 block-review-rules 已定的覆寫口徑與 ADR-0005；併入的會話標示介面本屬 B 檔，隨本卡走 S 檔流程）；主人：@yue083139；狀態：提案稿，待提案輪雙通道評審；契約差異（`contract-delta.md`）待負責人批准。
-評審閉環否：未評（提案輪雙通道待派）。測試與門禁綠否：提案前探針 `services/gateway/tests/test_override_three_choices_probe.py` 8 passed（記錄現況，不是驗收）；`make gate-docs` 綠。
-矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-097～M-107，皆 uncovered，守門皆「計畫新增」；不改既有行的覆蓋聲明（M-087～M-093 的聲明文字在實作輪隨 ADR-0005 修訂同步改寫，屬本卡 tasks 1.4）。
+版本：v0.2
+檔位：S（出境路徑與遮罩口徑、`contracts/` 變更、修訂 #36 block-review-rules 已定的覆寫口徑與 ADR-0005；併入的會話標示介面本屬 B 檔，隨本卡走 S 檔流程）；主人：@yue083139；狀態：提案定稿 v0.2，負責人 2026-12-09 原話「一次全部做完 全部批准」——批准範圍：本卡全部決策（含三項未決照我的傾向）與 `contract-delta.md` 第 1～9 項契約差異。
+評審閉環否：提案輪雙通道已評（紅隊 NOT CLEARED 0B/3M/1m、架構 NOT CLEARED 0B/1M/3m），v0.2 依藥方 R1～R4、A1～A4 全數改稿，待開方 agent 回驗；提案輪上限已用完。測試與門禁綠否：提案前探針 `services/gateway/tests/test_override_three_choices_probe.py` 8 passed（記錄現況，不是驗收）；`make gate-docs` 綠。
+矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-097～M-108，皆 uncovered，守門皆「計畫新增」；不改既有行的覆蓋聲明（M-087～M-093 的聲明文字在實作輪隨 ADR-0005 修訂同步改寫，屬本卡 tasks 1.4）。
 
 1. 選「`Override` 加必填 `mode`（`RAW`｜`MASK_ALL`），本機處理不走覆寫、改以 `target=ollama` 重送」／代價：契約加一個必填欄位（舊形狀的覆寫一律 422），另須修 `egress.dispatch` 讓 BLOCK 設定下的 `target=ollama` 也本地回答，會話的 `target` 會被這一輪改成 ollama、由前端 PATCH 改回／可被「缺 `mode` 的覆寫回 200」或「BLOCK 設定下 `target=ollama` 的高危請求 `route` 不為 `LOCAL`」證偽。
 2. 選「原文照送＝只遮規則層憑證（`API_KEY`／`PASSWORD`）」，標紅、不出境名單、黃色、個資與模型、語意、注入標示全部以原文出境／代價：#36「紅色在任何路徑都不以原文出境」被推翻，覆寫的保護只剩憑證／可被「`RAW` 覆寫後雲端收到的文字含規則層憑證原文」或「含標紅字詞的占位符」證偽。
-3. 選「自動替換為占位符＝所有 `BLOCK` 標示（含模型分段、語意、注入、標紅、名單、憑證、名單後備）＋黃色＋個資一律遮罩後直接出境，不再重判」／代價：模型分段是整塊（短訊息就是整則），常會整則只剩占位符；模型沒判到的部分（被前層短路或判定器故障）以原文出境，確認畫面明示／可被「`MASK_ALL` 覆寫後雲端收到任一 `BLOCK` 標示範圍內的原文」或「`MASK_ALL` 出境前本地分類器被再呼叫」證偽。
+3. 選「自動替換為占位符＝所有 `BLOCK` 標示（含模型分段、語意、注入、標紅、名單、憑證、名單後備）＋黃色＋個資一律遮罩後直接出境，不再重判」／代價：模型分段是整塊（短訊息就是整則），常會整則只剩占位符；模型逐塊判定提早返回或故障後未判完的範圍標 `UNJUDGED` 一併遮掉（多塊訊息首塊高危時後段整段遮）；確定性層短路時模型沒判的文字以原文出境，確認畫面明示／可被「`MASK_ALL` 覆寫後雲端收到任一 `BLOCK` 標示範圍內的原文」、「首塊高危、後段另含高危字時雲端收到後段高危字」或「`MASK_ALL` 出境前本地分類器被再呼叫」證偽。
 4. 選「兩種 mode 共用 #36 的核對與故障口徑」：未附有效覆寫、覆寫不符、確定性重算拋例外時一律零出境，每條出境路徑（`/v1/chat`、會話）× 每種 mode 各有一條「判定器故障且無有效覆寫 ⇒ 雲端 0 次」負例／代價：驗收案例數加倍／可被任一負例中假轉接器呼叫次數不為 0 證偽。
 5. 選「會話標示改為淡色＋線型（紅實線、黃點線、綠虛線，濃淡預設 10%、可調 4～30% 存瀏覽器偏好），懸停卡片顯示詞、顏色與 gateway 回傳的來源，可改色與存成黑白名單；紅色改標『高危』」／代價：新增一個 localStorage 偏好鍵（須改 `apps/web/CLAUDE.md`）、歷史輪改色要新增 `PATCH …/turns/{request_id}/marks` 端點、憑證標示改用 `source=CREDENTIAL`（契約加值）／可被「濃淡讀回超出 4～30」「鍵盤無法走訪標示」「憑證卡片可存成白名單」「最淡或最濃時文字對比低於 4.5:1」「畫面仍以『不出境』說明紅色」證偽。
 
@@ -25,11 +25,11 @@
 
 介面參考設計畫布：https://claude.ai/artifact/Fx3khmEhxnHJAJqJQVoKzi （推薦版 A）。紅色的標註文字本來就要隨三選一一起改，所以併入本卡。
 
-## 未決呈裁
+## 已裁事項（v0.1 未決，負責人 2026-12-09「一次全部做完 全部批准」）
 
-1. 憑證確認詞（design D5）：兩種 mode 都已遮規則層憑證，確認詞是否仍要求。我傾向兩種 mode 都保留。不阻塞（照傾向實作，改判只動一個條件與一處對話框）。
-2. BLOCK 設定下使用者選本地模型改為本地回答（design D4）：對齊 egress-routing 現行規格，但改變 BLOCK 設定的實際效果。我傾向照規格改。阻塞「本機處理」在 BLOCK 設定下是否可用。
-3. 歷史輪改色新增 `PATCH …/turns/{request_id}/marks` 端點（design UI4）。我傾向新增；若不批，退為歷史輪只能「存成規則」（全域生效）、不能只改這個會話。阻塞 UI4。
+1. 憑證確認詞（design D5）：兩種 mode 都保留。
+2. BLOCK 設定下使用者選本地模型改為本地回答（design D4）：照規格改。
+3. 歷史輪改色新增 `PATCH …/turns/{request_id}/marks` 端點（design UI4）：新增；冪等改看不變的 `marks`，事後修改寫 `revised_marks`。
 
 ## Why
 
@@ -56,9 +56,11 @@
 - **`Span.type` 新增 `BLOCK_MASKED`**：`MASK_ALL` 下由模型、語意、注入、名單後備等 `BLOCK` 標示轉成的遮罩片段。
 - **會話標示介面**（design UI1～UI5）：淡底色＋線型；濃淡偏好存 localStorage（設定頁調整）；懸停 300ms 顯示卡片、點擊固定、Tab／Enter／Esc 可及、觸控改底部抽屜、觸控目標 ≥ 44px；卡片內改色（沿用 `marks`）與存成規則（紅→`deny`、黃→`mask`、綠→`allow`，沿用 `POST /v1/rules`）；憑證不可改綠、不可存白名單；歷史輪同樣可懸停，改色經新端點持久化、只影響之後的上下文。
 - **文案**：紅色標註改為「高危」、標記工具列的 `BLOCK` 改稱「標為高危」、設定頁名單改稱黑名單／遮罩名單／白名單；確認畫面不再說「紅色片段會以遮罩送出」。
-- **`Highlight.source` 新增 `CREDENTIAL`**：規則層憑證的標示改用它，前端據此停用改綠，不自行判定。
+- **`Highlight.source` 新增 `CREDENTIAL`、`UNJUDGED`**：規則層憑證的標示改用 `CREDENTIAL`，前端據此停用改綠，不自行判定；模型逐塊判定提早返回或故障後未判完的範圍標 `UNJUDGED`（BLOCK），`MASK_ALL` 一併遮掉，卡片顯示「模型未判定」。
+- **會話覆寫的兩個修正**：重算固定使用首判選定的列，只移除未出境輪次、不重新取視窗；只要任一歷史列帶 BLOCK 標示就追加 `HISTORY` 標示（不看當則等級），`RAW` 對話框據此提醒。
+- **單一本地回答條件**：`egress.answers_locally()` 供 `dispatch` 與會話路徑共用。
 - **稽核**：覆寫稽核行加 `mode=RAW|MASK_ALL`；本機處理不是覆寫，沿用一般請求行。
-- **契約**：見 `contract-delta.md`（`Override.mode` 必填、`Span.type` 加 `BLOCK_MASKED`、`Highlight.source` 加 `CREDENTIAL`、新端點 `PATCH /v1/conversations/{conversation_id}/turns/{request_id}/marks`、本地目標語意說明、`info.version` 0.4.0→0.5.0）。
+- **契約**（已批准）：見 `contract-delta.md`（`info.version` 0.4.0→0.5.0、`Override.mode` 必填、`Span.type` 加 `BLOCK_MASKED`、`Highlight.source` 加 `CREDENTIAL` 與 `UNJUDGED`、兩個 chat 端點的本地目標說明、新端點 `PATCH /v1/conversations/{conversation_id}/turns/{request_id}/marks` 與 `TurnMarksUpdate`、`Mark.description` 不再寫「不出境」、`ConversationTurn.revised_marks`）。
 
 ## Capabilities
 
@@ -74,9 +76,9 @@
 
 ## Impact
 
-- gateway：`models.py`（`Override.mode`、`Span.type`、`Highlight.source`）、`history.py` 與 `api/conversations.py`（歷史輪標記端點）、`exposure.py`（遮罩集合依 mode）、`risk.py`（`apply_override`／`override_mask`）、`conversation_context.py`（逐列標示帶入重算）、`egress.py`（本地目標條件）、`api/conversations.py`（本地目標條件、稽核欄位）、`app.py`（稽核欄位）。不新增依賴。
+- gateway：`models.py`（`Override.mode`、`Span.type`、`Highlight.source`）、`conversation_models.py`（`revised_marks`、舊憑證標示讀出時對應為 `CREDENTIAL`）、`history.py` 與 `api/conversations.py`（歷史輪標記端點）、`exposure.py`（遮罩集合依 mode）、`risk.py`（`apply_override`／`override_mask`）、`conversation_context.py`（逐列標示帶入重算）、`egress.py`（本地目標條件）、`api/conversations.py`（本地目標條件、稽核欄位）、`app.py`（稽核欄位）。不新增依賴。
 - web：`BlockReview.tsx`（三按鈕、對話框、文案、標示改為可聚焦按鈕）、新增 `HighlightCard.tsx` 與 `highlightPreferences.ts`、`App.tsx`、`Conversations.tsx`（本機處理重送與 PATCH 改回 target、歷史輪標示）、`SettingsPage.tsx`（濃淡設定、名單名稱）、`App.css`（淡色與線型）、`api.ts`；`apps/web/CLAUDE.md` 放行濃淡偏好（改完 `make sync-agents`）。
-- `contracts/openapi.yaml`：見 `contract-delta.md`，須負責人批准後才改。
+- `contracts/openapi.yaml`：見 `contract-delta.md`，負責人 2026-12-09 已批准，實作輪 tasks 1.1 同步。
 - 治理文件：ADR-0005 加修訂註記；`docs/discipline-precedents.md`「預設不出境」末條；block-review-rules 四件套不回改（已合入，以本卡為修訂出處），只在其 proposal 首屏加一行「部分決策由 override-three-choices 修訂」。
 - 既有測試會改寫：`test_block_review.py` 的 `test_override_masks_red`、`test_override_with_red_mark_masks_marked_text`、`test_override_after_classifier_timeout`（`RAW` 下 email 以原文出境）等須按 mode 拆寫；`BlockReview.test.tsx` 的「仍要送出」案例改為三按鈕。
 - Followup（不阻塞，主人 @yue083139）：卡 `stricter-classifier` 既有；模型分段改為句級定位（讓 `MASK_ALL` 不必整塊遮），另立卡 `model-span-localization`。

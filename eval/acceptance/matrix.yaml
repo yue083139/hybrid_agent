@@ -351,7 +351,7 @@ rows:
     狀態: uncovered
     卡: override-three-choices
   - id: M-099
-    聲明: 兩種 mode 在 /v1/chat 與會話路徑上，判定器故障且無有效覆寫、缺 mode、雜湊不符或重算拋例外時，雲端轉接器呼叫 0 次
+    聲明: 判定器故障且未附覆寫時兩條路徑雲端 0 次；兩種 mode 在 /v1/chat 與會話路徑上，附雜湊、原因或類別不符、缺確認詞、缺 mode、exposure 缺失或重算拋例外的覆寫時，雲端轉接器呼叫 0 次
     守門: services/gateway/tests/test_override_failclosed_modes.py（計畫新增）
     狀態: uncovered
     卡: override-three-choices
@@ -361,7 +361,7 @@ rows:
     狀態: uncovered
     卡: override-three-choices
   - id: M-101
-    聲明: 會話覆寫依 mode 逐列與整體重算，以輪次識別鍵對應各列標示，整體 BLOCK 標示交疊的列整列遮罩，未出境輪次不帶出
+    聲明: 會話覆寫固定使用首判選定的列、只移除未出境輪次（超過 8 輪＋1 輪 LOCAL 時 MASK_ALL 仍成功且遮罩對到正確列），依 mode 逐列與整體重算；任一歷史列帶 BLOCK 即追加 HISTORY 標示，不看當則等級
     守門: services/gateway/tests/test_block_review_conversation.py（計畫新增）
     狀態: uncovered
     卡: override-three-choices
@@ -386,12 +386,17 @@ rows:
     狀態: uncovered
     卡: override-three-choices
   - id: M-106
-    聲明: 卡片來源只取 gateway 的 highlight.source，前端不判定；憑證標示 source=CREDENTIAL，卡片停用改綠與存成白名單；存成規則預設紅→deny、黃→mask、綠→allow
+    聲明: 卡片來源只取 gateway 的 highlight.source，前端不判定；憑證標示 source=CREDENTIAL（舊輪次由 gateway 讀出時對應），卡片停用改綠與存成白名單；存成規則預設紅→deny、黃→mask、綠→allow
     守門: apps/web/src/HighlightCard.test.tsx（計畫新增）；services/gateway/tests/test_override_modes.py（計畫新增）
     狀態: uncovered
     卡: override-three-choices
   - id: M-107
-    聲明: 已完成輪次的標記可事後修改，只影響之後的上下文、修改本身雲端 0 次；未完成輪次 409、越界 422
+    聲明: 已完成輪次的標記可事後修改（寫 revised_marks、原 marks 不變），只影響之後的上下文、修改本身雲端 0 次；同 request_id 重送不撞 REQUEST_CONFLICT；保留中 409 CONVERSATION_BUSY、未完成輪次 409、越界 422
     守門: services/gateway/tests/test_block_review_conversation.py（計畫新增）
+    狀態: uncovered
+    卡: override-three-choices
+  - id: M-108
+    聲明: 本地分類器逐塊判定提早返回或故障後未判完的範圍標 UNJUDGED（BLOCK），不改等級與原因碼；確定性層短路時不標；MASK_ALL 一併遮掉，多塊首塊高危時雲端不含後段高危字
+    守門: services/gateway/tests/test_override_modes.py（計畫新增）
     狀態: uncovered
     卡: override-three-choices

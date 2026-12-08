@@ -1,4 +1,4 @@
-# 出境路由規格 delta v0.1（override-three-choices）
+# 出境路由規格 delta v0.2（override-three-choices）
 
 ## MODIFIED Requirements
 
@@ -21,6 +21,10 @@
 #### Scenario: 拒絕設定下使用者選本地模型
 - **WHEN** 高危處置設定為 `BLOCK`，使用者選定 `ollama`，最終等級為 `HIGH_RISK`
 - **THEN** 回應 `route` MUST 為 `LOCAL`、`answer` MUST 非 null，雲端轉接器呼叫次數 MUST 為 0
+
+#### Scenario: 會話路徑在拒絕設定下選本地模型
+- **WHEN** 高危處置設定為 `BLOCK`，會話請求選定 `ollama`，合併後等級為 `HIGH_RISK`
+- **THEN** 該輪 `route` MUST 為 `LOCAL`，本地回答 MUST 在會話租約下執行，雲端轉接器呼叫次數 MUST 為 0
 
 #### Scenario: 人工覆寫後出境
 - **WHEN** 原判 `HIGH_RISK`（`MODEL_FLAGGED`），請求附有效人工覆寫（`mode=MASK_ALL`），原文含一個 email
