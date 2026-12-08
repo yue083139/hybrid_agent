@@ -112,7 +112,7 @@ Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `
 - 參數只來自固定列舉；不記請求本體、檔案內容、檔案路徑、例外訊息（`OSError` 訊息含使用者目錄路徑）、來源位址。
 - 不另建稽核檔：沿用既有日誌出口，與覆寫稽核（`app.py:180`「"id=%s override=true original_reason=%s categories=%s route=%s",」）同一層級。
 
-**證偽欄**：可證偽。`test_settings_audit_log_fields`：caplog 擷取 PATCH 成功、被鎖、寫入失敗、損毀回退四案，斷言每行符合 `^setting=high_risk_action( [a-z_]+=[A-Z_]+)+$`，且不含 `data_dir` 字串、`{`、`Errno`。
+**證偽欄**：可證偽。`test_settings_audit_log_fields`：caplog 擷取 PATCH 成功、被鎖、寫入失敗、損毀回退四案，斷言每行符合 `^setting=high_risk_action( [a-z_]+=([A-Z_]+|failed))+$`（實作輪對齊：原正則只收大寫值，與本節列出的字面值 `write=failed` 互斥，改為額外容許固定字 `failed`；仍不容許路徑、空白或括號），且不含 `data_dir` 字串、`{`、`Errno`。
 
 ### D6 寫入端點與本機限制
 
