@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { errorText, jsonBody, parseConnection, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type KeyStatus, type Rule, type Settings } from "./api";
+import { LIST_NAMES } from "./HighlightCard";
+import { MAX_ALPHA, MIN_ALPHA, readHighlightAlpha, writeHighlightAlpha } from "./highlightPreferences";
 
 function KeyForm({ status }: { status: KeyStatus }) {
   const [current, setCurrent] = useState(status);
@@ -49,7 +51,18 @@ function KeyForm({ status }: { status: KeyStatus }) {
   </fieldset>;
 }
 
-const LIST_NAMES: Record<Rule["list"], string> = { allow: "放行（綠）", mask: "遮罩（黃）", deny: "不出境（紅）" };
+function DisplaySection() {
+  const [alpha, setAlpha] = useState(readHighlightAlpha);
+  return <section className="panel" aria-label="顯示">
+    <h2>顯示</h2>
+    <label>標示濃淡 <output>{alpha}%</output>
+      <input type="range" min={MIN_ALPHA} max={MAX_ALPHA} step={1} value={alpha} aria-label="標示濃淡"
+        onChange={(e) => { const next = Number(e.target.value); setAlpha(next); writeHighlightAlpha(next); }} />
+    </label>
+    <p className="hl-preview"><span className="hl hl-block">高危</span> <span className="hl hl-mask">遮罩</span> <span className="hl hl-allow">放行</span></p>
+    <p className="muted">只存在這個瀏覽器；紅＝實線、黃＝點線、綠＝虛線，調到最淡仍可由線型分辨。</p>
+  </section>;
+}
 
 function RulesSection() {
   const [rules, setRules] = useState<Rule[] | null>(null);
@@ -78,7 +91,7 @@ function RulesSection() {
   }
   return <section className="panel" aria-label="出境名單">
     <h2>出境名單</h2>
-    <p className="muted">名單加密保存在本機、全域生效。不出境：命中即判高危；遮罩：命中片段以占位符出境；放行：命中片段不送偵測（憑證除外）。</p>
+    <p className="muted">名單加密保存在本機、全域生效。黑名單：命中即判高危；遮罩名單：命中片段以占位符出境；白名單：命中片段不送偵測（憑證除外）。</p>
     {!rules && !error && <p role="status">正在載入名單…</p>}
     {error && <><p role="alert">{error}</p><button type="button" className="secondary" onClick={() => setReload((n) => n + 1)}>重新載入名單</button></>}
     {rules && RULE_LISTS.map((kind) => <div key={kind}>
@@ -128,6 +141,7 @@ export default function SettingsPage() {
       {keysError && <><p role="alert">{keysError}</p><button type="button" onClick={() => setReloadKeys((n) => n + 1)}>重新載入金鑰狀態</button></>}
       <div className="keys-grid">{keys && PROVIDERS.map((p) => <KeyForm key={`${reloadKeys}-${p}`} status={keys.find((k) => k.provider === p)!} />)}</div>
     </section>
+    <DisplaySection />
     <RulesSection />
   </>;
 }

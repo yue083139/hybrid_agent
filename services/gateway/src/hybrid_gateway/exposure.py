@@ -145,6 +145,37 @@ class Exposure:
                 merged.append((start, end, kind))
         return [Span(start=a, end=b, type=k) for a, b, k in merged]
 
+    def override_spans(self, mode: str, block_ranges=()):
+        """覆寫出境前的遮罩集合（override-three-choices D2、D3）。
+
+        RAW 恰為規則層憑證；MASK_ALL 為憑證、個資、黃色、紅色與本次判定其餘 BLOCK 標示的聯集。
+        放行已在前處理中與憑證、紅色、個資互斥；block_ranges 不扣放行（放行不能扣任何 BLOCK 範圍）。
+        """
+        from hybrid_gateway.models import Span
+
+        if mode == "RAW":
+            items = [(s.start, s.end, s.type) for s in self.credential]
+        elif mode == "MASK_ALL":
+            items = [(s.start, s.end, s.type) for s in self.credential + self.pii]
+            items += [(a, b, "USER_MASK") for a, b, _ in self.yellow]
+            items += [(a, b, "USER_BLOCK") for a, b, _ in self.red]
+            items += [(a, b, "BLOCK_MASKED") for a, b in block_ranges]
+        else:
+            raise ValueError("未知的覆寫 mode")
+        for start, end, _ in items:
+            if not 0 <= start < end <= len(self.text):
+                raise ValueError("遮罩範圍越界")
+        rank = {"API_KEY": 0, "PASSWORD": 0, "USER_BLOCK": 1, "BLOCK_MASKED": 2}
+        merged = []
+        for start, end, kind in sorted(items, key=lambda i: (i[0], -i[1])):
+            if merged and start < merged[-1][1]:
+                old = merged[-1]
+                keep = min((old[2], kind), key=lambda k: rank.get(k, 3))
+                merged[-1] = (old[0], max(old[1], end), keep)
+            else:
+                merged.append((start, end, kind))
+        return [Span(start=a, end=b, type=k) for a, b, k in merged]
+
     def replace(self, spans, mapping, with_allow: bool) -> tuple[str, list[tuple[int, int]]]:
         """以占位符取代遮罩片段（與送出文字同一組占位符）並視需要取代放行片段；回傳字元到原文範圍的對照。"""
         placeholder = {value: key for key, value in mapping.items()}
@@ -173,7 +204,9 @@ class Exposure:
         from hybrid_gateway.models import Highlight
 
         whole = (0, max(1, len(self.text)))
-        found = [Highlight(start=s.start, end=s.end, kind="BLOCK", source="RULE") for s in self.credential]
+        found = [
+            Highlight(start=s.start, end=s.end, kind="BLOCK", source="CREDENTIAL") for s in self.credential
+        ]
         found += [Highlight(start=a, end=b, kind="BLOCK", source=src) for a, b, src in self.red]
         if not self.rules_available:
             found.append(Highlight(start=whole[0], end=whole[1], kind="BLOCK", source="RULES"))

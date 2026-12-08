@@ -6,6 +6,7 @@ import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from hybrid_gateway.api.rules import load_rules
@@ -19,9 +20,10 @@ from hybrid_gateway.conversation_models import (
     ConversationList,
     ConversationSummary,
     ConversationUpdate,
+    TurnMarksUpdate,
     UUIDText,
 )
-from hybrid_gateway.egress import DispatchFailure, dispatch
+from hybrid_gateway.egress import DispatchFailure, answers_locally, dispatch
 from hybrid_gateway.history import ConversationStore
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_key import acquire_history_key
@@ -99,6 +101,18 @@ async def update(conversation_id: UUIDText, body: ConversationUpdate, request: R
     )
 
 
+@router.patch("/{conversation_id}/turns/{request_id}/marks", response_model=Conversation)
+async def update_marks(
+    conversation_id: UUIDText, request_id: UUIDText, body: TurnMarksUpdate, request: Request
+):
+    try:
+        return await store_for(request).update_marks(
+            conversation_id, request_id, body.expected_revision, body.marks
+        )
+    except ValueError:
+        raise RequestValidationError([{"loc": ("body", "marks"), "type": "value_error", "msg": ""}]) from None
+
+
 @router.delete("/{conversation_id}", status_code=204)
 async def delete(conversation_id: UUIDText, request: Request, expected_revision: Annotated[int, Query(ge=0)]):
     await store_for(request).delete(conversation_id, expected_revision)
@@ -139,8 +153,9 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                 # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
                 # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
                 logging.getLogger("hybrid_gateway.request").info(
-                    "id=%s override=true original_reason=%s categories=%s route=%s",
+                    "id=%s override=true mode=%s original_reason=%s categories=%s route=%s",
                     secrets.token_hex(8),
+                    body.override.mode,
                     prepared.original_reason,
                     ",".join(prepared.decision.result.categories),
                     prepared.decision.result.route,
@@ -156,10 +171,7 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                         vault=request.app.state.vault,
                     )
 
-                local_answer = (
-                    body.target.provider == "ollama" or prepared.decision.result.level == "HIGH_RISK"
-                ) and prepared.decision.result.route != "BLOCK"
-                if local_answer:
+                if answers_locally(prepared.decision.result, body.target):
                     deadline.reschedule(None)
                     result = await store.run_with_lease(conversation_id, work.token, generate)
                 else:
