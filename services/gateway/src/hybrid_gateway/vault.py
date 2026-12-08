@@ -1,7 +1,9 @@
 """金鑰庫只提供加密寫入、刪除與遮罩狀態；解密位於獨立模組。"""
 
 import json
+import logging
 import os
+import re
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -18,11 +20,26 @@ from hybrid_gateway.storage_paths import checked_path, secure_directory, secure_
 PROVIDERS = ("openai", "gemini", "anthropic")
 RULE_LISTS = ("allow", "mask", "deny")
 RULE_LIMIT = 500
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+INSTRUCTIONS_LIMIT = 1500
+INSTRUCTIONS_ID = "default"
 RULES_TABLE = (
     "CREATE TABLE exposure_rules (id TEXT PRIMARY KEY, list TEXT NOT NULL, "
     "ciphertext BLOB NOT NULL, created_at TEXT NOT NULL)"
 )
+INSTRUCTIONS_TABLE = (
+    "CREATE TABLE custom_instructions (id TEXT PRIMARY KEY, "
+    "ciphertext BLOB NOT NULL, updated_at TEXT NOT NULL)"
+)
+# 版本號只升不降：舊版 gateway 不認得版本 2，降版只能以升版前留下的備份取代（custom-instructions D4）。
+EXPECTED_TABLES = {
+    0: ["api_keys"],
+    1: ["api_keys", "exposure_rules"],
+    2: ["api_keys", "custom_instructions", "exposure_rules"],
+}
+BACKUP_PREFIX = "vault.db.pre-v2-"
+BACKUP_NAME = re.compile(r"vault\.db\.pre-v2-[0-9]{8}T[0-9]{6}Z")
+UPGRADE_NOTICE = "vault upgraded to v2; old-version backup retained, delete after verification: backup=%s"
 TABLE_SHAPES = {
     "api_keys": [
         ("provider", "TEXT", 0, 1),
@@ -37,7 +54,12 @@ TABLE_SHAPES = {
         ("created_at", "TEXT", 1, 0),
     ],
 }
-TABLE_KEYS = {"api_keys": "provider", "exposure_rules": "id"}
+TABLE_SHAPES["custom_instructions"] = [
+    ("id", "TEXT", 0, 1),
+    ("ciphertext", "BLOB", 1, 0),
+    ("updated_at", "TEXT", 1, 0),
+]
+TABLE_KEYS = {"api_keys": "provider", "exposure_rules": "id", "custom_instructions": "id"}
 
 
 class RulesUnavailable(Exception):
@@ -80,6 +102,58 @@ def decrypt_rule(cipher: Fernet, row) -> Rule:
     return Rule(id=rule_id, list=kind, text=payload["text"], created_at=created)
 
 
+def valid_instruction_text(text) -> bool:
+    return isinstance(text, str) and 1 <= len(text) <= INSTRUCTIONS_LIMIT and bool(text.strip())
+
+
+class InstructionRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str
+    enabled: bool
+    updated_at: datetime
+
+
+def decrypt_instructions(cipher: Fernet, row) -> InstructionRecord:
+    row_id, encrypted, stamp = row
+    payload = json.loads(cipher.decrypt(encrypted))
+    if (
+        row_id != INSTRUCTIONS_ID
+        or not isinstance(payload, dict)
+        or set(payload) != {"version", "text", "enabled"}
+        or type(payload["version"]) is not int
+        or payload["version"] != 1
+        or not valid_instruction_text(payload["text"])
+        or type(payload["enabled"]) is not bool
+    ):
+        raise ValueError()
+    updated = datetime.fromisoformat(stamp)
+    if updated.tzinfo is None:
+        raise ValueError()
+    return InstructionRecord(text=payload["text"], enabled=payload["enabled"], updated_at=updated)
+
+
+def backup_before_upgrade(path: Path, master: bytes) -> Path:
+    """以 SQLite online backup 複製升版前的庫；每次新建、已存在即失敗，不沿用舊快照。"""
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    target = checked_path(path.with_name(BACKUP_PREFIX + stamp))
+    if target.exists() or target.is_symlink():
+        raise FileExistsError()
+    descriptor = os.open(target, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+    os.close(descriptor)
+    try:
+        secure_file(target, created=True)
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as old:
+            with closing(sqlite3.connect(target)) as new:
+                old.backup(new)
+        with target.open("r+b") as stream:
+            os.fsync(stream.fileno())
+        Vault.validate_existing(target, master)
+        return target
+    except Exception:
+        target.unlink(missing_ok=True)
+        raise
+
+
 class KeyStatus(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider: str
@@ -100,6 +174,10 @@ class Vault:
                 secure_file(self.path)
                 self.validate_existing(self.path, master)
             self.path.parent.mkdir(parents=True, exist_ok=True)
+            backup = None
+            if self.path.exists() and self.stored_version() < SCHEMA_VERSION:
+                # 已有資料的舊庫：先留帶時間戳的備份並驗證，失敗就不升版（D4）。
+                backup = backup_before_upgrade(self.path, master)
             with closing(self.connect()) as conn:
                 conn.isolation_level = None
                 conn.execute("BEGIN IMMEDIATE")
@@ -108,16 +186,29 @@ class Vault:
                         "CREATE TABLE IF NOT EXISTS api_keys (provider TEXT PRIMARY KEY, "
                         "ciphertext BLOB NOT NULL, last4 TEXT NOT NULL, updated_at TEXT NOT NULL)"
                     )
-                    # 只有 user_version=0 的舊庫才建表；已升版卻缺表由 validate_existing 判竄改。
-                    if conn.execute("PRAGMA user_version").fetchone()[0] == 0:
+                    # 依版本補建缺的表；已升版卻缺表由 validate_existing 判竄改。
+                    version = conn.execute("PRAGMA user_version").fetchone()[0]
+                    if version == 0:
                         conn.execute(RULES_TABLE)
+                    if version in (0, 1):
+                        conn.execute(INSTRUCTIONS_TABLE)
                         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
                     conn.execute("COMMIT")
                 except Exception:
                     conn.execute("ROLLBACK")
                     raise
+            if backup is not None:
+                self.validate_existing(self.path, master)
+                logging.getLogger("hybrid_gateway.vault").info(UPGRADE_NOTICE, backup)
         except Exception:
             raise VaultUnavailable() from None
+
+    def stored_version(self) -> int:
+        """空檔（剛建立、尚無任何表）不算舊庫，不需備份。"""
+        with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)) as conn:
+            if not conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
+                return SCHEMA_VERSION
+            return conn.execute("PRAGMA user_version").fetchone()[0]
 
     def connect(self):
         checked_path(self.path)
@@ -150,8 +241,8 @@ class Vault:
                 names = sorted(
                     r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
                 )
-                # 只接受「版本 0 且只有金鑰表」或「版本 1 且兩表俱在」；其餘視同竄改。
-                expected = {0: ["api_keys"], SCHEMA_VERSION: ["api_keys", "exposure_rules"]}.get(version)
+                # 只接受各版本的固定表集合；其餘視同竄改。
+                expected = EXPECTED_TABLES.get(version)
                 if names != expected:
                     raise ValueError()
                 if conn.execute(
@@ -176,6 +267,13 @@ class Vault:
                 if "exposure_rules" in names:
                     for row in conn.execute("SELECT id, list, ciphertext, created_at FROM exposure_rules"):
                         decrypt_rule(cipher, row)
+                if "custom_instructions" in names:
+                    query = "SELECT id, ciphertext, updated_at FROM custom_instructions"
+                    rows = conn.execute(query).fetchall()
+                    if len(rows) > 1:
+                        raise ValueError()
+                    for row in rows:
+                        decrypt_instructions(cipher, row)
                 for provider, encrypted, last4, stamp in conn.execute("SELECT * FROM api_keys"):
                     payload = json.loads(cipher.decrypt(encrypted))
                     secret = payload.get("api_key")
@@ -279,3 +377,36 @@ class Vault:
                 return conn.execute("DELETE FROM exposure_rules WHERE id = ?", (rule_id,)).rowcount == 1
         except Exception:
             raise RulesUnavailable() from None
+
+    def get_instructions(self) -> InstructionRecord | None:
+        try:
+            with closing(self.connect()) as conn, conn:
+                query = "SELECT id, ciphertext, updated_at FROM custom_instructions"
+                rows = conn.execute(query).fetchall()
+            if len(rows) > 1:
+                raise ValueError()
+            return decrypt_instructions(Fernet(self.master), rows[0]) if rows else None
+        except Exception:
+            raise VaultUnavailable() from None
+
+    def put_instructions(self, text: str, enabled: bool) -> InstructionRecord:
+        if not valid_instruction_text(text) or type(enabled) is not bool:
+            raise ValueError("指示不合格")
+        record = InstructionRecord(text=text, enabled=enabled, updated_at=datetime.now(UTC))
+        payload = json.dumps({"version": 1, "text": text, "enabled": enabled}).encode("utf-8")
+        try:
+            with closing(self.connect()) as conn, conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO custom_instructions VALUES (?, ?, ?)",
+                    (INSTRUCTIONS_ID, Fernet(self.master).encrypt(payload), record.updated_at.isoformat()),
+                )
+        except Exception:
+            raise VaultUnavailable() from None
+        return record
+
+    def delete_instructions(self) -> None:
+        try:
+            with closing(self.connect()) as conn, conn:
+                conn.execute("DELETE FROM custom_instructions")
+        except Exception:
+            raise VaultUnavailable() from None

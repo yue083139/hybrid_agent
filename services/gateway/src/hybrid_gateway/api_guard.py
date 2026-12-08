@@ -47,6 +47,7 @@ async def validation_no_echo(request, exc: RequestValidationError):
         "text",
         "api_key",
         "high_risk_action",
+        "enabled",
     }
     detail = []
     for error in exc.errors():

@@ -67,7 +67,8 @@ def recognize(text: str) -> list[Span]:
     return merged
 
 
-def mask(text: str, spans: list[Span]) -> tuple[str, dict[str, str]]:
+def mask(text: str, spans: list[Span], reserved: str = "") -> tuple[str, dict[str, str]]:
+    """reserved＝同一則請求另一段會出境或被還原的文字，占位符編號同時避開它（custom-instructions D5）。"""
     mapping: dict[str, str] = {}
     numbers: dict[str, str] = {}
     cursor = 0
@@ -76,7 +77,7 @@ def mask(text: str, spans: list[Span]) -> tuple[str, dict[str, str]]:
     for span in spans:
         value = text[span.start : span.end]
         if value not in numbers:
-            while f"〔遮罩_{counter}〕" in text:
+            while f"〔遮罩_{counter}〕" in text or f"〔遮罩_{counter}〕" in reserved:
                 counter += 1
             placeholder = f"〔遮罩_{counter}〕"
             numbers[value] = placeholder

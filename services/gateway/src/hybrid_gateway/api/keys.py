@@ -38,6 +38,7 @@ class KeyMediaGuard:
         if scope["type"] == "http" and (
             (scope["method"] == "PUT" and scope["path"].startswith("/v1/keys/"))
             or (scope["method"] == "PATCH" and scope["path"] == "/v1/settings")
+            or (scope["method"] == "PUT" and scope["path"] == "/v1/custom-instructions")
         ):
             values = [
                 v.split(b";", 1)[0].strip().lower()

@@ -13,6 +13,7 @@ from hybrid_gateway import __version__
 from hybrid_gateway.api.conversations import HistoryGuard, store_for_app
 from hybrid_gateway.api.conversations import router as conversations_router
 from hybrid_gateway.api.data_controls import router as data_controls_router
+from hybrid_gateway.api.instructions import router as instructions_router
 from hybrid_gateway.api.keys import KeyMediaGuard
 from hybrid_gateway.api.keys import router as keys_router
 from hybrid_gateway.api.provider_controls import router as provider_controls_router
@@ -26,6 +27,7 @@ from hybrid_gateway.history_controls import Sweeper
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_ops import prune_backups
 from hybrid_gateway.history_redis import RedisBackend
+from hybrid_gateway.instructions import VerdictCache
 from hybrid_gateway.master_key import VaultUnavailable, acquire_master_key
 from hybrid_gateway.models import (
     ChatRequest,
@@ -122,6 +124,7 @@ def create_app(
     app.state.settings = settings
     app.state.risk_action = RiskActionSetting(settings)
     app.state.provider_controls = ProviderControls()
+    app.state.instructions_cache = VerdictCache()
     app.state.vault = vault
     app.state.history = history
     app.state.sweeper = Sweeper()
@@ -136,6 +139,7 @@ def create_app(
     app.include_router(rules_router)
     app.include_router(settings_router)
     app.include_router(provider_controls_router)
+    app.include_router(instructions_router)
     # 資料控制的固定路徑須先於 /{conversation_id}，否則 GET /retention 會被當成會話 ID 驗證。
     app.include_router(data_controls_router)
     app.include_router(conversations_router)
