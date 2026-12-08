@@ -340,3 +340,23 @@ rows:
     守門: services/gateway/tests/test_local_thinking.py；apps/web/src/Thinking.test.tsx
     狀態: covered
     卡: local-thinking-fold
+  - id: M-120
+    聲明: 介面偏好只存 localStorage 單一鍵 hybrid-agent.ui-preferences，逐欄白名單；越界欄回預設、壞 JSON 或過長全回預設、儲存不可用不崩潰，只存七個列舉／布林欄
+    守門: apps/web/src/uiPreferences.test.ts（計畫新增）
+    狀態: uncovered
+    卡: settings-preferences
+  - id: M-121
+    聲明: 設定頁「介面」七項（思考展開、主題、字級、送出鍵、自動捲動、程式碼換行、會話欄）即時生效，未保存時等同現況
+    守門: apps/web/src/Preferences.test.tsx（計畫新增）
+    狀態: uncovered
+    卡: settings-preferences
+  - id: M-122
+    聲明: 深淺兩套主題的文字、按鈕、風險徽章與紅黃標示對底色對比皆 ≥ 4.5:1
+    守門: apps/web/src/themeContrast.test.ts（計畫新增）
+    狀態: uncovered
+    卡: settings-preferences
+  - id: M-123
+    聲明: 輸入法組字中（isComposing 或 keyCode 229）按 Enter 不送出；送出鍵經 requestSubmit 與按鈕同一驗證
+    守門: apps/web/src/SendKey.test.tsx（計畫新增）；負責人注音實測
+    狀態: uncovered
+    卡: settings-preferences
