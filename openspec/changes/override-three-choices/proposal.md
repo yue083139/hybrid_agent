@@ -1,7 +1,7 @@
 # 高危處置三選一與會話標示介面 v0.3
 
 版本：v0.3
-檔位：S（出境路徑與遮罩口徑、`contracts/` 變更、修訂 #36 block-review-rules 已定的覆寫口徑與 ADR-0005；併入的會話標示介面本屬 B 檔，隨本卡走 S 檔流程）；主人：@yue083139；狀態：提案定稿 v0.3，負責人 2026-12-09 原話「一次全部做完 全部批准」——批准範圍：本卡全部決策（含三項未決照我的傾向）與 `contract-delta.md` 第 1～9 項契約差異。
+檔位：S（出境路徑與遮罩口徑、`contracts/` 變更、修訂 #36 block-review-rules 已定的覆寫口徑與 ADR-0005；併入的會話標示介面本屬 B 檔，隨本卡走 S 檔流程）；主人：@yue083139；狀態：提案定稿 v0.3，負責人 2026-12-09 原話「一次全部做完 全部批准」——批准範圍：本卡全部決策（含三項未決照我的傾向）與 `contract-delta.md` 第 1～8 項契約差異；第 9 項 `ConversationTurn.revised_marks` 屬評審後新增欄位，依批准附帶條件「新增欄位先報再做」待負責人確認。
 評審閉環否：提案輪雙通道已評（紅隊 NOT CLEARED 0B/3M/1m、架構 NOT CLEARED 0B/1M/3m），v0.2 依藥方 R1～R4、A1～A4 全數改稿；v0.2 回驗架構 CLEARED（1 項次要淨回歸 N2）、紅隊 NOT CLEARED 0B/1M（淨回歸 N1），v0.3 兩項已改，v0.3 回驗兩通道皆 CLEARED（紅隊：N1 的 `risk.py` 10 個返回點差集為空；架構：N2 的 MODIFIED 完整保留 4 個原情境），提案定稿；提案輪上限已用完。測試與門禁綠否：提案前探針 `services/gateway/tests/test_override_three_choices_probe.py` 8 passed（記錄現況，不是驗收）；`make gate-docs` 綠。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-097～M-108，皆 uncovered，守門皆「計畫新增」；不改既有行的覆蓋聲明（M-087～M-093 的聲明文字在實作輪隨 ADR-0005 修訂同步改寫，屬本卡 tasks 1.4）。
 
@@ -60,7 +60,7 @@
 - **會話覆寫的兩個修正**：重算固定使用首判選定的列，只移除未出境輪次、不重新取視窗；只要任一歷史列帶 BLOCK 標示就追加 `HISTORY` 標示（不看當則等級），`RAW` 對話框據此提醒。
 - **單一本地回答條件**：`egress.answers_locally()` 供 `dispatch` 與會話路徑共用。
 - **稽核**：覆寫稽核行加 `mode=RAW|MASK_ALL`；本機處理不是覆寫，沿用一般請求行。
-- **契約**（已批准）：見 `contract-delta.md`（`info.version` 0.4.0→0.5.0、`Override.mode` 必填、`Span.type` 加 `BLOCK_MASKED`、`Highlight.source` 加 `CREDENTIAL` 與 `UNJUDGED`、兩個 chat 端點的本地目標說明、新端點 `PATCH /v1/conversations/{conversation_id}/turns/{request_id}/marks` 與 `TurnMarksUpdate`、`Mark.description` 不再寫「不出境」、`ConversationTurn.revised_marks`）。
+- **契約**（第 1～8 項已批准；第 9 項 `ConversationTurn.revised_marks` 待負責人確認）：見 `contract-delta.md`（`info.version` 0.4.0→0.5.0、`Override.mode` 必填、`Span.type` 加 `BLOCK_MASKED`、`Highlight.source` 加 `CREDENTIAL` 與 `UNJUDGED`、兩個 chat 端點的本地目標說明、新端點 `PATCH /v1/conversations/{conversation_id}/turns/{request_id}/marks` 與 `TurnMarksUpdate`、`Mark.description` 不再寫「不出境」、`ConversationTurn.revised_marks`）。
 
 ## Capabilities
 
