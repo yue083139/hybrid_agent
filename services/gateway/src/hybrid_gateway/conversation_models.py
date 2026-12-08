@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, JsonValue, field_validator, model_validator
 
 from hybrid_gateway.models import ChatResponse, Mark, Override, StrictModel, Target, check_marks
 
@@ -160,8 +160,9 @@ class ConversationChatResponse(StrictModel):
 class RetentionUpdate(StrictModel):
     retention_days: Literal[30, 90, 365] | None
     expected_revision: Revision
-    # 縮短期限時必須為 true；語意檢查回 HISTORY_CONFIRMATION_REQUIRED（history-data-controls D11）。
-    acknowledge_deletion: bool | None = None
+    # 縮短期限時必須為 JSON true；不用 bool 以免寬鬆轉換收下 "yes"、1、"on"；語意檢查以 `is True`
+    # 回固定 HISTORY_CONFIRMATION_REQUIRED（history-data-controls D11、實作輪 P3）。
+    acknowledge_deletion: JsonValue = None
 
 
 class PurgeRequest(StrictModel):
@@ -171,4 +172,5 @@ class PurgeRequest(StrictModel):
 
 class ExportRequest(StrictModel):
     mode: Literal["masked", "original"]
-    confirm_plaintext: bool | None = None
+    # 同 acknowledge_deletion：只有 JSON true 算確認。
+    confirm_plaintext: JsonValue = None

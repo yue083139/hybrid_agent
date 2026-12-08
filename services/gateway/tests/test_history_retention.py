@@ -245,3 +245,14 @@ def test_target_change_and_chat_in_unexpired_conversation_still_work(tmp_path, m
     assert response.status_code == 200
     assert len(calls) == 1
     assert response.json()["turn"]["target"] == CLOUD.model_dump()
+
+
+@pytest.mark.parametrize("value", ["yes", 1, "1", "on", "true"])
+def test_acknowledgement_must_be_json_true(tmp_path, monkeypatch, value):
+    # 契約 const true：寬鬆布林（"yes"、1、"on"）不得當成確認，回固定碼且零副作用。
+    store, backend = new_store()
+    client, _ = app_client(store, tmp_path, monkeypatch)
+    refused = put_retention(client, 30, 0, acknowledge_deletion=value)
+    assert refused.status_code == 422
+    assert refused.json() == {"code": "HISTORY_CONFIRMATION_REQUIRED"}
+    assert backend.setting is None

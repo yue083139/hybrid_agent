@@ -204,7 +204,14 @@ def test_export_headers_and_format(tmp_path, monkeypatch):
     )
 
 
-@pytest.mark.parametrize("body", [{"mode": "original"}, {"mode": "original", "confirm_plaintext": False}])
+LAX_TRUE = ["yes", 1, "1", "on", "true"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"mode": "original"}, {"mode": "original", "confirm_plaintext": False}]
+    + [{"mode": "original", "confirm_plaintext": value} for value in LAX_TRUE],
+)
 def test_original_requires_confirmation(tmp_path, monkeypatch, body):
     store, backend = new_store()
     put(store, backend, [turn("身分證 " + NATIONAL_ID, at=at(T0))], created=T0)
