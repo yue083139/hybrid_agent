@@ -1,6 +1,8 @@
 # 設計：會話資料控制
 
-版本：v0.1
+版本：v0.2
+
+v0.2：依提案輪雙通道（紅隊 1B/2M/2m、架構 1B/2M/1m）改稿——遮罩版不輸出助手回答（B1/M1/M2）、reserved 逾期可到期（M3）、AOF 重寫序列化與計數判定（M4）、purge 只依賴 Redis（m1）、清掃比對設定密文（m2）。
 
 ## 現況實錄（提案期探針）
 
@@ -24,12 +26,18 @@ created_at_stable_on_rename: True
 stored_turn_fields: context,created_at,error_code,marks,message,request_id,result,status,target
 stored_message_is_raw: True
 stored_answer_is_restored: True
+reserved_expired_still_pending: True
+echo_current_turn_spans: 0
+echo_context_level: SENSITIVE
+echo_restored_answer_contains_prior_secret: True
 redis_version: 7.4.11
 auto_aof_rewrite: {'auto-aof-rewrite-min-size': '67108864', 'auto-aof-rewrite-percentage': '100'}
 aof_files_with_marker_after_set: 1
 aof_files_with_marker_after_del: 1
+aof_rewrites_field_present: True
 aof_files_with_marker_after_rewrite: 0
 aof_last_bgrewrite_status: ok
+aof_rewrites_increased_after_del: True
 waitaof_after_rewrite: ['1', '0']
 PROBE_DONE
 ```
@@ -39,8 +47,9 @@ PROBE_DONE
 - 單筆刪除只核 revision、不核 reservation（`services/gateway/src/hybrid_gateway/history.py:195`「async def delete」）；reserved 或 started 期間刪除都成功，之後 start／renew／complete 皆回 `CONVERSATION_NOT_FOUND`，會話不復活。本卡沿用此語意。
 - 逐筆刪除不是原子操作；中途失敗留下部分會話（`keys_after_partial_delete_all: 1`）。
 - `updated_at` 會隨改名移動；且 `get()` 修復逾期 lease 時也會 `save()` 推進 `updated_at`（`history.py:172`「await self.save(e, old)」）。因此不能用 `updated_at` 判到期。
-- 存的是**使用者原文**與**本機還原後的回答**；遮罩版文字不另存。
-- Redis `DEL` 後舊密文仍留在 AOF 檔，直到重寫；自動重寫門檻 64 MiB 且翻倍，個人用量下幾乎不會觸發。`BGREWRITEAOF` 後舊密文從 AOF 目錄消失，之後 `WAITAOF` 照常回 `[1, 0]`。
+- 存的是**使用者原文**與**本機還原後的回答**；遮罩版文字不另存。還原用全域對照表、存檔只存當則 spans，後輪回答可吐出前輪原文（`echo_restored_answer_contains_prior_secret: True`，提案輪紅隊 B1 重現）。
+- reserved 而租約逾期者 `get()` 不修復，永遠 pending（`reserved_expired_still_pending: True`）。
+- Redis `DEL` 後舊密文仍留在 AOF 檔，直到重寫；自動重寫門檻 64 MiB 且翻倍，個人用量下幾乎不會觸發。`BGREWRITEAOF` 後舊密文從 AOF 目錄消失，`INFO persistence` 的 `aof_rewrites` 計數增加，之後 `WAITAOF` 照常回 `[1, 0]`。
 
 ## 對標（知識時點：2026-12-09 讀取；來源代號沿用 docs/reviews/settings-page-benchmark.md 第 6 節）
 
@@ -60,94 +69,111 @@ PROBE_DONE
 
 ## 決策
 
+證偽欄寫「計畫新增」者為實作輪 tasks 1.x 才落地的測試；判據寫在同一行，紅測試輸出於該 task 保存。
+
 ### D1 保留期限選項與預設
 
-選項 `null`（不限）、30、90、365；預設 `null`。設定存於 Redis 鍵 `history:v1:settings`，以會話 Fernet 加密，內容 `{version:1, retention_days, revision}`；寫入走 CAS（revision 不符回 `REVISION_CONFLICT`）並 WAITAOF。鍵不存在＝不限；鍵存在但解密或驗證失敗＝`HISTORY_CORRUPT`，**全部會話端點**固定 503（無法判斷何者到期就不呈現任何會話）。設定鍵的建立不得走現有 create 模式：現有 Lua 在 create 時數 `history:v1:conversation:*` 達 128 即回 `-2`（`services/gateway/src/hybrid_gateway/history_redis.py:16`「if #current>=128 then return -2 end」），實作新增專用 `put-setting` 模式，不受會話數上限影響、也不計入。
+選項 `null`（不限）、30、90、365；預設 `null`。設定存於 Redis 鍵 `history:v1:settings`，以會話 Fernet 加密，內容 `{version:1, retention_days, revision}`；寫入走 CAS（revision 不符回 `REVISION_CONFLICT`）並 WAITAOF。鍵不存在＝不限；鍵存在但解密或驗證失敗＝`HISTORY_CORRUPT`，**全部會話讀寫端點**固定 503（無法判斷何者到期就不呈現任何會話）；唯一例外是刪除全部（D4）。設定鍵的建立不得走現有 create 模式：現有 Lua 在 create 時數 `history:v1:conversation:*` 達 128 即回 `-2`（`services/gateway/src/hybrid_gateway/history_redis.py:16`「if #current>=128 then return -2 end」），實作新增專用 `put-setting` 模式，不受會話數上限影響、也不計入。
 
-- 證偽：屬取捨（預設值），理由：見對標裁剪第一條；鍵毀損時 503 可由實作輪 `test_history_retention.py::test_corrupt_settings_fail_closed` 證偽（紅測試輸出於 tasks 1.1 落地）。
+- 證偽：預設值屬取捨，理由見對標裁剪第一條。毀損 503 為計畫新增 `test_history_retention.py::test_corrupt_settings_fail_closed`，判據：設定鍵寫入非法密文後 list／get／chat 皆回 503 且雲端轉接器呼叫 0 次。
 
-### D2 到期判準＝最後一則訊息時間
+### D2 到期判準＝最後一則已定案訊息時間
 
-`last_activity = max(conversation.created_at, turns[-1].created_at)`；`last_activity < now − days×86400` 即到期。不用 `updated_at`：探針 `updated_at_moves_on_rename: True`，且 lease 修復會推進它，改名或單純列出會話都會延長保留。有 reservation（pending）的會話一律不到期：新增輪次時 `created_at` 必為現在，故不衝突。
+`last_activity = max(conversation.created_at, 最後一則 status≠pending 輪次的 created_at)`；`last_activity < now − days×86400` 即到期。不用 `updated_at`：探針 `updated_at_moves_on_rename: True`，且 lease 修復會推進它，改名或單純列出都會延長保留。
 
-- 證偽：可證偽。上列探針輸出證明 `updated_at` 會被非內容操作推進；實作輪 `test_history_retention.py::test_rename_does_not_extend_retention` 為守門。
+**免到期只限租約仍有效**：`reservation` 存在且 `now < reservation.lease` 的會話不到期、清掃跳過。租約已逾期者（含 reserved 未 started 而逾期，探針 `reserved_expired_still_pending: True`：`history.py:166`「if r and r.phase == "started" and self.clock() >= r.lease:」只修 started）一律依上式判定，清掃不跳過。
+
+- 證偽：探針輸出證明 `updated_at` 會被非內容操作推進、reserved 逾期會永遠 pending。計畫新增 `test_history_retention.py::test_rename_does_not_extend_retention`（判據：改名後仍到期）與 `::test_expired_reserved_lease_is_swept`（判據：reserved 且 lease 逾期、最後已定案輪次超期的會話被清掃刪除）。
 
 ### D3 先邏輯隱藏、再物理刪除
 
-`ConversationStore.load()` 之後統一過濾：到期者在 `get`／`list`／`update`／`reserve`／`export` 一律視為 `CONVERSATION_NOT_FOUND` 或不列出，**不得用於生成或出境**。物理刪除由清掃工作執行：lifespan 啟動後立即一次、之後每 3600 秒一次、`PUT` 保留期限成功後立即一次；同一行程以 `asyncio.Lock` 單飛（gateway 本身已有 LifecycleLock 保證單行程）。清掃對每個到期鍵以「載入時密文」為 expected 做 CAS 刪除；衝突或 pending 即跳過，下輪再試。清掃失敗不影響邏輯隱藏，狀態經 `GET /v1/conversations/retention` 的 `last_sweep` 明示，介面紅字顯示。
+`ConversationStore.load()` 之後統一過濾：到期者在 `get`／`list`／`update`／`reserve`／`export` 一律視為 `CONVERSATION_NOT_FOUND` 或不列出，**不得用於生成或出境**。物理刪除由清掃工作執行：lifespan 啟動後立即一次、之後每 3600 秒一次、`PUT` 保留期限成功後立即一次；同一行程以 `asyncio.Lock` 單飛（gateway 本身已有 LifecycleLock 保證單行程）。
 
-- 證偽：可證偽。實作輪 `test_history_retention.py::test_sweep_failure_still_hides_expired`：後端 delete 注入 `HISTORY_UNAVAILABLE` 後，到期會話的讀取、續聊（雲端轉接器呼叫 0 次）、匯出皆不含該會話。
+清掃刪除用新 Lua 模式 `sweep-delete`：KEYS＝會話鍵與 `history:v1:settings`，ARGV＝載入時的會話密文與**清掃開始時讀到的設定密文**；任一不符即不刪（回 0，下輪再試）。因此清掃途中使用者放寬或改為不限，不會以舊天數刪除。清掃失敗不影響邏輯隱藏，狀態經 `GET /v1/conversations/retention` 的 `last_sweep` 明示，介面紅字顯示。
 
-### D4 刪除全部＝原子刪除，不等進行中請求
+- 證偽：計畫新增 `test_history_retention.py::test_sweep_failure_still_hides_expired`（判據：後端刪除注入 `HISTORY_UNAVAILABLE` 後，到期會話的讀取回 404、續聊雲端轉接器呼叫 0 次、匯出不含該會話）與 `::test_sweep_uses_settings_snapshot`（判據：清掃讀設定後、刪除前把期限改為不限，該會話仍存在）。
 
-新增 Lua 模式 `purge`：在單一 EVAL 內 `KEYS history:v1:conversation:*` 逐一 `DEL`，回傳刪除數，之後同連線 WAITAOF。不檢查 reservation，與單筆刪除一致（探針 `delete_while_started: OK`、`complete_after_delete: CONVERSATION_NOT_FOUND`）：進行中請求之後的 start／renew／complete／fail 全部 CAS 失敗而不復活；已送出的雲端呼叫無法撤回，介面確認框明示。清除後才建立的會話不受影響（回應帶 `deleted` 計數）。不刪 `history:v1:settings`。
+### D4 刪除全部＝原子刪除，只依賴 Redis 可用
 
-- 證偽：可證偽。探針 `keys_after_partial_delete_all: 1` 證明逐筆做法會半刪，故需原子腳本；實作輪 `test_history_purge.py::test_purge_during_started_request_does_not_revive` 與真棧 `probes/history_data_controls_probe.py` 擴充 purge 段為守門。
+新增 Lua 模式 `purge`：在單一 EVAL 內 `KEYS history:v1:conversation:*` 逐一 `DEL`，回傳刪除數，之後同連線 WAITAOF。不檢查 reservation，與單筆刪除一致（探針 `delete_while_started: OK`、`complete_after_delete: CONVERSATION_NOT_FOUND`）：進行中請求之後的 start／renew／complete／fail 全部 CAS 失敗而不復活；已送出的雲端呼叫無法撤回，介面確認框明示。清除後才建立的會話不受影響。不刪 `history:v1:settings`。
+
+purge **不解密、不經 `store_for()`**：不受 `storage_available`、`history_backup_error`、會話金鑰不可用、設定鍵毀損或會話數超過 128 的影響，只要 Redis 通過既有 `check()` 即可執行，讓使用者在其他會話端點故障時仍能清除。`deleted` 不設上限，如實回報刪除數。
+
+- 證偽：探針 `keys_after_partial_delete_all: 1` 證明逐筆做法會半刪，故需原子腳本。計畫新增 `test_history_purge.py::test_purge_during_started_request_does_not_revive`（判據：started 中 purge 後 complete 回 404、會話數 0）與 `::test_purge_works_when_key_or_settings_broken`（判據：會話金鑰不可用、設定鍵毀損、備份錯誤旗標三種情況下 purge 皆 200 且會話數 0）。
 
 ### D5 刪除後重寫 AOF；備份邊界
 
-刪除全部成功後立即 `BGREWRITEAOF`，輪詢 `INFO persistence` 至 `aof_rewrite_in_progress:0` 且 `aof_last_bgrewrite_status:ok`（上限 30 秒）。清掃每輪若自上次重寫以來有任何刪除（含單筆刪除、清掃、刪除全部重寫失敗）即重寫一次；啟動清掃一律重寫一次，以補上次行程未完成者。重寫失敗不回滾已刪資料，回應 `compacted: false`，介面顯示「已刪除，但本機日誌檔中的舊密文尚未清除，下次清掃重試」。
+重寫一律經 `compact()`，與 purge、清掃共用**同一把 `asyncio.Lock`** 序列化，步驟：
+
+1. 刪除與 WAITAOF 完成後，輪詢 `INFO persistence` 至 `aof_rewrite_in_progress:0` 且 `aof_rewrite_scheduled:0`（排除刪除前已開始、其 fork 快照仍含舊密文的重寫）；
+2. 此時讀 `aof_rewrites` 為 n0，送 `BGREWRITEAOF`；
+3. 輪詢至 `aof_rewrite_in_progress:0`、`aof_rewrite_scheduled:0`、`aof_rewrites > n0` 且 `aof_last_bgrewrite_status:ok`；
+4. 上限 30 秒，任一條件不成立回 `compacted: false`。
+
+清掃每輪若自上次成功重寫以來有任何刪除（含單筆刪除、清掃、重寫失敗的刪除全部）即重寫一次；啟動清掃一律重寫一次，補上次行程未完成者。重寫失敗不回滾已刪資料，介面顯示「已刪除，但本機日誌檔中的舊密文尚未清除，下次清掃重試」。
 
 刪除全部同時刪除受管備份目錄下全部 `backup-*`（沿用 `prune_backups` 的符號連結與父目錄檢查，`services/gateway/src/hybrid_gateway/history_ops.py:41`「if item.is_symlink() or not item.is_dir()」）；失敗回 `backups: "failed"`。保留期限清掃**不**動備份：備份仍按 7 天政策清理，故到期會話最多在備份中多留 7 天，介面與規格明示。不宣稱物理抹除：舊密文以會話金鑰加密，檔案系統層殘留不在本卡範圍。
 
-- 證偽：可證偽。探針 `aof_files_with_marker_after_del: 1`、`aof_files_with_marker_after_rewrite: 0`、`waitaof_after_rewrite: ['1', '0']`。
+- 證偽：探針 `aof_files_with_marker_after_del: 1`、`aof_files_with_marker_after_rewrite: 0`、`aof_rewrites_field_present: True`、`aof_rewrites_increased_after_del: True`、`waitaof_after_rewrite: ['1', '0']`。計畫新增 `test_history_purge.py::test_compaction_requires_rewrite_after_delete`（判據：假後端讓 `aof_rewrites` 不增加或刪除前已有重寫進行中時回 `compacted: false`）。
 
 ### D6 刪除全部不影響金鑰
 
 刪除全部只動 Redis 會話鍵與受管備份；`vault.db`、OS 金鑰環的 `master-key` 與 `history-master-key`、`history:v1:settings` 不變。不做「換會話金鑰以密碼學抹除」：會破壞既有備份的可還原性，且 `persistent-conversations` 規格已禁止自動換金鑰。
 
-- 證偽：可證偽。實作輪 `test_history_purge.py::test_purge_keeps_vault_and_keys`：刪除前後比對 vault 檔 SHA-256 與假金鑰環兩個條目相同；架構測試禁止 purge 模組匯入 `vault`。
+- 證偽：計畫新增 `test_history_purge.py::test_purge_keeps_vault_and_keys`，判據：刪除前後 vault 檔 SHA-256 與假金鑰環兩個條目相同；架構測試禁止 purge 模組匯入 `vault`。
 
 ### D7 匯出格式與通道
 
-`POST /v1/conversations/export`，body `{mode: "masked" | "original", confirm_plaintext?: true}`；回 200 `application/json`，`Content-Disposition: attachment; filename="hybrid-agent-history-<UTC 日期>-<mode>.json"`，`Cache-Control: no-store`。先載入並驗證全部未到期會話，**任一會話讀取失敗整次 503、不產生部分檔案**；全部成功才序列化。瀏覽器以 Blob 觸發下載，不寫 localStorage／IndexedDB。`history_export.py` 不得匯入 `egress`、`providers`、`httpx`、`ollama_client`（架構測試守）。不設伺服器端匯出檔：gateway 不在磁碟留明文副本。
+`POST /v1/conversations/export`，body `{mode: "masked" | "original", confirm_plaintext?: true}`；回 200 `application/json`，`Content-Disposition: attachment; filename="hybrid-agent-history-<UTC 日期>-<mode>.json"`，`Cache-Control: no-store`。先載入並驗證全部未到期會話，**任一會話讀取失敗整次 503、不產生部分檔案**；全部成功才序列化。瀏覽器以 Blob 觸發下載，不寫 localStorage／IndexedDB。`history_export.py` 不得匯入 `egress`、`providers`、`httpx`、`ollama_client`。gateway 不在磁碟留明文副本。
 
-- 證偽：可證偽。實作輪 `test_architecture.py::test_export_has_no_egress_imports` 與 `test_history_export.py::test_partial_corruption_yields_no_file`。
+- 證偽：計畫新增 `test_architecture.py::test_export_has_no_egress_imports`（判據：AST 掃出禁匯入即紅，附變異實錄）與 `test_history_export.py::test_partial_corruption_yields_no_file`（判據：一筆密文損毀時回 503、回應本體不含任何會話欄位）。
 
 ### D8 遮罩版內容規則（預設）
 
-逐輪處理，只用已存欄位、不重新呼叫分類器：
+前提（探針 `echo_restored_answer_contains_prior_secret: True`）：上下文還原用的是跨全部上下文列的全域對照表（`services/gateway/src/hybrid_gateway/conversation_context.py:172`「merged, masked, mapping = project(」），存檔卻只存當則 spans（`services/gateway/src/hybrid_gateway/api/conversations.py:176`「result.spans = prepared.current_spans」）。所以任一輪的回答都可能含前輪原文，且 SAFE 輪的上下文也可能含已遮罩的歷史列。**無法以已存欄位證明任何助手回答不含原文**，故：
 
-| 輪次狀態 | message | answer |
+| 輪次 | message | answer、thinking |
 |---|---|---|
-| completed 且 level=SAFE | 原樣 | 原樣 |
-| completed、level=SENSITIVE、route=CLOUD_MASKED | 以 spans、highlights、marks 三者聯集範圍換成 `〔遮罩:類型〕` | 將上述範圍的原文子字串逐一換成同占位符（雲端只看過占位符，回答中的原文必來自本機還原） |
-| 其他（SENSITIVE 本地生成、HIGH_RISK、BLOCK、failed、unknown、pending） | 不輸出，`withheld: true` | 不輸出 |
+| completed、route ∈ {CLOUD, CLOUD_MASKED}、reason_code ≠ USER_OVERRIDE | 以**整個會話所有輪次**的 spans、highlights、marks、revised_marks 範圍取出的原文子字串聯集，逐一換成 `〔遮罩:類型〕` | 不輸出 |
+| 其他（route=LOCAL 或 BLOCK、level=HIGH_RISK、reason_code=USER_OVERRIDE、failed、unknown、pending） | 不輸出，`withheld: true` | 不輸出 |
 
-`thinking` 一律不輸出；非預設格式「新對話 n」的標題換成「〔已略標題〕」。任一範圍越界或欄位不符即該輪 withheld，不報錯。保留時間、等級、類別、路由、狀態等中繼資料。
+判定看 route 與 reason_code，不看 level（本地生成 SAFE 輪同樣 withheld）。子字串聯集跨輪套用：第 1 輪的身分證號若在第 3 輪訊息中原樣出現，同樣替換。任一範圍越界或欄位不符即該輪 withheld，不報錯。非預設格式「新對話 n」的標題換成「〔已略標題〕」。保留時間、等級、類別、路由、狀態等中繼資料。要完整內容者用含原文版（D9）。
 
-- 證偽：可證偽。實作輪 `test_history_export.py::test_masked_never_contains_span_text`：以合成身分證號、手機與 email 建 SAFE／SENSITIVE／HIGH_RISK／本地輪次，斷言輸出 JSON 不含任一合成敏感字串。
+**與 override-three-choices（0.5.0）的依賴**：本表的 `reason_code=USER_OVERRIDE`（含原文照送）與 `ConversationTurn.revised_marks` 來自該卡；本卡實作排在其後。若套用時 `revised_marks` 尚不存在，視同 null，聯集只取其餘三者。
+
+- 證偽：可證偽。探針 `echo_*` 三行重現跨輪回聲。計畫新增 `test_history_export.py::test_masked_never_contains_span_text`（判據：合成身分證號、手機、email 分佈在 SAFE／SENSITIVE／HIGH_RISK／本地／覆寫輪次，輸出 JSON 不含任一合成敏感字串）、`::test_masked_cross_turn_echo`（判據：第 1 輪訊息含合成身分證號、第 3 輪回答引用之，輸出不含該號碼）、`::test_masked_safe_turn_with_masked_history`（判據：SAFE 輪上下文含前輪已遮罩列，輸出不含該原文）。
 
 ### D9 含原文版須明確確認
 
 `mode: "original"` 未帶 `confirm_plaintext: true` 回 422 `HISTORY_CONFIRMATION_REQUIRED`。介面預設選遮罩版；選含原文時先跳確認框說明「匯出檔為未加密明文，含遮罩前原文、還原後回答與本機思考，離開本工具後不受保護」，勾選後才送出。原文版輸出完整 `Conversation`（不含內部 reservation）。
 
-- 證偽：屬取捨（API 旗標無法抵擋同源惡意碼，只防介面錯誤與誤操作），理由：同源保護已由 OriginGuard／HistoryGuard 負責；負例 `test_history_export.py::test_original_requires_confirmation` 守旗標本身。
+- 證偽：屬取捨（API 旗標無法抵擋同源惡意碼，只防介面錯誤與誤操作），理由：同源保護已由 OriginGuard／HistoryGuard 負責；計畫新增 `test_history_export.py::test_original_requires_confirmation`，判據：缺旗標回 422 且本體不含會話欄位。
 
 ### D10 稽核日誌只記計數
 
 logger `hybrid_gateway.history`，每事件一行：`id=<隨機 16 hex> action=purge deleted=<n> backups=<ok|failed|none> compacted=<bool>`；`action=retention_sweep deleted=<n> skipped=<n> status=<ok|failed>`；`action=retention_set days=<n|none>`；`action=export mode=<masked|original> conversations=<n>`。不記會話 ID、標題、訊息、回答。不另建持久稽核庫。
 
-- 證偽：可證偽。實作輪以 `caplog` 擷取全部事件，斷言不含合成標題、訊息與會話 ID。
+- 證偽：計畫新增稽核負例，判據：`caplog` 擷取四種事件，不含合成標題、訊息與會話 ID。
 
 ### D11 確認字與 API 形狀
 
 刪除全部：`POST /v1/conversations/purge`，body `{confirmation: "DELETE_ALL_CONVERSATIONS"}`，不符 422 `HISTORY_CONFIRMATION_REQUIRED`；介面要求輸入「刪除全部」四字才啟用按鈕。保留期限：`GET`／`PUT /v1/conversations/retention`；縮短期限（含由不限改為有限）時 body 必帶 `acknowledge_deletion: true`，否則 422。三條新路徑須註冊在 `/{conversation_id}` 之前，HistoryGuard 的媒體類型檢查擴及 PUT（現只查 POST／PATCH，`services/gateway/src/hybrid_gateway/api/conversations.py:52`「if scope["method"] in {"POST", "PATCH"}」）。
 
-- 證偽：可證偽。實作輪 `test_history_purge.py::test_wrong_confirmation_deletes_nothing`、`test_origin_guard.py` 新增跨源 purge／export 403 負例。
+- 證偽：計畫新增 `test_history_purge.py::test_wrong_confirmation_deletes_nothing`（判據：錯字回 422、會話數不變）與 `test_origin_guard.py` 跨源 purge／export 403、PUT 非 JSON 415 負例。
 
 ## fail-closed 總表
 
 | 故障 | 行為 |
 |---|---|
-| 設定鍵毀損／會話金鑰不可用 | 全部會話端點 503，不呈現、不生成、不匯出 |
-| 清掃刪除失敗 | 到期會話仍邏輯隱藏；`last_sweep.status=failed` |
+| 設定鍵毀損／會話金鑰不可用 | 會話讀寫與匯出端點 503，不呈現、不生成、不匯出；刪除全部仍可用 |
+| 清掃刪除失敗或設定已變 | 到期會話仍邏輯隱藏；設定已變者不刪；`last_sweep.status=failed` |
 | 刪除全部的 EVAL 或 WAITAOF 失敗 | 503；EVAL 原子，不會半刪；WAITAOF 失敗時介面提示「刪除結果未確認」，重按為冪等 |
+| AOF 重寫未證明發生在刪除之後 | `compacted: false`，下次清掃重試 |
 | 匯出任一會話讀取失敗 | 503，不產生檔案 |
-| 遮罩版任一範圍不符 | 該輪 withheld |
+| 遮罩版無法證明 | 該輪 withheld；助手回答一律不輸出 |
 
 ## 風險與未決
 
 - 系統時鐘前跳會提早刪除：屬取捨，本機單人工具以 OS 時鐘為準；不另做單調時鐘。
 - 未決 U1：刪除全部是否同時刪受管備份。**我傾向刪**（使用者意圖是「全部」；備份只含會話 AOF）；不阻塞，已寫入 D5。
-- 未決 U2：含原文版是否該完全不提供。**我傾向提供但預設遮罩版＋二次確認**（使用者有權取回自己的資料，且資料本就在本機）；不阻塞，已寫入 D9。
+- 未決 U2：是否提供含原文版。**我傾向提供但預設遮罩版＋二次確認**（使用者有權取回自己的資料，且資料本就在本機）；不阻塞，已寫入 D9。

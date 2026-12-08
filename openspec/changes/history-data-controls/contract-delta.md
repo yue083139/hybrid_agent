@@ -1,6 +1,8 @@
 # 契約差異：會話資料控制
 
-版本：v0.1
+版本：v0.2
+
+v0.2 變更：PurgeResult.deleted 取消上限；purge 只回 HISTORY_UNAVAILABLE；MaskedExportConversation 的輪次移除 answer 欄位（遮罩版不輸出助手回答）。
 
 基準：`contracts/openapi.yaml` info.version **0.5.0（override-three-choices 套用之後）**；本卡不改 `contracts/openapi.yaml` 本體。實作時依合入順序套用，info.version 再升一個 minor（實際號依套用時前一張卡決定）。批准範圍見 proposal 首屏。
 
@@ -15,7 +17,7 @@
 |---|---|---|---|
 | GET /v1/conversations/retention | 無 | 200 `RetentionSettings` | 503 HISTORY_UNAVAILABLE／HISTORY_KEY_UNAVAILABLE／HISTORY_CORRUPT |
 | PUT /v1/conversations/retention | `RetentionUpdate` | 200 `RetentionSettings` | 409 REVISION_CONFLICT；422 HISTORY_CONFIRMATION_REQUIRED；503 同上 |
-| POST /v1/conversations/purge | `PurgeRequest` | 200 `PurgeResult` | 422 HISTORY_CONFIRMATION_REQUIRED；503 同上 |
+| POST /v1/conversations/purge | `PurgeRequest` | 200 `PurgeResult` | 422 HISTORY_CONFIRMATION_REQUIRED；503 HISTORY_UNAVAILABLE（只依賴 Redis 可用，不受金鑰、設定鍵或備份錯誤影響） |
 | POST /v1/conversations/export | `ExportRequest` | 200 `HistoryExport`（`Content-Disposition: attachment`） | 422 HISTORY_CONFIRMATION_REQUIRED；503 同上 |
 
 ## 新增 schema
@@ -48,7 +50,7 @@ PurgeRequest:
 PurgeResult:
   required: [deleted, compacted, backups]
   properties:
-    deleted: { type: integer, minimum: 0, maximum: 128 }
+    deleted: { type: integer, minimum: 0 }   # 不設上限，如實回報
     compacted: { type: boolean }
     backups: { enum: [ok, failed, none] }
 ExportRequest:
@@ -82,17 +84,17 @@ MaskedExportConversation:
       type: array
       maxItems: 100
       items:
-        required: [request_id, created_at, status, level, route, categories, withheld, message, answer]
+        required: [request_id, created_at, status, level, route, reason_code, categories, withheld, message]
         properties:
           request_id: { $ref: UUID }
           created_at: { type: string, format: date-time }
           status: { enum: [pending, completed, failed, unknown] }
           level: { oneOf: [{ $ref: Level }, { type: "null" }] }
           route: { oneOf: [{ $ref: Route }, { type: "null" }] }
+          reason_code: { oneOf: [{ $ref: Reason }, { type: "null" }] }
           categories: { type: array, items: { $ref: Category } }
           withheld: { type: boolean }
-          message: { type: [string, "null"] }   # withheld=true 時為 null
-          answer: { type: [string, "null"] }
+          message: { type: [string, "null"] }   # withheld=true 時為 null；不提供 answer／thinking 欄位
 ```
 
 ## ErrorCode 增補

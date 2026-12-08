@@ -341,12 +341,12 @@ rows:
     狀態: covered
     卡: local-thinking-fold
   - id: M-140
-    聲明: 會話保留期限只可為不限／30／90／365 天，預設不限；縮短須確認，設定毀損時全部會話端點固定 503
+    聲明: 會話保留期限只可為不限／30／90／365 天，預設不限；縮短須確認，設定毀損時會話讀寫端點固定 503（刪除全部除外）
     守門: services/gateway/tests/test_history_retention.py（計畫新增）
     狀態: uncovered
     卡: history-data-controls
   - id: M-141
-    聲明: 到期以最後一則訊息時間判定，改名與讀取不延長；到期會話即使清掃失敗也不可讀、不可續聊、不進匯出，雲端呼叫零次
+    聲明: 到期以最後一則已定案訊息時間判定，改名與讀取不延長、逾期租約不阻擋到期；到期會話即使清掃失敗也不可讀、不可續聊、不進匯出，雲端呼叫零次
     守門: services/gateway/tests/test_history_retention.py（計畫新增）
     狀態: uncovered
     卡: history-data-controls
@@ -356,7 +356,7 @@ rows:
     狀態: uncovered
     卡: history-data-controls
   - id: M-143
-    聲明: 刪除全部須確認字，原子刪除不留部分會話，進行中請求不復活已刪會話
+    聲明: 刪除全部須確認字，只依賴 Redis 可用，原子刪除不留部分會話，進行中請求不復活已刪會話
     守門: services/gateway/tests/test_history_purge.py（計畫新增）
     狀態: uncovered
     卡: history-data-controls
@@ -366,7 +366,7 @@ rows:
     狀態: uncovered
     卡: history-data-controls
   - id: M-145
-    聲明: 匯出預設遮罩版，不含敏感範圍原文、本地或高危輪次內容與思考；含原文版須確認旗標否則 422
+    聲明: 匯出預設遮罩版，不含任何助手回答與思考，只含雲端非覆寫輪次並以全會話敏感子字串聯集替換（含跨輪回聲）；含原文版須確認旗標否則 422
     守門: services/gateway/tests/test_history_export.py（計畫新增）
     狀態: uncovered
     卡: history-data-controls

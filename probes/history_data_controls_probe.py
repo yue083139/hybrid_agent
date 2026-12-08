@@ -136,6 +136,34 @@ async def store_part():
     record("stored_message_is_raw", turn.message == "合成訊息")
     record("stored_answer_is_restored", turn.result.answer == "合成回答")
 
+    # 7. 提案輪架構 M3：reserved 而租約逾期者，get() 不修復，永遠保持 pending。
+    c = await store.create(TARGET)
+    await store.reserve(c.id, chat(c.revision))
+    clock[0] += 3600
+    stale = await store.get(c.id)
+    record("reserved_expired_still_pending", stale.pending_request_id is not None)
+
+
+def echo_part():
+    # 提案輪紅隊 B1 重現：還原用全域對照表，存檔只存當則 spans，後輪回答會吐出前輪原文。
+    from hybrid_gateway.conversation_context import project, serialize
+    from hybrid_gateway.models import Span
+    from hybrid_gateway.rules import restore
+
+    secret = "A" + "1" * 9
+    rows = [
+        ("user", "我的身分證 " + secret),
+        ("assistant", "收到"),
+        ("user", "剛剛那個號碼再念一次"),
+    ]
+    original, bounds = serialize(rows)
+    row_spans = [[Span(start=6, end=16, type="TW_NATIONAL_ID")], [], []]
+    merged, _, mapping = project(rows, original, bounds, row_spans, [])
+    answer = restore("您的號碼是 〔遮罩_1〕", mapping)
+    record("echo_current_turn_spans", len(row_spans[-1]))
+    record("echo_context_level", "SENSITIVE" if merged else "SAFE")
+    record("echo_restored_answer_contains_prior_secret", secret in answer)
+
 
 def docker(*args, check=True):
     result = subprocess.run(
@@ -156,6 +184,14 @@ def aof_contains(name, marker):
         "exec", name, "sh", "-c", f"grep -rl {marker} /data/appendonlydir || true"
     )
     return len([line for line in out.splitlines() if line])
+
+
+def rewrites(name):
+    info = docker("exec", name, "redis-cli", "INFO", "persistence")
+    for line in info.splitlines():
+        if line.startswith("aof_rewrites:"):
+            return int(line.split(":", 1)[1])
+    return None
 
 
 def redis_part():
@@ -208,6 +244,8 @@ def redis_part():
         record("aof_files_with_marker_after_set", aof_contains(name, marker))
         docker("exec", name, "redis-cli", "DEL", "history:v1:conversation:probe")
         record("aof_files_with_marker_after_del", aof_contains(name, marker))
+        before = rewrites(name)
+        record("aof_rewrites_field_present", before is not None)
         docker("exec", name, "redis-cli", "BGREWRITEAOF")
         for _ in range(50):
             info = docker("exec", name, "redis-cli", "INFO", "persistence")
@@ -223,6 +261,8 @@ def redis_part():
             "aof_last_bgrewrite_status",
             info.split("aof_last_bgrewrite_status:")[1].split()[0],
         )
+        # 重寫計數須在刪除之後增加，才能證明重寫涵蓋該次刪除。
+        record("aof_rewrites_increased_after_del", rewrites(name) > before)
         # WAITAOF 在 BGREWRITEAOF 之後仍可確認耐久。
         record(
             "waitaof_after_rewrite",
@@ -238,5 +278,6 @@ def redis_part():
 
 if __name__ == "__main__":
     asyncio.run(store_part())
+    echo_part()
     redis_part()
     print("PROBE_DONE")

@@ -1,15 +1,16 @@
-版本：v0.1
+版本：v0.2
 
 ## 0. 提案定稿前置
 
 - [x] 0.1 新增 probes/history_data_controls_probe.py，實錄現有刪除競態、逐筆刪除半刪、時間欄位、存檔欄位與 Redis DEL／BGREWRITEAOF 對 AOF 的影響；原樣輸出存 probes/results/history-data-controls-probe.txt。
-- [ ] 0.2 S 檔雙通道（紅隊＋架構）提案輪一輪；閉環後依負責人 2026-12-09「全部批准」以定稿版 contract-delta.md 為批准範圍，按 override-three-choices 之後的順序套用到 contracts/openapi.yaml。
+- [x] 0.2 提案輪雙通道已跑（紅隊、架構皆 NOT CLEARED），v0.2 依藥方改稿；探針補 echo_*、reserved_expired_still_pending、aof_rewrites 三組實錄。
+- [ ] 0.3 原通道回驗 v0.2；S 檔雙通道（紅隊＋架構）提案輪一輪；閉環後依負責人 2026-12-09「全部批准」以定稿版 contract-delta.md 為批准範圍，按 override-three-choices 之後的順序套用到 contracts/openapi.yaml。
 
 ## 1. 先寫驗收
 
-- [ ] 1.1 新增 services/gateway/tests/test_history_retention.py：選項驗證、縮短須確認、設定毀損 503、到期判準不受改名與 lease 修復影響、清掃失敗仍隱藏（續聊雲端轉接器呼叫 0 次）、pending 不到期、清掃 CAS 衝突跳過；保存紅測試輸出。
-- [ ] 1.2 新增 services/gateway/tests/test_history_purge.py：確認字錯誤零刪除、原子刪除（注入失敗後會話數為全數或零）、started 中刪除不復活、AOF 重寫失敗回 compacted=false、備份刪除與失敗明示、vault 檔與假金鑰環條目不變；保存紅測試輸出。
-- [ ] 1.3 新增 services/gateway/tests/test_history_export.py：遮罩版不含合成敏感字串（SAFE／SENSITIVE／HIGH_RISK／本地／pending 各輪）、原文版未確認 422、任一會話損毀 503 不產生本體、到期會話不匯出；test_architecture.py 新增匯出模組禁匯入出境模組；test_origin_guard.py 新增跨源 purge／export／PUT 403、PUT 非 JSON 415。
+- [ ] 1.1 新增 services/gateway/tests/test_history_retention.py：選項驗證、縮短須確認、設定毀損 503、到期判準不受改名與 lease 修復影響、清掃失敗仍隱藏（續聊雲端轉接器呼叫 0 次）、pending 不到期、清掃 CAS 衝突跳過、reserved 租約逾期可到期並被清掃（test_expired_reserved_lease_is_swept）、清掃期間設定變更不刪（test_sweep_uses_settings_snapshot）；保存紅測試輸出。
+- [ ] 1.2 新增 services/gateway/tests/test_history_purge.py：確認字錯誤零刪除、原子刪除（注入失敗後會話數為全數或零）、started 中刪除不復活、AOF 重寫失敗回 compacted=false、備份刪除與失敗明示、vault 檔與假金鑰環條目不變、金鑰不可用／設定毀損／備份錯誤旗標下 purge 仍成功、重寫計數未增加或刪除前已有重寫進行中時 compacted=false；保存紅測試輸出。
+- [ ] 1.3 新增 services/gateway/tests/test_history_export.py：遮罩版不含任何助手回答與合成敏感字串（SAFE／SENSITIVE／HIGH_RISK／本地／覆寫／pending 各輪）、跨輪回聲（第 1 輪身分證號、第 3 輪回答引用）與 SAFE 輪上下文含前輪遮罩兩條負例、原文版未確認 422、任一會話損毀 503 不產生本體、到期會話不匯出；test_architecture.py 新增匯出模組禁匯入出境模組；test_origin_guard.py 新增跨源 purge／export／PUT 403、PUT 非 JSON 415。
 - [ ] 1.4 新增稽核日誌負例（caplog 不含合成標題、訊息、會話 ID）。
 - [ ] 1.5 新增 apps/web/src/DataControls.test.tsx：確認字未輸入不送出、含原文取消不送出、預設遮罩版、殘留失敗訊息、不寫 localStorage／IndexedDB；保存紅測試輸出。
 - [ ] 1.6 擴充 probes/history_data_controls_probe.py：真棧 purge Lua 原子性、purge 後 AOF 不含標記、put-setting 在 128 會話時仍可寫。
@@ -25,3 +26,4 @@
 
 - [ ] 3.1 真棧實錄：保留 30 天＋調快時鐘的合成會話被清掃、刪除全部後 AOF 與備份目錄不含舊密文標記、匯出檔下載；負責人實測設定頁。
 - [ ] 3.2 實作 PR 跑 S 檔雙通道一輪；合併態 make gate 全綠後更新 M-140～M-147 狀態；同步主規格 persistent-conversations 與 web-console。
+- [ ] 3.3 修訂 docs/decisions/ADR-0003-history-persistence.md:15「活資料保留至手動刪除」為「保留至手動刪除、刪除全部或使用者設定的保留期限到期」，並補遮罩版匯出不含助手回答的理由。

@@ -15,11 +15,17 @@ created_at_stable_on_rename: True
 stored_turn_fields: context,created_at,error_code,marks,message,request_id,result,status,target
 stored_message_is_raw: True
 stored_answer_is_restored: True
+reserved_expired_still_pending: True
+echo_current_turn_spans: 0
+echo_context_level: SENSITIVE
+echo_restored_answer_contains_prior_secret: True
 redis_version: 7.4.11
 auto_aof_rewrite: {'auto-aof-rewrite-min-size': '67108864', 'auto-aof-rewrite-percentage': '100'}
 aof_files_with_marker_after_set: 1
 aof_files_with_marker_after_del: 1
+aof_rewrites_field_present: True
 aof_files_with_marker_after_rewrite: 0
 aof_last_bgrewrite_status: ok
+aof_rewrites_increased_after_del: True
 waitaof_after_rewrite: ['1', '0']
 PROBE_DONE
