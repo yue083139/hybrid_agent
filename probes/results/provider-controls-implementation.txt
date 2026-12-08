@@ -34,3 +34,29 @@ FAILED ..\..\ops\tests\test_contract_schema.py::test_provider_control_codes_in_a
 變異 改傳錯的 provider: 退出碼 1 1 failed, 23 deselected in 0.09s
 變異 另取第二份快照給搜尋值: 退出碼 1 1 failed, 23 deselected in 0.11s
 provider-controls 架構變異探針通過：五種變異皆轉紅，真實工作樹未改
+
+## web 先紅：原碼（未實作）上跑 apps/web/src/ProviderControls.test.tsx（M-159，初版 5 則）
+$ npx vitest run src/ProviderControls.test.tsx
+ ❯ src/ProviderControls.test.tsx (5 tests | 5 failed) 5235ms
+   × 停用者在對話選單不可選並標示，其餘可選 1063ms
+   × 讀取控制失敗時三家皆不可選並提示雲端暫停 1037ms
+   × 回應多一鍵視為讀取失敗 1024ms
+   × 會話目標為停用者：送出與歷史輪重送皆停用、提示，且不請求其模型清單或聊天 1038ms
+   × 設定頁可停用供應商與關搜尋，送出完整本體 1068ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/ProviderControls.test.tsx > 停用者在對話選單不可選並標示，其餘可選
+ FAIL  src/ProviderControls.test.tsx > 讀取控制失敗時三家皆不可選並提示雲端暫停
+ FAIL  src/ProviderControls.test.tsx > 回應多一鍵視為讀取失敗
+ FAIL  src/ProviderControls.test.tsx > 會話目標為停用者：送出與歷史輪重送皆停用、提示，且不請求其模型清單或聊天
+ FAIL  src/ProviderControls.test.tsx > 設定頁可停用供應商與關搜尋，送出完整本體
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+
+## web 變異（probes/provider_controls_web_mutation_probe.py）
+基線（未變異）: 退出碼 0 Tests  6 passed (6)
+變異 App 停用者仍請求模型清單: 退出碼 1 Tests  1 failed | 5 passed (6)
+變異 App 選單不標停用: 退出碼 1 Tests  2 failed | 4 passed (6)
+變異 解析放過多餘鍵: 退出碼 1 Tests  1 failed | 5 passed (6)
+變異 讀取失敗改視為全啟用: 退出碼 1 Tests  1 failed | 5 passed (6)
+變異 會話停用者仍請求模型清單: 退出碼 1 Tests  1 failed | 5 passed (6)
+web 變異全數轉紅

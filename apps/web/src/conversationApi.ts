@@ -20,7 +20,7 @@ export function parseTarget(value:unknown):Target{
  return {provider:v.provider as Target['provider'],model:v.model,reasoning_effort:v.reasoning_effort as Target['reasoning_effort']};
 }
 function usage(value:unknown):ContextUsage{const v=object(value,['included_turns','omitted_turns','input_characters']);return {included_turns:integer(v.included_turns,8),omitted_turns:integer(v.omitted_turns),input_characters:integer(v.input_characters,12000)};}
-const codes=['ORIGIN_REJECTED','UNSUPPORTED_MEDIA_TYPE','VAULT_UNAVAILABLE','KEY_NOT_CONFIGURED','PROVIDER_ERROR','NOT_READY','CONVERSATION_NOT_FOUND','REVISION_CONFLICT','CONVERSATION_BUSY','REQUEST_CONFLICT','REQUEST_OUTCOME_UNKNOWN','CONTEXT_LIMIT','HISTORY_LIMIT','HISTORY_UNAVAILABLE','HISTORY_KEY_UNAVAILABLE','HISTORY_CORRUPT','OVERRIDE_STALE','OVERRIDE_CONFIRMATION_REQUIRED'];
+const codes=['ORIGIN_REJECTED','UNSUPPORTED_MEDIA_TYPE','VAULT_UNAVAILABLE','KEY_NOT_CONFIGURED','PROVIDER_ERROR','NOT_READY','CONVERSATION_NOT_FOUND','REVISION_CONFLICT','CONVERSATION_BUSY','REQUEST_CONFLICT','REQUEST_OUTCOME_UNKNOWN','CONTEXT_LIMIT','HISTORY_LIMIT','HISTORY_UNAVAILABLE','HISTORY_KEY_UNAVAILABLE','HISTORY_CORRUPT','OVERRIDE_STALE','OVERRIDE_CONFIRMATION_REQUIRED','PROVIDER_DISABLED','PROVIDER_CONTROLS_UNAVAILABLE'];
 function marks(v:unknown,message:string):Mark[]{
  if(v===undefined)return [];if(!Array.isArray(v)||v.length>200)throw invalid();const size=Array.from(message).length;
  return v.map(item=>{const m=object(item,['start','end','action']);const start=integer(m.start),end=integer(m.end);if(end<=start||end>size||!MARK_ACTIONS.includes(m.action as Mark['action']))throw invalid();return {start,end,action:m.action as Mark['action']};});

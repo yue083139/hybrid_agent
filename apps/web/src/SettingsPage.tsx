@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { errorText, jsonBody, parseConnection, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type KeyStatus, type Rule, type Settings } from "./api";
+import { errorText, jsonBody, parseConnection, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type KeyStatus, type ProviderControls, type Rule, type Settings } from "./api";
 import DataControls from "./DataControls";
 import { LIST_NAMES } from "./HighlightCard";
 import { MAX_ALPHA, MIN_ALPHA, readHighlightAlpha, writeHighlightAlpha } from "./highlightPreferences";
+import { ALL_DISABLED, UNAVAILABLE_HINT, useProviderControls } from "./providerControls";
 
 function KeyForm({ status }: { status: KeyStatus }) {
   const [current, setCurrent] = useState(status);
@@ -50,6 +51,35 @@ function KeyForm({ status }: { status: KeyStatus }) {
     {connection && <p role="status">{connection}</p>}
     {error && <p role="alert">{error}</p>}
   </fieldset>;
+}
+
+function ProviderControlsSection() {
+  const { controls, failed, save } = useProviderControls();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function change(next: ProviderControls) {
+    if (busy) return;
+    setBusy(true); setError("");
+    const message = await save(next);
+    setError(message);
+    setBusy(false);
+  }
+  const loaded = controls && !failed ? controls : null;
+  return <section className="panel" aria-label="雲端供應商">
+    <h2>雲端供應商</h2>
+    {failed && <p role="alert">{UNAVAILABLE_HINT}；重新儲存一次即可恢復</p>}
+    {!controls && <p role="status">正在讀取供應商設定…</p>}
+    {controls && <fieldset disabled={busy}>
+      <legend>啟用的雲端供應商</legend>
+      {PROVIDERS.map((p) => <label key={p}><input type="checkbox" checked={Boolean(loaded?.providers[p])}
+        onChange={(e) => void change({ web_search: loaded?.web_search ?? false, providers: { ...(loaded?.providers ?? ALL_DISABLED.providers), [p]: e.target.checked } })} />{PROVIDER_NAMES[p]}</label>)}
+      <p className="muted">停用後不會送出任何請求到此供應商，金鑰保留；對之後送出的訊息生效。</p>
+      <label><input type="checkbox" checked={Boolean(loaded?.web_search)}
+        onChange={(e) => void change({ providers: loaded?.providers ?? ALL_DISABLED.providers, web_search: e.target.checked })} />連網搜尋</label>
+      <p className="muted">開啟時雲端模型可能將（遮罩後的）問題送往其搜尋服務。</p>
+    </fieldset>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
 }
 
 function DisplaySection() {
@@ -163,6 +193,7 @@ export default function SettingsPage() {
       {!settings && !settingsError && <p role="status">正在載入設定…</p>}
       {settingsError && <><p role="alert">{settingsError}</p><button type="button" onClick={() => setReloadSettings((n) => n + 1)}>重新載入設定</button></>}
     </section>
+    <ProviderControlsSection />
     <section aria-label="供應商金鑰">
       <h2>供應商金鑰</h2>
       <p className="muted">金鑰送出後立即清空；只顯示 gateway 回傳的末四碼。</p>

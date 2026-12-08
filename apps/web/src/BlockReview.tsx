@@ -116,6 +116,8 @@ export interface Review {
   judgedMarks: Mark[];
   unsentTurns?: number;
   disabled?: boolean;
+  // 此輪目標已停用時的提示；只擋會再送往該雲端的按鈕，本機處理不受影響（provider-controls D7）。
+  cloudBlocked?: string;
   onResend: (marks: Mark[], override?: Override) => Promise<void> | void;
   onLocal?: () => Promise<void> | void;
 }
@@ -160,8 +162,8 @@ export function ReviewActions({ message, result, review }: { message: string; re
     if (credential || whole || unjudged || shortCircuit || modelFailed) setOpen("MASK_ALL");
     else void confirm("MASK_ALL");
   }
-  const blocked = review.disabled || changed;
-  const hint = changed ? "標記已變更，請先依標記重新送出" : undefined;
+  const blocked = review.disabled || changed || Boolean(review.cloudBlocked);
+  const hint = review.cloudBlocked || (changed ? "標記已變更，請先依標記重新送出" : undefined);
   return <>
     <MarkEditor text={message} highlights={result.highlights} spans={result.spans} marks={marks} onChange={setMarks} />
     <p className="muted">{LEGEND}。選取文字或點標示可改色。</p>
@@ -171,12 +173,13 @@ export function ReviewActions({ message, result, review }: { message: string; re
     <div className="actions review-actions">
       {canChoose && <>
         <button type="button" className="primary" disabled={blocked} title={hint} onClick={replace}>自動替換為占位符後送出</button>
-        <button type="button" className="secondary" disabled={blocked || Boolean(localBlocked) || !review.onLocal} title={localBlocked || hint} onClick={() => void review.onLocal?.()}>本機處理</button>
+        <button type="button" className="secondary" disabled={review.disabled || changed || Boolean(localBlocked) || !review.onLocal} title={localBlocked || (changed ? "標記已變更，請先依標記重新送出" : undefined)} onClick={() => void review.onLocal?.()}>本機處理</button>
         <button type="button" className="danger" disabled={blocked} title={hint} onClick={() => setOpen("RAW")}>原文照送（憑證仍遮罩）</button>
       </>}
       {canChoose && localBlocked && <span className="muted">{localBlocked}</span>}
-      <button type="button" className="secondary" disabled={!changed || review.disabled} onClick={() => void review.onResend(marks)}>依標記重新送出</button>
+      <button type="button" className="secondary" disabled={!changed || review.disabled || Boolean(review.cloudBlocked)} title={review.cloudBlocked} onClick={() => void review.onResend(marks)}>依標記重新送出</button>
     </div>
+    {review.cloudBlocked && <p role="alert">{review.cloudBlocked}</p>}
     {open && <div role="dialog" aria-modal="true" aria-label="確認送出" className="panel review-dialog">
       <h3>{open === "RAW" ? "原文照送（憑證仍遮罩）" : "自動替換為占位符後送出"}</h3>
       <p>判定原因：{REASONS[result.reason_code]}</p>
