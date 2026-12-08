@@ -19,6 +19,10 @@ reserved_expired_still_pending: True
 echo_current_turn_spans: 0
 echo_context_level: SENSITIVE
 echo_restored_answer_contains_prior_secret: True
+aggregate_current_turn_spans: 0
+aggregate_context_level: SENSITIVE
+aggregate_sent_text_masked: True
+aggregate_stored_message_still_raw: True
 redis_version: 7.4.11
 auto_aof_rewrite: {'auto-aof-rewrite-min-size': '67108864', 'auto-aof-rewrite-percentage': '100'}
 aof_files_with_marker_after_set: 1

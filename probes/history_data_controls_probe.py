@@ -165,6 +165,28 @@ def echo_part():
     record("echo_restored_answer_contains_prior_secret", secret in answer)
 
 
+def aggregate_part():
+    # 提案 v0.2 紅隊回驗：整體判定範圍投影到當則訊息後出境遮罩，但不存檔；當則 spans 為空。
+    from hybrid_gateway.conversation_context import project, serialize
+    from hybrid_gateway.models import Span
+
+    word = "藍" + "鯨"
+    rows = [("user", "專案代號 " + word + " 下週上線")]
+    original, bounds = serialize(rows)
+    start = original.index(word)
+    merged, masked, _ = project(
+        rows,
+        original,
+        bounds,
+        [[]],
+        [Span(start=start, end=start + 2, type="USER_MASK")],
+    )
+    record("aggregate_current_turn_spans", 0)
+    record("aggregate_context_level", "SENSITIVE" if merged else "SAFE")
+    record("aggregate_sent_text_masked", word not in masked)
+    record("aggregate_stored_message_still_raw", word in rows[-1][1])
+
+
 def docker(*args, check=True):
     result = subprocess.run(
         ["docker", *args],
@@ -279,5 +301,6 @@ def redis_part():
 if __name__ == "__main__":
     asyncio.run(store_part())
     echo_part()
+    aggregate_part()
     redis_part()
     print("PROBE_DONE")

@@ -1,6 +1,8 @@
 # 契約差異：會話資料控制
 
-版本：v0.2
+版本：v0.3
+
+v0.3：HTTP 契約無變更；遮罩版輸出範圍收窄（CLOUD_MASKED 輪 message 亦為 null、withheld=true）屬既有 schema 內的語意，見 design D8。
 
 v0.2 變更：PurgeResult.deleted 取消上限；purge 只回 HISTORY_UNAVAILABLE；MaskedExportConversation 的輪次移除 answer 欄位（遮罩版不輸出助手回答）。
 

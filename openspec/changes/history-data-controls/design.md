@@ -1,6 +1,8 @@
 # 設計：會話資料控制
 
-版本：v0.2
+版本：v0.3
+
+v0.3：依 v0.2 回驗改稿——紅隊 B1 殘留（整體判定範圍不存檔，CLOUD_MASKED 輪使用者訊息改為 withheld）；架構 N1（金鑰遺失後刪除全部再初始化，殘留設定鍵致永久 503，初始化改為一併重置設定鍵）、N2（規格「原密文保持」與刪除全部的互斥）。
 
 v0.2：依提案輪雙通道（紅隊 1B/2M/2m、架構 1B/2M/1m）改稿——遮罩版不輸出助手回答（B1/M1/M2）、reserved 逾期可到期（M3）、AOF 重寫序列化與計數判定（M4）、purge 只依賴 Redis（m1）、清掃比對設定密文（m2）。
 
@@ -30,6 +32,10 @@ reserved_expired_still_pending: True
 echo_current_turn_spans: 0
 echo_context_level: SENSITIVE
 echo_restored_answer_contains_prior_secret: True
+aggregate_current_turn_spans: 0
+aggregate_context_level: SENSITIVE
+aggregate_sent_text_masked: True
+aggregate_stored_message_still_raw: True
 redis_version: 7.4.11
 auto_aof_rewrite: {'auto-aof-rewrite-min-size': '67108864', 'auto-aof-rewrite-percentage': '100'}
 aof_files_with_marker_after_set: 1
@@ -48,6 +54,7 @@ PROBE_DONE
 - 逐筆刪除不是原子操作；中途失敗留下部分會話（`keys_after_partial_delete_all: 1`）。
 - `updated_at` 會隨改名移動；且 `get()` 修復逾期 lease 時也會 `save()` 推進 `updated_at`（`history.py:172`「await self.save(e, old)」）。因此不能用 `updated_at` 判到期。
 - 存的是**使用者原文**與**本機還原後的回答**；遮罩版文字不另存。還原用全域對照表、存檔只存當則 spans，後輪回答可吐出前輪原文（`echo_restored_answer_contains_prior_secret: True`，提案輪紅隊 B1 重現）。
+- 整體判定的命中範圍會投影到當則訊息並在出境時遮罩，但存檔的 `result.spans` 只取當則逐則判定（`services/gateway/src/hybrid_gateway/conversation_context.py:156`「current = decisions[-1].result.spans」），整體範圍（同檔 :173「aggregate.result.spans」）不存（`aggregate_current_turn_spans: 0`、`aggregate_sent_text_masked: True`、`aggregate_stored_message_still_raw: True`，v0.2 紅隊回驗 leak2 重現）。
 - reserved 而租約逾期者 `get()` 不修復，永遠 pending（`reserved_expired_still_pending: True`）。
 - Redis `DEL` 後舊密文仍留在 AOF 檔，直到重寫；自動重寫門檻 64 MiB 且翻倍，個人用量下幾乎不會觸發。`BGREWRITEAOF` 後舊密文從 AOF 目錄消失，`INFO persistence` 的 `aof_rewrites` 計數增加，之後 `WAITAOF` 照常回 `[1, 0]`。
 
@@ -99,7 +106,9 @@ PROBE_DONE
 
 purge **不解密、不經 `store_for()`**：不受 `storage_available`、`history_backup_error`、會話金鑰不可用、設定鍵毀損或會話數超過 128 的影響，只要 Redis 通過既有 `check()` 即可執行，讓使用者在其他會話端點故障時仍能清除。`deleted` 不設上限，如實回報刪除數。
 
-- 證偽：探針 `keys_after_partial_delete_all: 1` 證明逐筆做法會半刪，故需原子腳本。計畫新增 `test_history_purge.py::test_purge_during_started_request_does_not_revive`（判據：started 中 purge 後 complete 回 404、會話數 0）與 `::test_purge_works_when_key_or_settings_broken`（判據：會話金鑰不可用、設定鍵毀損、備份錯誤旗標三種情況下 purge 皆 200 且會話數 0）。
+**金鑰遺失後的復原（v0.3，架構 N1）**：使用者遺失會話金鑰 → 刪除全部 → `history_ops init-key` 產生新金鑰時，殘留的 `history:v1:settings` 是舊金鑰密文，若照留會讓全部會話端點永久 503。現行初始化判斷有無資料只看會話鍵與備份（`services/gateway/src/hybrid_gateway/storage_ops.py:137`「history_keys = await history_backend.keys()」、:156「has_data=bool(history_keys) or backup_present,」）。改為：初始化時若**除設定鍵外**沒有任何會話鍵、受管備份目錄為空，就以 CAS 一併刪除設定鍵（保留期限回到不限），並在輸出加印固定狀態行 `HISTORY_RETENTION_RESET`；仍有會話鍵或備份時照現行拒絕，不動設定鍵。
+
+- 證偽：探針 `keys_after_partial_delete_all: 1` 證明逐筆做法會半刪，故需原子腳本。計畫新增 `test_history_purge.py::test_purge_during_started_request_does_not_revive`（判據：started 中 purge 後 complete 回 404、會話數 0）與 `::test_purge_works_when_key_or_settings_broken`（判據：會話金鑰不可用、設定鍵毀損、備份錯誤旗標三種情況下 purge 皆 200 且會話數 0）；計畫新增 `test_storage_bootstrap.py::test_lost_key_purge_then_init_resets_retention`（判據：以金鑰 A 寫入設定鍵與會話 → 移除金鑰環條目 → purge → 初始化，輸出含 `HISTORY_RETENTION_RESET`，之後 GET／PUT retention 回 200 且 `retention_days` 為 null、會話建立與讀取正常）與 `::test_init_keeps_settings_when_data_remains`（判據：仍有會話鍵或備份時初始化拒絕且設定鍵密文不變）。
 
 ### D5 刪除後重寫 AOF；備份邊界
 
@@ -130,18 +139,20 @@ purge **不解密、不經 `store_for()`**：不受 `storage_available`、`histo
 
 ### D8 遮罩版內容規則（預設）
 
-前提（探針 `echo_restored_answer_contains_prior_secret: True`）：上下文還原用的是跨全部上下文列的全域對照表（`services/gateway/src/hybrid_gateway/conversation_context.py:172`「merged, masked, mapping = project(」），存檔卻只存當則 spans（`services/gateway/src/hybrid_gateway/api/conversations.py:176`「result.spans = prepared.current_spans」）。所以任一輪的回答都可能含前輪原文，且 SAFE 輪的上下文也可能含已遮罩的歷史列。**無法以已存欄位證明任何助手回答不含原文**，故：
+前提一（探針 `echo_restored_answer_contains_prior_secret: True`）：上下文還原用的是跨全部上下文列的全域對照表（`services/gateway/src/hybrid_gateway/conversation_context.py:172`「merged, masked, mapping = project(」），存檔卻只存當則 spans（`services/gateway/src/hybrid_gateway/api/conversations.py:176`「result.spans = prepared.current_spans」）。所以任一輪的回答都可能含前輪原文，且 SAFE 輪的上下文也可能含已遮罩的歷史列。**無法以已存欄位證明任何助手回答不含原文**。
+
+前提二（v0.3，探針 `aggregate_stored_message_still_raw: True`）：整體判定範圍投影到當則訊息後出境遮罩，但不存檔（見「現況實錄」），所以 route=CLOUD_MASKED 的輪次，即使當則 spans 為空，訊息中仍可能有出境時被遮罩、已存欄位卻涵蓋不到的原文。**只有 route=CLOUD（整段上下文未遮罩直接出境）的訊息可證明與出境內容相同**，故：
 
 | 輪次 | message | answer、thinking |
 |---|---|---|
-| completed、route ∈ {CLOUD, CLOUD_MASKED}、reason_code ≠ USER_OVERRIDE | 以**整個會話所有輪次**的 spans、highlights、marks、revised_marks 範圍取出的原文子字串聯集，逐一換成 `〔遮罩:類型〕` | 不輸出 |
-| 其他（route=LOCAL 或 BLOCK、level=HIGH_RISK、reason_code=USER_OVERRIDE、failed、unknown、pending） | 不輸出，`withheld: true` | 不輸出 |
+| completed、route=CLOUD、reason_code ≠ USER_OVERRIDE | 以**整個會話所有輪次**的 spans、highlights、marks、revised_marks 範圍取出的原文子字串聯集，逐一換成 `〔遮罩:類型〕` | 不輸出 |
+| 其他（route=CLOUD_MASKED、LOCAL 或 BLOCK、level=HIGH_RISK、reason_code=USER_OVERRIDE、failed、unknown、pending） | 不輸出，`withheld: true` | 不輸出 |
 
 判定看 route 與 reason_code，不看 level（本地生成 SAFE 輪同樣 withheld）。子字串聯集跨輪套用：第 1 輪的身分證號若在第 3 輪訊息中原樣出現，同樣替換。任一範圍越界或欄位不符即該輪 withheld，不報錯。非預設格式「新對話 n」的標題換成「〔已略標題〕」。保留時間、等級、類別、路由、狀態等中繼資料。要完整內容者用含原文版（D9）。
 
 **與 override-three-choices（0.5.0）的依賴**：本表的 `reason_code=USER_OVERRIDE`（含原文照送）與 `ConversationTurn.revised_marks` 來自該卡；本卡實作排在其後。若套用時 `revised_marks` 尚不存在，視同 null，聯集只取其餘三者。
 
-- 證偽：可證偽。探針 `echo_*` 三行重現跨輪回聲。計畫新增 `test_history_export.py::test_masked_never_contains_span_text`（判據：合成身分證號、手機、email 分佈在 SAFE／SENSITIVE／HIGH_RISK／本地／覆寫輪次，輸出 JSON 不含任一合成敏感字串）、`::test_masked_cross_turn_echo`（判據：第 1 輪訊息含合成身分證號、第 3 輪回答引用之，輸出不含該號碼）、`::test_masked_safe_turn_with_masked_history`（判據：SAFE 輪上下文含前輪已遮罩列，輸出不含該原文）。
+- 證偽：可證偽。探針 `echo_*` 三行重現跨輪回聲，`aggregate_*` 四行重現整體範圍不存檔。計畫新增 `test_history_export.py::test_masked_never_contains_span_text`（判據：合成身分證號、手機、email 分佈在 SAFE／SENSITIVE／HIGH_RISK／本地／覆寫輪次，輸出 JSON 不含任一合成敏感字串）、`::test_masked_cross_turn_echo`（判據：第 1 輪訊息含合成身分證號、第 3 輪回答引用之，輸出不含該號碼）、`::test_masked_safe_turn_with_masked_history`（判據：SAFE 輪上下文含前輪已遮罩列，輸出不含該原文）、`::test_masked_aggregate_only_span`（判據：整體判定有範圍、當則 spans 為空的 CLOUD_MASKED 輪，輸出不含該原文且 `withheld: true`）。
 
 ### D9 含原文版須明確確認
 

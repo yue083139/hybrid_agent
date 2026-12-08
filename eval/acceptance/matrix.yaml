@@ -341,8 +341,8 @@ rows:
     狀態: covered
     卡: local-thinking-fold
   - id: M-140
-    聲明: 會話保留期限只可為不限／30／90／365 天，預設不限；縮短須確認，設定毀損時會話讀寫端點固定 503（刪除全部除外）
-    守門: services/gateway/tests/test_history_retention.py（計畫新增）
+    聲明: 會話保留期限只可為不限／30／90／365 天，預設不限；縮短須確認，設定毀損時會話讀寫端點固定 503（刪除全部除外）；金鑰遺失後刪除全部再初始化會重置設定並明示
+    守門: services/gateway/tests/test_history_retention.py；services/gateway/tests/test_storage_bootstrap.py（計畫新增）
     狀態: uncovered
     卡: history-data-controls
   - id: M-141
@@ -366,7 +366,7 @@ rows:
     狀態: uncovered
     卡: history-data-controls
   - id: M-145
-    聲明: 匯出預設遮罩版，不含任何助手回答與思考，只含雲端非覆寫輪次並以全會話敏感子字串聯集替換（含跨輪回聲）；含原文版須確認旗標否則 422
+    聲明: 匯出預設遮罩版，不含任何助手回答與思考，只含 route=CLOUD 非覆寫輪次並以全會話敏感子字串聯集替換（含跨輪回聲與整體判定範圍）；含原文版須確認旗標否則 422
     守門: services/gateway/tests/test_history_export.py（計畫新增）
     狀態: uncovered
     卡: history-data-controls
