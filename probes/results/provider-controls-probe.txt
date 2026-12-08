@@ -1,0 +1,15 @@
+[探針] (a) call_provider 預設參數： web_search: bool = False
+[探針] (b) dispatch SAFE target=openai: 轉接器呼叫=[('call_provider', 'openai', True)]
+[探針] (b) dispatch SAFE target=gemini: 轉接器呼叫=[('call_provider', 'gemini', True)]
+[探針] (b) dispatch SAFE target=anthropic: 轉接器呼叫=[('call_provider', 'anthropic', True)]
+[探針] (c) dispatch 參數： ['decision', 'original', 'target', 'client', 'vault']
+[探針] (c) provider_metadata 參數： ['provider', 'vault']
+[探針] (d) GET /v1/settings 鍵： ['classifier_model', 'high_risk_action']
+[探針] (d) GET /v1/provider-controls 狀態碼： 404
+[探針] (e) GET /v1/providers/openai/models 狀態碼=200
+[探針] (e) GET /v1/providers/gemini/models 狀態碼=200
+[探針] (e) GET /v1/providers/anthropic/models 狀態碼=200
+[探針] (e) 模型清單轉接器呼叫： [('list_provider_models', 'openai', None), ('list_provider_models', 'gemini', None), ('list_provider_models', 'anthropic', None)]
+services/gateway/src/hybrid_gateway/egress.py:95:                web_search=True,
+......                                                                   [100%]
+6 passed, 60 deselected in 18.60s
