@@ -14,6 +14,8 @@ export default function ChatResult({ message, result, review, history }: { messa
       <span>{route}</span>
     </div>
     <p className="reason">{REASONS[result.reason_code]}</p>
+    {result.instructions_status === "WITHHELD" && <p className="notice" role="note">自訂指示這次未附帶（判定未通過或無法判定），雲端與本機回答都未使用；可到「設定 → 自訂指示」查看判定。</p>}
+    {result.instructions_status === "APPLIED_MASKED" && <p className="notice" role="note">自訂指示已遮罩後附帶。</p>}
     {result.thinking && <details className="thinking">
       <summary>思考過程</summary>
       <div className="thinking-body">{result.thinking}</div>

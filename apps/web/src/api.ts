@@ -36,7 +36,14 @@ export interface ChatResponse {
   requested_provider: CloudProvider | "ollama";
   sources: Source[];
   thinking: string | null;
+  instructions_status: InstructionsStatus;
 }
+// custom-instructions：欄位照 contracts/openapi.yaml CustomInstructions／InstructionsVerdict／InstructionsStatus。
+export const INSTRUCTIONS_LIMIT = 1500;
+const INSTRUCTIONS_STATUSES = ["NONE", "APPLIED", "APPLIED_MASKED", "WITHHELD"] as const;
+export type InstructionsStatus = typeof INSTRUCTIONS_STATUSES[number];
+export interface InstructionsVerdict { level: keyof typeof LEVELS; reason_code: keyof typeof REASONS; categories: (keyof typeof CATEGORIES)[] }
+export interface CustomInstructions { text: string; enabled: boolean; updated_at: string; verdict: InstructionsVerdict | null }
 export const RISK_ACTION_SOURCES = ["DEFAULT", "RUNTIME", "ENV", "FALLBACK"] as const;
 export interface Settings { high_risk_action: "LOCAL" | "BLOCK"; high_risk_action_source: typeof RISK_ACTION_SOURCES[number]; classifier_model: string }
 // history-data-controls：欄位照 contracts/openapi.yaml RetentionSettings／PurgeResult／HistoryExport。
@@ -58,6 +65,8 @@ export interface ProviderModels { provider: CloudProvider; models: ProviderModel
 export interface ProviderControls { web_search: boolean; providers: Record<CloudProvider, boolean> }
 
 export class ApiError extends Error {}
+// 自訂指示未設定是正常狀態，不當錯誤顯示。
+export class InstructionsNotSet extends ApiError {}
 const invalid = () => new ApiError("回應格式不符契約，請稍後重試");
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw invalid();
@@ -110,11 +119,31 @@ export function parseChat(value: unknown): ChatResponse {
     if (Object.keys(item).some((k) => !["start", "end", "kind", "source"].includes(k))) throw invalid();
     return { ...range(item), kind: member(item.kind, HIGHLIGHT_KINDS), source: member(item.source, HIGHLIGHT_SOURCES) };
   });
+  // 舊版 gateway 不帶 instructions_status，視為 NONE；拒絕路由必為 NONE（契約不變式）。
+  const instructionsStatus = member(v.instructions_status ?? "NONE", INSTRUCTIONS_STATUSES);
+  if (route === "BLOCK" && instructionsStatus !== "NONE") throw invalid();
   return {
-    answer: v.answer, level, route, requested_provider: provider, spans, highlights, sources: parseSources(v.sources, route), thinking,
+    answer: v.answer, level, route, requested_provider: provider, spans, highlights, sources: parseSources(v.sources, route), thinking, instructions_status: instructionsStatus,
     categories: v.categories.map((c) => member(c, Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[])),
     reason_code: member(v.reason_code, Object.keys(REASONS) as (keyof typeof REASONS)[]),
   };
+}
+
+export function parseInstructions(value: unknown): CustomInstructions {
+  const v = object(value);
+  if (Object.keys(v).some((k) => !["text", "enabled", "updated_at", "verdict"].includes(k))) throw invalid();
+  if (typeof v.text !== "string" || !v.text.trim() || Array.from(v.text).length > INSTRUCTIONS_LIMIT || typeof v.enabled !== "boolean" || typeof v.updated_at !== "string") throw invalid();
+  let verdict: InstructionsVerdict | null = null;
+  if (v.verdict !== null) {
+    const item = object(v.verdict);
+    if (!Array.isArray(item.categories)) throw invalid();
+    verdict = {
+      level: member(item.level, Object.keys(LEVELS) as (keyof typeof LEVELS)[]),
+      reason_code: member(item.reason_code, Object.keys(REASONS) as (keyof typeof REASONS)[]),
+      categories: item.categories.map((c) => member(c, Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[])),
+    };
+  }
+  return { text: v.text, enabled: v.enabled, updated_at: v.updated_at, verdict };
 }
 
 export function parseRule(value: unknown): Rule {
@@ -224,6 +253,7 @@ export async function request(path: string, init?: RequestInit): Promise<unknown
     let code: unknown;
     try { code = object(await res.json()).code; } catch { /* 不呈現無法解析的回應。 */ }
     const historyMessages: Record<string,string> = { OVERRIDE_STALE: "判定已變更，請重新檢視後再確認送出", OVERRIDE_CONFIRMATION_REQUIRED: "請逐字輸入確認詞後再送出", RULES_UNAVAILABLE: "出境名單目前無法讀取，請檢查本機金鑰庫", RULE_DUPLICATE: "名單已有相同規則", RULE_LIMIT: "名單已達 500 條上限", RULE_NOT_FOUND: "規則已不存在，請重新載入", SETTING_LOCKED: "高危處置由環境變數 HYBRID_HIGH_RISK_ACTION 鎖定，無法在此修改", SETTINGS_UNAVAILABLE: "資料目錄無法存取，請檢查後重啟", CONVERSATION_NOT_FOUND: "會話已刪除或不存在，請重新載入", REVISION_CONFLICT: "會話已被更新，已重新讀取；請確認後再送出", CONVERSATION_BUSY: "此會話仍在處理其他請求，請稍後確認", REQUEST_CONFLICT: "相同請求識別碼的內容不同，請重新載入", REQUEST_OUTCOME_UNKNOWN: "生成結果未知；不會自動重送，請明確以新請求重試", CONTEXT_LIMIT: "完整訊息超過上下文限額，請縮短後重試", HISTORY_LIMIT: "會話儲存限額已滿，請刪除不需要的會話或檢查容量", HISTORY_UNAVAILABLE: "未確認保存，會話儲存目前無法使用；請恢復後重新確認", HISTORY_KEY_UNAVAILABLE: "會話金鑰不可用，未確認保存；請檢查本機金鑰設定", HISTORY_CORRUPT: "會話資料無法驗證，已停止讀寫；請檢查備份", HISTORY_CONFIRMATION_REQUIRED: "需要先確認才能執行此操作", PROVIDER_DISABLED: "此供應商已停用，請改選或到設定頁啟用", PROVIDER_CONTROLS_UNAVAILABLE: "無法讀取供應商設定，雲端暫停；請到設定頁重新儲存" };
+    if (code === "INSTRUCTIONS_NOT_SET") throw new InstructionsNotSet("尚未設定自訂指示");
     if (typeof code === "string" && historyMessages[code]) throw new ApiError(historyMessages[code]);
     throw new ApiError(code === "VAULT_UNAVAILABLE" ? "金鑰庫目前無法使用，請稍後重試" : messages[res.status] ?? "請求未完成，請稍後重試");
   }

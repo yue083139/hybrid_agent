@@ -14,6 +14,8 @@ function stub(initial: object, patchReply?: Response) {
     if (url === "/v1/settings") return response(initial);
     if (url === "/v1/rules") return response({ rules: [] });
     // history-data-controls 的資料控制區塊；給合法回應，避免額外警示干擾本檔斷言。
+    // custom-instructions 區塊；未設定是正常狀態，不產生警示。
+    if (url === "/v1/custom-instructions") return response({ code: "INSTRUCTIONS_NOT_SET" }, 404);
     if (url === "/v1/conversations/retention") return response({ retention_days: null, revision: 0, last_sweep: { status: "never", at: null, deleted: 0, compacted: false } });
     return response(keys);
   });
