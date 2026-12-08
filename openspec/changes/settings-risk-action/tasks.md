@@ -5,7 +5,7 @@
 - [x] 0.1 提案前探針 `services/gateway/tests/test_settings_risk_action_probe.py` 實錄現況 (a)～(h)，16 passed，原樣輸出入 design「探針實錄」與 `probes/results/2026-12-09-settings-risk-action-probe.txt`
 - [x] 0.2 四件套＋`contract-delta.md` v0.1；矩陣 M-130～M-138（uncovered，守門「計畫新增」）；`make gate-docs` 綠
 - [x] 0.3 提案輪雙通道評審：紅隊 NOT CLEARED（0B/1M/1m）、架構 NOT CLEARED（0B/1M/2m）；v0.2 依藥方改稿（design「v0.2 返修對照」）
-- [ ] 0.3a 開方通道回驗 v0.2 藥方落點
+- [x] 0.3a 開方通道回驗 v0.2 藥方落點：紅隊、架構皆 CLEARED，提案定稿；附帶次要三條已寫入 design D1、D3、D7 與 M-132
 - [ ] 0.4 負責人自查本機 `.env` 有無 `HYBRID_HIGH_RISK_ACTION`（proposal 未決 1）
 
 ## 1. 契約與文件（先於實作；排在 override-three-choices 合入 `dev` 之後）
@@ -42,3 +42,5 @@
 ## 5. Followup（不阻塞）
 
 - [ ] 5.1 設定檔布局對齊：provider-controls 卡原放 `<data_dir>/provider-controls.json`，協調者 2026-12-09 已指示該卡對齊到 `<data_dir>/settings/`；本卡不改。主人：@yue083139
+- [ ] 5.2 `FALLBACK` 成因細分：現行契約 `high_risk_action_source` 只有 `FALLBACK` 一值，分不出「資料根不可用／另一程序持鎖」與「設定檔損毀」，設定頁暫用合併文案（design D7）；若要分開顯示，需另提契約差異加欄位或列舉值。主人：@yue083139
+- [ ] 5.3 `storage_available` 混用：金鑰庫遷移未完成也會使其為假，高危處置連帶落 `BLOCK`（design D1）；實作輪若改用「資料根可用」專屬旗標，於 PR 記錄。主人：@yue083139

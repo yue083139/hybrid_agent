@@ -59,6 +59,7 @@ Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `
 - 路徑 `<data_dir>/settings/high-risk-action.json`；`DataPaths` 加 `settings` 目錄，lifespan 與其他資料目錄一起 `secure_directory`。
 - 內容固定 `{"version": 1, "value": "LOCAL"|"BLOCK"}`，UTF-8，無其他鍵。
 - 寫入：同目錄暫存檔 → `flush`＋`os.fsync` → `os.replace` → 成功後才更新記憶體值並回 200。任一步拋例外 ⇒ 刪暫存檔、記憶體值不變、回 503 `SETTINGS_UNAVAILABLE`。程序內以 `threading.Lock` 串行化寫入。跨程序：`LifecycleLock` 不會讓第二個程序退出，但會使其 `storage_available=False`；PATCH 在 `storage_available` 為假時一律回 503 `SETTINGS_UNAVAILABLE`、不寫檔（D6），因此同一時間只有持鎖程序能寫。第二個程序讀檔則依 D3：資料根不可用 ⇒ `BLOCK`／`FALLBACK`。
+- `storage_available` 不只表示資料根：`app.py:64`～`:65`「if paths.vault.with_name(paths.vault.name + ".migration-incomplete").exists():」金鑰庫遷移未完成時也會使其為假，高危處置因此連帶落 `BLOCK`／`FALLBACK`、PATCH 回 503。方向保守，接受；實作輪若改用「資料根可用」專屬旗標判斷，於 PR 另行記錄（tasks 5.3）。
 - 一個設定一個檔：其他設定卡若也要執行期設定，各用自己的檔，一個檔損毀不會連帶把這個值打成 `BLOCK`，也不會讓別的設定失效。
 - 不進 vault.db：值不是機密；進 SQLite 要加表（資料庫 migration，另一層 S 審查）且讓「金鑰庫不可用」連帶「設定讀不到」。代價：完整性只靠目錄 ACL，與 `.env` 同級。
 
@@ -90,7 +91,7 @@ Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `
 - `FALLBACK` 時記一行 WARNING（D5），GET 照實回 `FALLBACK`，設定頁顯示警示。
 - 判定器故障仍 `route=action`（`risk.py:68`）：兩個值都不出境，fail-closed 不受本卡影響；本卡對每條判定路徑 × 兩值各補一條雲端 0 次負例。
 
-**證偽欄**：可證偽。`test_corrupt_file_falls_back_to_block`（參數化：非 JSON、非 UTF-8、`{"version":1,"value":"ALLOW"}`、`"block"`、多一鍵、`version` 為 2、陣列、1 KiB＋1、讀取 `PermissionError`、**已存 `BLOCK` 後資料根不可用（`secure_directory` monkeypatch 拋 `VaultUnavailable`，或刪除 `settings` 目錄的父目錄）**）：每案 GET 為 `BLOCK`／`FALLBACK`，`/v1/chat` 與會話的高危雲端目標請求 `route=BLOCK`、雲端 0 次。`test_no_lifespan_is_block`：未以 `with` 使用的 `TestClient`（lifespan 未跑）、無環境變數，高危雲端目標請求 `route=BLOCK`、雲端 0 次、GET 來源 `FALLBACK`。`test_invalid_runtime_value_is_block`：把快取值改成 `ALLOW`，斷言回 200、`route=BLOCK`（現況探針 (g) 的 500 屆時轉為 200，即證修正生效）。`test_classifier_fault_zero_egress_under_both_actions`：`/v1/chat`、會話 × `LOCAL`／`BLOCK` × 判定器逾時 ⇒ 雲端 0 次。
+**證偽欄**：可證偽。`test_corrupt_file_falls_back_to_block`（參數化：非 JSON、非 UTF-8、`{"version":1,"value":"ALLOW"}`、`"block"`、多一鍵、`version` 為 2、陣列、1 KiB＋1、讀取 `PermissionError`、**已存 `BLOCK` 後資料根不可用（`secure_directory` monkeypatch 拋 `VaultUnavailable`，或刪除 `settings` 目錄的父目錄）**），外加同一組參數的正例「合法 `{"version":1,"value":"LOCAL"}` 檔 ⇒ `LOCAL`／`RUNTIME`」（證明 lifespan 確實讀了檔，避免全案因 lifespan 未跑而假綠成 `BLOCK`）；全部案例 MUST 以 `with TestClient(...)` 執行：每案 GET 為 `BLOCK`／`FALLBACK`，`/v1/chat` 與會話的高危雲端目標請求 `route=BLOCK`、雲端 0 次。`test_no_lifespan_is_block`：未以 `with` 使用的 `TestClient`（lifespan 未跑）、無環境變數，高危雲端目標請求 `route=BLOCK`、雲端 0 次、GET 來源 `FALLBACK`。`test_invalid_runtime_value_is_block`：把快取值改成 `ALLOW`，斷言回 200、`route=BLOCK`（現況探針 (g) 的 500 屆時轉為 200，即證修正生效）。`test_classifier_fault_zero_egress_under_both_actions`：`/v1/chat`、會話 × `LOCAL`／`BLOCK` × 判定器逾時 ⇒ 雲端 0 次。
 
 ### D4 語意與單一取值點，對齊 override-three-choices D4
 
@@ -125,7 +126,7 @@ Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `
 ### D7 設定頁
 
 - 「目前設定」區塊改名「風險處置」：單選「高危內容選雲端模型時」——「改由本機模型回答」／「拒絕，不回答」，按「儲存」才送 PATCH；送出中停用；以回應為準，不樂觀更新；失敗顯示錯誤並保留伺服器值。
-- `ENV`：選項停用，說明「由環境變數 HYBRID_HIGH_RISK_ACTION 鎖定；要在這裡修改，請移除該環境變數後重啟」。`FALLBACK`：`role="alert"`「設定檔無法讀取，暫以『拒絕』處理；重新儲存即可修復」。
+- `ENV`：選項停用，說明「由環境變數 HYBRID_HIGH_RISK_ACTION 鎖定；要在這裡修改，請移除該環境變數後重啟」。`FALLBACK`：`role="alert"`。成因有二——資料根不可用或另一程序持鎖（PATCH 會回 503），與其餘設定檔損毀（重存即修復）——但契約只有 `FALLBACK` 一值，前端不得自行推斷成因，故 GET 階段顯示合併文案「設定無法讀取，暫以『拒絕』處理；請重新儲存，若儲存失敗請檢查資料目錄後重啟」；使用者按儲存而 PATCH 回 503 `SETTINGS_UNAVAILABLE` 時，依該回應改顯示「資料目錄無法存取，請檢查後重啟」，成功則警示消失。細分成因登記為 followup（tasks 5.2），本卡不加欄位。
 - 說明一行：「選本機模型（Ollama）時一律本機回答，不受此設定影響。兩種處置都不會把內容送出本機。」
 - 分類模型仍唯讀顯示。
 

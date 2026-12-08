@@ -1,8 +1,8 @@
 # 高危預設處置改為設定頁可寫 v0.2
 
 版本：v0.2（提案輪雙通道評審返修：M1、M2、m1～m3）
-檔位：S（高危處置屬出境路徑的路由口徑、`contracts/` 變更）；主人：@yue083139；狀態：提案定稿候選，提案輪已評、依藥方改稿待回驗；契約差異（`contract-delta.md`）照負責人 2026-12-09「一次全部做完 全部批准」列入批准範圍，定稿版原話入契約抬頭。
-評審閉環否：提案輪紅隊 NOT CLEARED（0B/1M/1m）、架構 NOT CLEARED（0B/1M/2m），v0.2 已逐條落藥方（design「v0.2 返修對照」），待開方通道回驗。測試與門禁綠否：提案前探針 `services/gateway/tests/test_settings_risk_action_probe.py` 16 passed（記錄現況，不是驗收）；`make gate-pr` 綠（探針提交）、`make gate-docs` 綠（本批）。
+檔位：S（高危處置屬出境路徑的路由口徑、`contracts/` 變更）；主人：@yue083139；狀態：提案定稿（提案輪回驗兩通道 CLEARED）；實作待 override-three-choices 實作完成後接續；契約差異（`contract-delta.md`）照負責人 2026-12-09「一次全部做完 全部批准」列入批准範圍，定稿版原話入契約抬頭。
+評審閉環否：提案輪紅隊 NOT CLEARED（0B/1M/1m）、架構 NOT CLEARED（0B/1M/2m），v0.2 已逐條落藥方（design「v0.2 返修對照」）；v0.2 回驗紅隊、架構兩通道皆 CLEARED，提案定稿（2026-12-09）；回驗附帶三條次要已寫入 design D1、D3、D7 與 M-132，不再回驗。測試與門禁綠否：提案前探針 `services/gateway/tests/test_settings_risk_action_probe.py` 16 passed（記錄現況，不是驗收）；`make gate-pr` 綠（探針提交）、`make gate-docs` 綠（本批）。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-130～M-138，皆 uncovered，守門皆「計畫新增」；不改既有行。
 
 1. 選「新增 `PATCH /v1/settings`，值存 `<data_dir>/settings/high-risk-action.json`（原子置換），不進 vault.db」／代價：多一個非加密小檔、契約加端點與一個必填回應欄位／可被「寫入回 200 後重啟 gateway，GET 不等於寫入值」或「置換中途拋例外後舊檔或記憶體值被改」證偽。
