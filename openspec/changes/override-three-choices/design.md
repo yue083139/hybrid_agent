@@ -1,4 +1,6 @@
-# Design：高危處置三選一與會話標示介面 v0.3
+# Design：高危處置三選一與會話標示介面 v0.3.1
+
+v0.3.1：實作輪核實 D4「之後的上下文依 UNSENT 規則不會把它帶出境」與程式不符，更正為實際行為（一般請求整段重判），不改程式。
 
 v0.3：依 v0.2 回驗的兩項淨回歸改稿（紅隊 N1：非例外的模型失敗返回也標 `UNJUDGED`；架構 N2：改寫 block-review-rules「逐則標記隨輪次持久化」以容納 `revised_marks`）。
 
@@ -103,7 +105,7 @@ v0.2：依提案輪雙通道評審（紅隊 R1～R4、架構 A1～A4）改稿；
   - `route=LOCAL` 且有 `answer`：已在本機回答，按鈕停用，文字「已由本機回答」。
   - `reason_code=LOCAL_UNAVAILABLE`：停用，文字「本機模型目前無法回答」。
   - 其餘（BLOCK 設定下被擋）：可按。按下後若本地失敗，回應即為 `LOCAL_UNAVAILABLE`，按鈕轉停用。
-- **會話路徑的 target**：這一輪的 `ConversationTurn.target` 如實記為 ollama（`requested_provider=ollama`、`route=LOCAL`），之後的上下文依 `UNSENT` 規則不會把它帶出境。預約會把會話 `target` 改成 ollama（`history.py:249`），前端在本機處理完成後以 `PATCH /v1/conversations/{id}`（`expected_revision` 取回應的 `revision`）改回原雲端目標；PATCH 失敗時會話停在 ollama（安全方向），介面以既有會話供應商下拉顯示，並提示「會話已切到本地模型」。
+- **會話路徑的 target**：這一輪的 `ConversationTurn.target` 如實記為 ollama（`requested_provider=ollama`、`route=LOCAL`）。之後的**一般請求**仍把這一輪（使用者列與本地回答）放進上下文並整段重新判定（`conversation_context.py:141`「rows, row_marks, original, boundaries, usage = select_context(conversation, message, marks)」未傳 `exclude_unsent`）；這一輪的內容在本機已判高危，重判仍為高危時整次請求不出境，只有附有效覆寫時才依 `UNSENT` 規則整輪排除（#36 D7）。v0.3 稿誤寫為「依 `UNSENT` 規則不會把它帶出境」，實作輪核實後更正（准入第 5 條）；本卡不改一般請求的上下文選取：重判是「歷史上下文安全」需求既有的保護，與高危處置設定為本地回答時的自動降級輪次同一行為，改成一律排除屬會話語意變更，超出本卡範圍。驗收 `test_local_processing_then_cloud_turn_rejudges_history`：本機處理後 PATCH 回雲端目標，下一則一般訊息的上下文含該輪且重判為高危，雲端 0 次。預約會把會話 `target` 改成 ollama（`history.py:249`），前端在本機處理完成後以 `PATCH /v1/conversations/{id}`（`expected_revision` 取回應的 `revision`）改回原雲端目標；PATCH 失敗時會話停在 ollama（安全方向），介面以既有會話供應商下拉顯示，並提示「會話已切到本地模型」。
 
 **證偽欄**：可證偽。`test_local_target_answers_under_block_action`：BLOCK 設定、模型判高危，`target=ollama` 斷言 `route=LOCAL`、`answer` 非 null、雲端 0 次（現況探針 `test_d_block_action_target_ollama_is_refused` 屆時轉紅，即證明修正生效）。`test_conversation_local_target_uses_lease_under_block_action`：會話路徑 BLOCK 設定＋`target=ollama`，以替身包住 `store.run_with_lease` 斷言被呼叫一次。`test_answers_locally_single_source`：架構測試斷言 `api/conversations.py` 不再自寫條件、改匯入 `egress.answers_locally`。`test_local_target_unavailable`：Ollama 全掛，斷言 `LOCAL_UNAVAILABLE`、0 次。前端 `BlockReview.test.tsx`：三種回應下按鈕的停用狀態與文字；`Conversations.test.tsx`：本機處理後送出 PATCH 改回原 target。
 
