@@ -9,7 +9,7 @@
 ## 1. 先寫驗收
 
 - [ ] 1.1 新增 services/gateway/tests/test_history_retention.py：選項驗證、縮短須確認、設定毀損 503、到期判準不受改名與 lease 修復影響、清掃失敗仍隱藏（續聊雲端轉接器呼叫 0 次）、pending 不到期、清掃 CAS 衝突跳過、reserved 租約逾期可到期並被清掃（test_expired_reserved_lease_is_swept）、清掃期間設定變更不刪（test_sweep_uses_settings_snapshot）；保存紅測試輸出。
-- [ ] 1.2 新增 services/gateway/tests/test_history_purge.py：確認字錯誤零刪除、原子刪除（注入失敗後會話數為全數或零）、started 中刪除不復活、AOF 重寫失敗回 compacted=false、備份刪除與失敗明示、vault 檔與假金鑰環條目不變、金鑰不可用／設定毀損／備份錯誤旗標下 purge 仍成功、重寫計數未增加或刪除前已有重寫進行中時 compacted=false；保存紅測試輸出。
+- [ ] 1.2 新增 services/gateway/tests/test_history_purge.py：確認字錯誤零刪除、原子刪除（注入失敗後會話數為全數或零）、started 中刪除不復活、AOF 重寫失敗回 compacted=false、備份刪除與失敗明示、vault 檔與假金鑰環條目不變、刪除全部與清掃後 <data_dir>/settings/ 檔案清單與雜湊不變（test_purge_and_sweep_keep_settings_dir）、金鑰不可用／設定毀損／備份錯誤旗標下 purge 仍成功、重寫計數未增加或刪除前已有重寫進行中時 compacted=false；保存紅測試輸出。
 - [ ] 1.3 新增 services/gateway/tests/test_history_export.py：遮罩版不含任何助手回答與合成敏感字串（SAFE／SENSITIVE／HIGH_RISK／本地／覆寫／pending 各輪）、跨輪回聲（第 1 輪身分證號、第 3 輪回答引用）與 SAFE 輪上下文含前輪遮罩兩條負例、原文版未確認 422、任一會話損毀 503 不產生本體、到期會話不匯出；test_architecture.py 新增匯出模組禁匯入出境模組；test_origin_guard.py 新增跨源 purge／export／PUT 403、PUT 非 JSON 415。
 - [ ] 1.4 新增稽核日誌負例（caplog 不含合成標題、訊息、會話 ID）。
 - [ ] 1.5 新增 apps/web/src/DataControls.test.tsx：確認字未輸入不送出、含原文取消不送出、預設遮罩版、殘留失敗訊息、不寫 localStorage／IndexedDB；保存紅測試輸出。

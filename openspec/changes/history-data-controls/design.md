@@ -116,11 +116,11 @@ purge **不解密、不經 `store_for()`**：不受 `storage_available`、`histo
 
 - 證偽：探針 `aof_files_with_marker_after_del: 1`、`aof_files_with_marker_after_rewrite: 0`、`aof_rewrites_field_present: True`、`aof_rewrites_increased_after_del: True`、`waitaof_after_rewrite: ['1', '0']`。計畫新增 `test_history_purge.py::test_compaction_requires_rewrite_after_delete`（判據：假後端讓 `aof_rewrites` 不增加或刪除前已有重寫進行中時回 `compacted: false`）。
 
-### D6 刪除全部不影響金鑰
+### D6 刪除全部與清掃不影響金鑰與設定檔
 
-刪除全部只動 Redis 會話鍵與受管備份；`vault.db`、OS 金鑰環的 `master-key` 與 `history-master-key`、`history:v1:settings` 不變。不做「換會話金鑰以密碼學抹除」：會破壞既有備份的可還原性，且 `persistent-conversations` 規格已禁止自動換金鑰。
+刪除全部與保留期限清掃只動 Redis 會話鍵、受管備份目錄與 AOF；`vault.db`、OS 金鑰環的 `master-key` 與 `history-master-key`、`history:v1:settings`，以及 `<data_dir>/settings/` 下全部檔案（跨卡約束：provider-controls 的 `provider-controls.json`、settings-risk-action 的 `high-risk-action.json`，存使用者的停用與處置選擇）一律不變。刪除實作只以明確鍵名前綴與受管備份根下 `backup-*` 為目標，不得以 `data_dir` 為根做遞迴刪除。不做「換會話金鑰以密碼學抹除」：會破壞既有備份的可還原性，且 `persistent-conversations` 規格已禁止自動換金鑰。
 
-- 證偽：計畫新增 `test_history_purge.py::test_purge_keeps_vault_and_keys`，判據：刪除前後 vault 檔 SHA-256 與假金鑰環兩個條目相同；架構測試禁止 purge 模組匯入 `vault`。
+- 證偽：計畫新增 `test_history_purge.py::test_purge_keeps_vault_and_keys`，判據：刪除前後 vault 檔 SHA-256 與假金鑰環兩個條目相同；計畫新增 `::test_purge_and_sweep_keep_settings_dir`，判據：在 `<data_dir>/settings/` 放合成 `provider-controls.json`、`high-risk-action.json` 及一個額外檔，刪除全部與清掃後目錄檔名清單與各檔 SHA-256 不變；架構測試禁止 purge 模組匯入 `vault`。
 
 ### D7 匯出格式與通道
 

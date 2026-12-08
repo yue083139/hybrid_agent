@@ -361,7 +361,7 @@ rows:
     狀態: uncovered
     卡: history-data-controls
   - id: M-144
-    聲明: 刪除全部後重寫 AOF 並刪受管備份，舊密文不留 live AOF；失敗明示不報完全清除；金鑰庫與主密鑰不變
+    聲明: 刪除全部後重寫 AOF 並刪受管備份，舊密文不留 live AOF；失敗明示不報完全清除；金鑰庫、主密鑰與 <data_dir>/settings/ 檔案雜湊不變
     守門: services/gateway/tests/test_history_purge.py；probes/history_data_controls_probe.py（計畫新增）
     狀態: uncovered
     卡: history-data-controls
