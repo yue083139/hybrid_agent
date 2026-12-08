@@ -155,3 +155,14 @@ def test_answers_locally_single_source():
     }
     assert "answers_locally" in imported
     assert 'provider == "ollama"' not in source.read_text(encoding="utf-8")
+
+
+def test_local_processing_writes_no_override_audit(stack, caplog):
+    import logging
+
+    caplog.set_level(logging.INFO)
+    client, sent, _, _ = stack
+    client.post("/v1/chat", json={"message": FLAG, "target": LOCAL}, headers=ORIGIN)
+    cid = client.post("/v1/conversations", json={"target": CLOUD}, headers=ORIGIN).json()["id"]
+    conversation_send(client, cid, FLAG, LOCAL)
+    assert "override=true" not in caplog.text and sent == []
