@@ -1,0 +1,9 @@
+jsdom 30.1.1
+requestSubmit 型別 function
+requestSubmit 後 submit 事件次數 1
+KeyboardEvent isComposing 初始化 true
+KeyboardEvent keyCode 229 初始化 229
+matchMedia 型別 undefined
+scrollIntoView 型別 undefined
+localStorage 型別 object
+壞 JSON 解析拋出 SyntaxError

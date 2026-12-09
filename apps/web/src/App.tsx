@@ -5,6 +5,7 @@ import ChatResult from "./ChatResult";
 import Conversations from "./Conversations";
 import SettingsPage from "./SettingsPage";
 import { savedModel, saveModel } from "./modelPreferences";
+import { submitOnKey, useResolvedTheme, useUiPreferences } from "./uiPreferences";
 import { DISABLED_HINT, UNAVAILABLE_HINT, useProviderControls } from "./providerControls";
 import "./App.css";
 
@@ -33,6 +34,19 @@ export default function App() {
   const [marking, setMarking] = useState(false);
   const [draftMarks, setDraftMarks] = useState<Mark[]>([]);
   const [busy, setBusy] = useState(false);
+  const [preferences] = useUiPreferences();
+  const theme = useResolvedTheme(preferences.theme);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.dataset.fontSize = preferences.fontSize;
+    root.dataset.codeWrap = String(preferences.codeWrap);
+  }, [theme, preferences.fontSize, preferences.codeWrap]);
+  const conversationRef = useRef<HTMLDivElement>(null);
+  const settled = entries.filter((entry) => entry.result || entry.error).length;
+  useEffect(() => {
+    if (preferences.autoScroll && settled > 0) conversationRef.current?.lastElementChild?.scrollIntoView?.({ block: "end" });
+  }, [settled, preferences.autoScroll]);
   const controls = useProviderControls(page === "chat");
   const providerEnabled = controls.enabled;
   const cloudBlocked = provider !== "ollama" && !controls.enabled(provider);
@@ -120,7 +134,7 @@ export default function App() {
         <h1>{PAGES.find((p) => p.id === page)!.label}</h1>
         {page === "settings" ? <SettingsPage /> : page === "conversations" ? <Conversations /> : <>
           <p className="muted">對話只留在這個分頁，重新整理即清空。</p>
-          <div className="conversation" aria-label="對話紀錄" aria-live="polite">
+          <div ref={conversationRef} className="conversation" aria-label="對話紀錄" aria-live="polite">
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}
             {entries.map((entry, i) => <article className="panel" key={i} aria-label={`第 ${i + 1} 則訊息`}>
               <h2>你</h2>
@@ -151,7 +165,7 @@ export default function App() {
               <button className="secondary" type="button" disabled={busy} onClick={reloadModels}>重新載入模型</button>
             </div>}
             <label htmlFor="message">訊息</label>
-            <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
+            <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} onKeyDown={(e) => submitOnKey(e, preferences.sendKey)} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
             {marking && message && <div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={message} highlights={[]} spans={[]} marks={draftMarks} onChange={setDraftMarks} /></div>}
             <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={busy || cloudBlocked || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
           </form>

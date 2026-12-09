@@ -5,6 +5,7 @@ import DataControls from "./DataControls";
 import { LIST_NAMES } from "./HighlightCard";
 import { MAX_ALPHA, MIN_ALPHA, readHighlightAlpha, writeHighlightAlpha } from "./highlightPreferences";
 import { ALL_DISABLED, UNAVAILABLE_HINT, useProviderControls } from "./providerControls";
+import { DEFAULT_PREFERENCES, savePreferences, useUiPreferences, type UiPreferences } from "./uiPreferences";
 
 function KeyForm({ status }: { status: KeyStatus }) {
   const [current, setCurrent] = useState(status);
@@ -140,6 +141,29 @@ function RulesSection() {
   </section>;
 }
 
+const THEMES: [UiPreferences["theme"], string][] = [["system", "跟隨系統"], ["light", "淺色"], ["dark", "深色"]];
+const FONT_SIZES: [UiPreferences["fontSize"], string][] = [["small", "小"], ["medium", "中"], ["large", "大"]];
+const SEND_KEYS: [UiPreferences["sendKey"], string][] = [["enter", "Enter 送出"], ["ctrl-enter", "Ctrl＋Enter 送出"]];
+const TOGGLES: [keyof Pick<UiPreferences, "thinkingOpen" | "autoScroll" | "codeWrap" | "sidebarOpen">, string][] = [
+  ["thinkingOpen", "本地思考預設展開"], ["autoScroll", "收到回答自動捲到底"], ["codeWrap", "程式碼區塊自動換行"], ["sidebarOpen", "會話欄預設展開"],
+];
+
+function InterfaceSection() {
+  const [preferences, update] = useUiPreferences();
+  return <section className="panel" aria-label="介面">
+    <h2>介面</h2>
+    <p className="muted">只存在這個瀏覽器，立即生效；不含對話內容與金鑰。</p>
+    <div className="preference-grid">
+      <label>主題<select value={preferences.theme} onChange={(e) => update({ theme: e.target.value as UiPreferences["theme"] })}>{THEMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <label>訊息字級<select value={preferences.fontSize} onChange={(e) => update({ fontSize: e.target.value as UiPreferences["fontSize"] })}>{FONT_SIZES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <label>送出鍵<select value={preferences.sendKey} onChange={(e) => update({ sendKey: e.target.value as UiPreferences["sendKey"] })}>{SEND_KEYS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+    </div>
+    {TOGGLES.map(([field, label]) => <label className="toggle" key={field}><input type="checkbox" checked={preferences[field]} onChange={(e) => update({ [field]: e.target.checked })} />{label}</label>)}
+    <p className="muted">輸入法選字時按 Enter 不會送出。</p>
+    <button type="button" className="secondary" onClick={() => savePreferences(DEFAULT_PREFERENCES)}>還原預設</button>
+  </section>;
+}
+
 const RISK_ACTION_NAMES = { LOCAL: "改由本機模型回答", BLOCK: "拒絕，不回答" } as const;
 
 // 畫面一律以伺服器回應為準：儲存失敗時選取回到伺服器值，不樂觀更新（settings-risk-action D7）。
@@ -194,6 +218,7 @@ export default function SettingsPage() {
       {!settings && !settingsError && <p role="status">正在載入設定…</p>}
       {settingsError && <><p role="alert">{settingsError}</p><button type="button" onClick={() => setReloadSettings((n) => n + 1)}>重新載入設定</button></>}
     </section>
+    <InterfaceSection />
     <ProviderControlsSection />
     <section aria-label="供應商金鑰">
       <h2>供應商金鑰</h2>
