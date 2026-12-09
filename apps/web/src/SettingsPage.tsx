@@ -108,6 +108,35 @@ function RulesSection() {
   </section>;
 }
 
+const RISK_ACTION_NAMES = { LOCAL: "改由本機模型回答", BLOCK: "拒絕，不回答" } as const;
+
+// 畫面一律以伺服器回應為準：儲存失敗時選取回到伺服器值，不樂觀更新（settings-risk-action D7）。
+function RiskActionForm({ settings, onSaved }: { settings: Settings; onSaved: (s: Settings) => void }) {
+  const [choice, setChoice] = useState(settings.high_risk_action);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const locked = settings.high_risk_action_source === "ENV";
+  async function save() {
+    setBusy(true); setMessage(""); setError("");
+    try { const saved = parseSettings(await request("/v1/settings", jsonBody("PATCH", { high_risk_action: choice }))); setChoice(saved.high_risk_action); onSaved(saved); setMessage("已儲存"); }
+    catch (e) { setChoice(settings.high_risk_action); setError(errorText(e)); }
+    finally { setBusy(false); }
+  }
+  return <>
+    <fieldset disabled={locked || busy}>
+      <legend>高危內容選雲端模型時</legend>
+      {(["LOCAL", "BLOCK"] as const).map((value) => <label key={value}><input type="radio" name="high-risk-action" value={value} checked={choice === value} onChange={() => setChoice(value)} />{RISK_ACTION_NAMES[value]}</label>)}
+    </fieldset>
+    <p className="muted">選本機模型（Ollama）時一律本機回答，不受此設定影響。兩種處置都不會把內容送出本機。</p>
+    {locked && <p className="muted">由環境變數 HYBRID_HIGH_RISK_ACTION 鎖定；要在這裡修改，請移除該環境變數後重啟。</p>}
+    {settings.high_risk_action_source === "FALLBACK" && !error && <p role="alert">設定無法讀取，暫以『拒絕』處理；請重新儲存，若儲存失敗請檢查資料目錄後重啟</p>}
+    <button type="button" disabled={locked || busy} onClick={() => void save()}>儲存高危處置</button>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{error}</p>}
+  </>;
+}
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [keys, setKeys] = useState<KeyStatus[] | null>(null);
@@ -126,10 +155,10 @@ export default function SettingsPage() {
     return () => { active = false; };
   }, [reloadKeys]);
   return <>
-    <section className="panel" aria-label="目前設定">
-      <h2>目前設定</h2>
-      <p className="muted">由 gateway 管理，這裡僅供查看。</p>
-      {settings && <dl><dt>高危處置</dt><dd>{settings.high_risk_action === "LOCAL" ? "本地回答" : "拒絕請求"}</dd><dt>分類模型</dt><dd>{settings.classifier_model}</dd></dl>}
+    <section className="panel" aria-label="風險處置">
+      <h2>風險處置</h2>
+      {settings && <RiskActionForm settings={settings} onSaved={setSettings} />}
+      {settings && <dl><dt>分類模型</dt><dd>{settings.classifier_model}</dd></dl>}
       {!settings && !settingsError && <p role="status">正在載入設定…</p>}
       {settingsError && <><p role="alert">{settingsError}</p><button type="button" onClick={() => setReloadSettings((n) => n + 1)}>重新載入設定</button></>}
     </section>

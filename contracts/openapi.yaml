@@ -1,3 +1,4 @@
+# settings-risk-action：/v1/settings 新增 PATCH 與 high_risk_action_source、SettingsUpdate、ErrorBody 加 SETTING_LOCKED／SETTINGS_UNAVAILABLE（v0.6.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # override-three-choices：v0.3 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』；ConversationTurn.revised_marks 負責人 2026-12-09 原話『第9項接受』
 # local-thinking-fold：ChatResponse 新增選填 thinking（只在 route=LOCAL 可為字串、上限 32000 字），負責人 2026-12-05 於對話中原話「批准契約差異」。
 # block-review-rules：v0.3 契約差異（highlights／marks／override／/v1/rules，原因碼與 Span.type 擴充），負責人 2026-12-05 於對話中批准。
@@ -30,7 +31,7 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.5.0
+  version: 0.6.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
@@ -182,7 +183,7 @@ paths:
         "503": { $ref: "#/components/responses/RulesUnavailable" }
   /v1/settings:
     get:
-      summary: 目前設定（唯讀；寫入另立卡）
+      summary: 目前設定
       responses:
         "200":
           description: 設定
@@ -190,6 +191,24 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Settings" }
         "403": { $ref: "#/components/responses/OriginRejected" }
+    patch:
+      summary: 修改高危處置；只收本機同源 application/json，寫入耐久後才回成功
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SettingsUpdate" }
+      responses:
+        "200":
+          description: 更新後的設定
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "409": { description: 環境變數鎖定（SETTING_LOCKED）, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "415": { description: Content-Type 不是 application/json（UNSUPPORTED_MEDIA_TYPE）, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { description: 本體不合法（不回顯輸入與未知鍵名） }
+        "503": { description: 設定無法寫入（SETTINGS_UNAVAILABLE），生效值不變, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
   /v1/keys:
     get:
       summary: 各雲端供應商金鑰狀態（不含金鑰全文）
@@ -1105,10 +1124,20 @@ components:
     Settings:
       type: object
       additionalProperties: false
-      required: [high_risk_action, classifier_model]
+      required: [high_risk_action, high_risk_action_source, classifier_model]
+      properties:
+        high_risk_action: { type: string, enum: [LOCAL, BLOCK], description: 高危且目標為雲端模型時的處置；目標為本地模型時一律本地回答 }
+        high_risk_action_source:
+          type: string
+          enum: [DEFAULT, RUNTIME, ENV, FALLBACK]
+          description: DEFAULT＝無環境變數也無設定檔；RUNTIME＝設定頁寫入；ENV＝環境變數鎖定，不可經 API 修改；FALLBACK＝設定檔讀不出或不合法，暫以 BLOCK 生效
+        classifier_model: { type: string }
+    SettingsUpdate:
+      type: object
+      additionalProperties: false
+      required: [high_risk_action]
       properties:
         high_risk_action: { type: string, enum: [LOCAL, BLOCK] }
-        classifier_model: { type: string }
     KeyWrite:
       type: object
       additionalProperties: false
@@ -1168,6 +1197,8 @@ components:
           - RULE_NOT_FOUND
           - RULE_DUPLICATE
           - RULE_LIMIT
+          - SETTING_LOCKED
+          - SETTINGS_UNAVAILABLE
     ChatUnprocessableBody:
       oneOf:
         - $ref: "#/components/schemas/ValidationErrorBody"

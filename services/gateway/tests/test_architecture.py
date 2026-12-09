@@ -83,3 +83,31 @@ def test_sdk_import_negative_mutations(tmp_path):
 def test_additional_sdk_bypass_is_detected(tmp_path, source):
     (tmp_path / "bypass.py").write_text(source + "\n", encoding="utf-8")
     assert violations(tmp_path) == [("bypass.py", 1)]
+
+
+def risk_action_reads(root):
+    allowed = {"config.py", "runtime_settings.py"}
+    found = []
+    for path in root.rglob("*.py"):
+        if path.relative_to(root).as_posix() in allowed:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Attribute) and node.attr == "high_risk_action":
+                found.append((path.relative_to(root).as_posix(), node.lineno))
+    return found
+
+
+def test_risk_action_single_source():
+    """settings-risk-action D4：高危處置只經 runtime_settings 取值點，不得直讀 Settings。"""
+    root = Path(__file__).resolve().parents[1] / "src" / "hybrid_gateway"
+    assert risk_action_reads(root) == []
+
+
+def test_risk_action_single_source_negative(tmp_path):
+    (tmp_path / "api").mkdir()
+    (tmp_path / "app.py").write_text("x = settings.high_risk_action\n", encoding="utf-8")
+    (tmp_path / "api" / "conversations.py").write_text(
+        "y = request.app.state.settings.high_risk_action\n", encoding="utf-8"
+    )
+    (tmp_path / "runtime_settings.py").write_text("z = settings.high_risk_action\n", encoding="utf-8")
+    assert {path for path, _ in risk_action_reads(tmp_path)} == {"app.py", "api/conversations.py"}
