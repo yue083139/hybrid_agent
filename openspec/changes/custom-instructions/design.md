@@ -248,7 +248,7 @@ v0.1 讓本機回答不論等級都附帶原文。評審指出：本機回答寫
 | D10 | `CustomInstructionsWrite`（1～1500、`\S`） | `test_custom_instructions_store.py` |
 | D11 | `apps/web/src/CustomInstructions.tsx`、`api.ts`、`ChatResult.tsx` | `CustomInstructions.test.tsx` |
 
-偏離（皆不放寬出境口徑）：
+偏離（皆不放寬出境口徑；偏離 2 已回改 `specs/custom-instructions/spec.md` 的「設定頁必須呈現…」需求與「被扣下時提示」情境）：
 
 1. 測試檔名：日誌斷言併入 `test_custom_instructions_verdict.py`／`test_custom_instructions_egress.py`（未另開 `test_custom_instructions_logging.py`）；三家系統欄位線路另開 `test_custom_instructions_wire.py`；備份指令測試在 `test_vault_backup_ops.py`；web 測試集中於 `CustomInstructions.test.tsx`。矩陣守門已照實際檔名改。
 2. D11：設定頁只顯示判定文字與原因，未在文字框上疊黃／紅片段標示；回答提示以文字指向「設定 → 自訂指示」，未做可點連結（`ChatResult` 無導覽回呼，會話頁亦無）。列 followup，主人 @yue083139。

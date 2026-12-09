@@ -116,8 +116,8 @@ gateway MUST 將自訂指示以金鑰庫主金鑰 Fernet 加密，存於金鑰�
 
 ### Requirement: 設定頁必須呈現指示的判定結果，對話結果必須揭露未附帶
 
-設定頁 MUST 提供指示的編輯、字數（上限 1500）、啟用、儲存與刪除，並依 gateway 回傳的判定摘要顯示「會附帶」「遮罩後附帶」「不會附帶（雲端與本機回答皆不使用）」三種狀態與標示；對話結果在 `instructions_status` 為 `WITHHELD` 時 MUST 顯示提示，為 `APPLIED_MASKED` 時 MUST 顯示已遮罩附帶。web MUST NOT 自行判定指示等級。
+設定頁 MUST 提供指示的編輯、字數（上限 1500）、啟用、儲存與刪除，並依 gateway 回傳的判定摘要顯示「會附帶」「遮罩後附帶」「不會附帶（雲端與本機回答皆不使用）」三種狀態，HIGH_RISK 時並以文字顯示原因（片段的黃／紅標示列 followup，主人 @yue083139）；對話結果在 `instructions_status` 為 `WITHHELD` 時 MUST 顯示提示，為 `APPLIED_MASKED` 時 MUST 顯示已遮罩附帶。web MUST NOT 自行判定指示等級。
 
 #### Scenario: 被扣下時提示
 - **WHEN** 回應 `instructions_status=WITHHELD`
-- **THEN** 對話結果 MUST 顯示「自訂指示未附帶」的提示並提供前往設定頁的連結
+- **THEN** 對話結果 MUST 顯示「自訂指示這次未附帶」的提示，並以文字指向「設定 → 自訂指示」（可點連結列 followup，主人 @yue083139）
