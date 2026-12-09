@@ -72,7 +72,7 @@ Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `
 | `"high_risk_action" in settings.model_fields_set`（環境變數、`.env`、建構參數） | 環境值 | `ENV` | 409 `SETTING_LOCKED`，不寫檔 |
 | 否則設定檔存在且合法 | 檔內值 | `RUNTIME` | 可寫 |
 | 否則設定檔存在但不合法或讀不出 | `BLOCK` | `FALLBACK` | 可寫（寫入即修復） |
-| 否則資料根不可用、`settings` 目錄不在或未過 `secure_directory`、lifespan 未讀檔 | `BLOCK` | `FALLBACK` | 依 D6（資料根不可用時 503） |
+| 否則資料根不可用、`settings` 目錄未過 `secure_directory`、通過權限檢查後讀檔時目錄已不在（競態防線）、lifespan 未讀檔 | `BLOCK` | `FALLBACK` | 依 D6（資料根不可用時 503） |
 | 否則（資料根可用、目錄存在且通過 `secure_directory`，檔不存在） | `LOCAL` | `DEFAULT` | 可寫 |
 
 - 判斷「環境變數有設」用 `model_fields_set`（探針 (e) 已實錄倉外行為；值等於預設也算有設）。
@@ -91,7 +91,7 @@ Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `
 - `FALLBACK` 時記一行 WARNING（D5），GET 照實回 `FALLBACK`，設定頁顯示警示。
 - 判定器故障仍 `route=action`（`risk.py:68`）：兩個值都不出境，fail-closed 不受本卡影響；本卡對每條判定路徑 × 兩值各補一條雲端 0 次負例。
 
-**證偽欄**：可證偽。`test_corrupt_file_falls_back_to_block`（參數化：非 JSON、非 UTF-8、`{"version":1,"value":"ALLOW"}`、`"block"`、多一鍵、`version` 為 2、陣列、1 KiB＋1、讀取 `PermissionError`、**已存 `BLOCK` 後資料根不可用（`secure_directory` monkeypatch 拋 `VaultUnavailable`，或刪除 `settings` 目錄的父目錄）**），外加同一組參數的正例「合法 `{"version":1,"value":"LOCAL"}` 檔 ⇒ `LOCAL`／`RUNTIME`」（證明 lifespan 確實讀了檔，避免全案因 lifespan 未跑而假綠成 `BLOCK`）；全部案例 MUST 以 `with TestClient(...)` 執行：每案 GET 為 `BLOCK`／`FALLBACK`，`/v1/chat` 與會話的高危雲端目標請求 `route=BLOCK`、雲端 0 次。`test_no_lifespan_is_block`：未以 `with` 使用的 `TestClient`（lifespan 未跑）、無環境變數，高危雲端目標請求 `route=BLOCK`、雲端 0 次、GET 來源 `FALLBACK`。`test_invalid_runtime_value_is_block`：把快取值改成 `ALLOW`，斷言回 200、`route=BLOCK`（現況探針 (g) 的 500 屆時轉為 200，即證修正生效）。`test_classifier_fault_zero_egress_under_both_actions`：`/v1/chat`、會話 × `LOCAL`／`BLOCK` × 判定器逾時 ⇒ 雲端 0 次。
+**證偽欄**：可證偽。`test_corrupt_file_falls_back_to_block`（參數化：非 JSON、非 UTF-8、`{"version":1,"value":"ALLOW"}`、`"block"`、多一鍵、`version` 為 2、陣列、1 KiB＋1、讀取 `PermissionError`、**已存 `BLOCK` 後資料根不可用（`secure_directory` monkeypatch 拋 `VaultUnavailable`，或 monkeypatch `secure_directory` 不建目錄，使通過檢查後目錄仍不在——**競態防線**，不是「刪目錄」的驗收）**），外加同一組參數的正例「合法 `{"version":1,"value":"LOCAL"}` 檔 ⇒ `LOCAL`／`RUNTIME`」（證明 lifespan 確實讀了檔，避免全案因 lifespan 未跑而假綠成 `BLOCK`）；全部案例 MUST 以 `with TestClient(...)` 執行：每案 GET 為 `BLOCK`／`FALLBACK`，`/v1/chat` 與會話的高危雲端目標請求 `route=BLOCK`、雲端 0 次。`test_no_lifespan_is_block`：未以 `with` 使用的 `TestClient`（lifespan 未跑）、無環境變數，高危雲端目標請求 `route=BLOCK`、雲端 0 次、GET 來源 `FALLBACK`。`test_invalid_runtime_value_is_block`：把快取值改成 `ALLOW`，斷言回 200、`route=BLOCK`（現況探針 (g) 的 500 屆時轉為 200，即證修正生效）。`test_classifier_fault_zero_egress_under_both_actions`：`/v1/chat`、會話 × `LOCAL`／`BLOCK` × 判定器逾時 ⇒ 雲端 0 次。
 
 ### D4 語意與單一取值點，對齊 override-three-choices D4
 
@@ -152,6 +152,9 @@ Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `
 - [設定檔非加密] → 值非機密；完整性與 `.env` 同級，由資料根目錄 ACL 保護。
 
 ## Migration Plan
+
+注意：`secure_directory` 每次啟動都會重建 `settings` 目錄，所以整個刪掉設定目錄或其父目錄在真實環境等同刪檔，重啟後回到 `DEFAULT`（實作輪紅隊探針：PATCH `BLOCK` → 刪除 `settings` 目錄 → 重啟 → `LOCAL`／`DEFAULT`，雲端 0 次）；這是下方認可的回滾方式，不是 fail-closed 缺口。
+
 
 無資料遷移：首次啟動無檔即 `DEFAULT`＝`LOCAL`，與現行預設相同；已用環境變數者行為不變（鎖定）。回滾：刪 `settings/high-risk-action.json` 即回到環境變數／預設。
 

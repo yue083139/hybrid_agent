@@ -106,7 +106,7 @@ PROBE_DONE
 
 purge **不解密、不經 `store_for()`**：不受 `storage_available`、`history_backup_error`、會話金鑰不可用、設定鍵毀損或會話數超過 128 的影響，只要 Redis 通過既有 `check()` 即可執行，讓使用者在其他會話端點故障時仍能清除。`deleted` 不設上限，如實回報刪除數。
 
-**金鑰遺失後的復原（v0.3，架構 N1）**：使用者遺失會話金鑰 → 刪除全部 → `history_ops init-key` 產生新金鑰時，殘留的 `history:v1:settings` 是舊金鑰密文，若照留會讓全部會話端點永久 503。現行初始化判斷有無資料只看會話鍵與備份（`services/gateway/src/hybrid_gateway/storage_ops.py:137`「history_keys = await history_backend.keys()」、:156「has_data=bool(history_keys) or backup_present,」）。改為：初始化時須**同時**滿足三條才以 CAS 刪除設定鍵（保留期限回到不限）並在輸出加印固定狀態行 `HISTORY_RETENTION_RESET`：①除設定鍵外沒有任何會話鍵；②受管備份目錄為空；③設定鍵**無法以本次初始化使用的金鑰解密**（即初始化開始時金鑰環無 `history-master-key`、本次新產生金鑰）。金鑰仍在時一律不重置：設定鍵可解密就保留；不可解密屬毀損，照現行固定拒絕、原密文保持。仍有會話鍵或備份時照現行拒絕，不動設定鍵。（v0.3 定稿後採納架構回驗 followup 收窄。）
+**金鑰遺失後的復原（v0.3，架構 N1）**：使用者遺失會話金鑰 → 刪除全部 → `history_ops init-key` 產生新金鑰時，殘留的 `history:v1:settings` 是舊金鑰密文，若照留會讓全部會話端點永久 503。現行初始化判斷有無資料只看會話鍵與備份（`services/gateway/src/hybrid_gateway/storage_ops.py:137`「history_keys = await history_backend.keys()」、:156「has_data=bool(history_keys) or backup_present,」）。改為：初始化時須**同時**滿足三條才以 CAS 刪除設定鍵（保留期限回到不限）並在輸出加印固定狀態行 `HISTORY_RETENTION_RESET`：①除設定鍵外沒有任何會話鍵；②受管備份目錄為空；③設定鍵**無法以本次初始化使用的金鑰解密**（即初始化開始時金鑰環無 `history-master-key`、本次新產生金鑰）。金鑰仍在時一律不重置：設定鍵可解密就保留；不可解密屬毀損，照現行固定拒絕、原密文保持。仍有會話鍵或備份時照現行拒絕，不動設定鍵。（v0.3 定稿後採納架構回驗 followup 收窄。）**實作輪 P1 回稿**：重置須在寫入新金鑰（ensure_key）**之前**完成——金鑰缺席時設定鍵必定解不開，③即成立；若先寫金鑰再重置，重置 CAS 失敗後重跑 init 時金鑰已在、③不再成立而永久 503。守門 `test_storage_bootstrap.py::test_reset_failure_then_rerun_init_recovers`。
 
 - 證偽：探針 `keys_after_partial_delete_all: 1` 證明逐筆做法會半刪，故需原子腳本。計畫新增 `test_history_purge.py::test_purge_during_started_request_does_not_revive`（判據：started 中 purge 後 complete 回 404、會話數 0）與 `::test_purge_works_when_key_or_settings_broken`（判據：會話金鑰不可用、設定鍵毀損、備份錯誤旗標三種情況下 purge 皆 200 且會話數 0）；計畫新增 `test_storage_bootstrap.py::test_lost_key_purge_then_init_resets_retention`（判據：以金鑰 A 寫入設定鍵與會話 → 移除金鑰環條目 → purge → 初始化，輸出含 `HISTORY_RETENTION_RESET`，之後 GET／PUT retention 回 200 且 `retention_days` 為 null、會話建立與讀取正常；對照組：金鑰仍在時寫入 `retention_days=30` → purge → 初始化，輸出不含 `HISTORY_RETENTION_RESET`，設定鍵密文與 `retention_days=30` 不變）與 `::test_init_keeps_settings_when_data_remains`（判據：仍有會話鍵或備份時初始化拒絕且設定鍵密文不變）。
 
@@ -119,7 +119,7 @@ purge **不解密、不經 `store_for()`**：不受 `storage_available`、`histo
 3. 輪詢至 `aof_rewrite_in_progress:0`、`aof_rewrite_scheduled:0`、`aof_rewrites > n0` 且 `aof_last_bgrewrite_status:ok`；
 4. 上限 30 秒，任一條件不成立回 `compacted: false`。
 
-清掃每輪若自上次成功重寫以來有任何刪除（含單筆刪除、清掃、重寫失敗的刪除全部）即重寫一次；啟動清掃一律重寫一次，補上次行程未完成者。重寫失敗不回滾已刪資料，介面顯示「已刪除，但本機日誌檔中的舊密文尚未清除，下次清掃重試」。
+清掃每輪若自上次成功重寫以來有任何刪除（含單筆刪除、清掃、重寫失敗的刪除全部）即重寫一次；啟動清掃一律重寫一次，補上次行程未完成者。重寫失敗不回滾已刪資料，介面顯示「已刪除，但本機日誌檔中的舊密文尚未清除，下次清掃重試」。（實作輪 P2 回稿：「自上次成功重寫以來」以單調刪除計數判定——送出 BGREWRITEAOF 前記值，完成時計數未變才清除待重寫旗標；重寫期間的刪除留待下一輪。守門 `test_history_purge.py::test_deletion_during_rewrite_keeps_dirty`。）
 
 刪除全部同時刪除受管備份目錄下全部 `backup-*`（沿用 `prune_backups` 的符號連結與父目錄檢查，`services/gateway/src/hybrid_gateway/history_ops.py:41`「if item.is_symlink() or not item.is_dir()」）；失敗回 `backups: "failed"`。保留期限清掃**不**動備份：備份仍按 7 天政策清理，故到期會話最多在備份中多留 7 天，介面與規格明示。不宣稱物理抹除：舊密文以會話金鑰加密，檔案系統層殘留不在本卡範圍。
 

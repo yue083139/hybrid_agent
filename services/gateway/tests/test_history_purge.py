@@ -295,3 +295,39 @@ def test_compaction_is_serialized(monkeypatch):
 
     run(both())
     assert order == ["start", "end", "start", "end"]
+
+
+def test_deletion_during_rewrite_keeps_dirty(monkeypatch):
+    # D5：重寫 fork 之後才發生的刪除不在重寫結果內，完成時不得清掉 dirty。
+    states = [
+        {**IDLE, "aof_rewrites": 4},
+        {**IDLE, "aof_rewrite_in_progress": 1, "aof_rewrites": 4},
+        {**IDLE, "aof_rewrites": 5},
+    ]
+    backend, connection = backend_with(states, monkeypatch)
+
+    async def evaluate(script, keys, args):
+        return 1
+
+    monkeypatch.setattr(backend, "evaluate", evaluate)
+    info = connection.info
+
+    async def info_with_delete(section):
+        state = await info(section)
+        if section == "persistence" and state.get("aof_rewrite_in_progress") == 1:
+            assert await backend.sweep_delete("history:v1:conversation:x", "old", "setting")
+        return state
+
+    monkeypatch.setattr(connection, "info", info_with_delete)
+    assert run(backend.compact()) is True
+    assert backend.dirty is True
+    # 對照：重寫期間無刪除時完成後清 dirty。
+    states = [
+        {**IDLE, "aof_rewrites": 4},
+        {**IDLE, "aof_rewrite_in_progress": 1, "aof_rewrites": 4},
+        {**IDLE, "aof_rewrites": 5},
+    ]
+    clean, _ = backend_with(states, monkeypatch)
+    clean.dirty = True
+    assert run(clean.compact()) is True
+    assert clean.dirty is False

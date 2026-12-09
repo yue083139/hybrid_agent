@@ -286,3 +286,42 @@ def test_init_keeps_settings_when_backup_remains(tmp_path, monkeypatch):
     with pytest.raises(VaultUnavailable):
         asyncio.run(storage_ops.initialize(settings, history, backend))
     assert history.setting == before
+
+
+def test_reset_failure_then_rerun_init_recovers(tmp_path, monkeypatch):
+    # 架構 P1：重置 CAS 失敗時新金鑰不得已先寫入，否則重跑 init 不再符合重置條件而永久 503。
+    from hybrid_gateway import history_controls
+    from hybrid_gateway.history import ConversationStore
+    from hybrid_gateway.history_errors import HistoryError
+
+    asyncio, storage_ops, settings, history, backend, values = _lost_key_setup(
+        tmp_path, monkeypatch, key_present=False
+    )
+    asyncio.run(history_controls.purge_all(history, settings.history_backups_path))
+    write_setting = history.write_setting
+
+    async def flaky(value, expected):
+        raise HistoryError("HISTORY_UNAVAILABLE")
+
+    monkeypatch.setattr(history, "write_setting", flaky)
+    with pytest.raises(VaultUnavailable):
+        asyncio.run(storage_ops.initialize(settings, history, backend))
+    monkeypatch.setattr(history, "write_setting", write_setting)
+    outcome = asyncio.run(storage_ops.initialize(settings, history, backend))
+    assert outcome.retention_reset is True
+    store = ConversationStore(history, values["history-master-key"].encode())
+    assert asyncio.run(store.retention()).days is None
+
+
+def test_init_keeps_corrupt_settings_when_key_present(tmp_path, monkeypatch):
+    # 紅隊 P4：金鑰仍在而設定鍵毀損時不重置（保持 503 由使用者處理），不得把毀損當遺失。
+    from hybrid_gateway import history_controls
+
+    asyncio, storage_ops, settings, history, backend, values = _lost_key_setup(
+        tmp_path, monkeypatch, key_present=True
+    )
+    asyncio.run(history_controls.purge_all(history, settings.history_backups_path))
+    history.setting = "corrupt-synthetic-ciphertext"
+    outcome = asyncio.run(storage_ops.initialize(settings, history, backend))
+    assert outcome.retention_reset is False
+    assert history.setting == "corrupt-synthetic-ciphertext"
