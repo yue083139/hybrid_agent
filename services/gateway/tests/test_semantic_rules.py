@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from controls_helpers import ALLOW
 
 from hybrid_gateway import egress, risk
 from hybrid_gateway.models import Target
@@ -60,7 +61,9 @@ def test_signals_only_deny_and_never_call_cloud(monkeypatch, action, text, categ
         assert decision.result.reason_code == "SEMANTIC_RULE"
         assert decision.result.level == "HIGH_RISK" and category in decision.result.categories
         assert decision.masked != text if "@" in text else decision.masked == text
-        result = await egress.dispatch(decision, text, Target(provider="openai", model="m"), local)
+        result = await egress.dispatch(
+            decision, text, Target(provider="openai", model="m"), local, controls=ALLOW
+        )
         assert result.route == action
 
     asyncio.run(run())
@@ -86,7 +89,9 @@ def test_signal_fault_never_calls_cloud(monkeypatch, action):
     async def run():
         decision = await risk.classify("合成普通資料", local, action)
         assert decision.result.reason_code == "CLASSIFIER_UNAVAILABLE"
-        result = await egress.dispatch(decision, "合成普通資料", Target(provider="openai", model="m"), local)
+        result = await egress.dispatch(
+            decision, "合成普通資料", Target(provider="openai", model="m"), local, controls=ALLOW
+        )
         assert result.level == "HIGH_RISK" and result.route == action
 
     asyncio.run(run())

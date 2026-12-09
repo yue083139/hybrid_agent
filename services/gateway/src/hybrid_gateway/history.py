@@ -15,9 +15,38 @@ from pydantic import Field, model_validator
 
 from hybrid_gateway.conversation_models import ContextUsage, Conversation, ConversationChat, ConversationTurn
 from hybrid_gateway.history_errors import HistoryError
-from hybrid_gateway.models import ChatResponse, StrictModel, Target
+from hybrid_gateway.models import ChatResponse, StrictModel, Target, check_marks
 
 LEASE_RENEW_INTERVAL = 60
+RETENTION_OPTIONS = (30, 90, 365)
+DAY = 86400
+
+
+class RetentionEnvelope(StrictModel):
+    version: Literal[1] = 1
+    retention_days: Literal[30, 90, 365] | None
+    revision: int = Field(ge=1, strict=True)
+
+
+@dataclass
+class RetentionState:
+    days: int | None
+    revision: int
+    raw: bytes | None = field(default=None, repr=False)
+
+
+@dataclass
+class SweepResult:
+    deleted: int = 0
+    skipped: int = 0
+    failed: bool = False
+
+
+class Expired(HistoryError):
+    """到期會話對外與不存在無異；分出子類只為讓列表與匯出略過而非整次失敗。"""
+
+    def __init__(self):
+        super().__init__("CONVERSATION_NOT_FOUND")
 
 
 class Reservation(StrictModel):
@@ -107,10 +136,50 @@ class ConversationStore:
             raise HistoryError("HISTORY_LIMIT")
         return self.cipher.encrypt(payload)
 
-    async def load(self, cid):
-        value = await self.backend.read(self.key(cid))
-        if value is None:
-            raise HistoryError("CONVERSATION_NOT_FOUND")
+    async def retention(self):
+        raw = await self.backend.read_setting()
+        if raw is None:
+            return RetentionState(None, 0)
+        data = self.decode_setting(raw)
+        return RetentionState(data.retention_days, data.revision, raw)
+
+    def decode_setting(self, raw):
+        try:
+            if len(raw) > 4096:
+                raise ValueError()
+            return RetentionEnvelope.model_validate_json(self.cipher.decrypt(raw))
+        except Exception:
+            raise HistoryError("HISTORY_CORRUPT") from None
+
+    async def set_retention(self, days, expected_revision, *, acknowledge):
+        if days is not None and days not in RETENTION_OPTIONS:
+            raise ValueError("保留期限不在選項內")
+        state = await self.retention()
+        if state.revision != expected_revision:
+            raise HistoryError("REVISION_CONFLICT")
+        shortening = days is not None and (state.days is None or days < state.days)
+        if shortening and not acknowledge:
+            raise HistoryError("HISTORY_CONFIRMATION_REQUIRED")
+        envelope = RetentionEnvelope(retention_days=days, revision=state.revision + 1)
+        value = self.cipher.encrypt(envelope.model_dump_json().encode("utf-8"))
+        if not await self.backend.write_setting(value, state.raw):
+            raise HistoryError("REVISION_CONFLICT")
+        return RetentionState(days, envelope.revision, value)
+
+    def expired(self, envelope, days):
+        if days is None:
+            return False
+        r = envelope.reservation
+        # 只有租約仍有效才免到期；逾期的 reserved 也要能到期（D2，提案輪架構 M3）。
+        if r is not None and self.clock() < r.lease:
+            return False
+        c = envelope.conversation
+        settled = [t.created_at for t in c.turns if t.status != "pending"]
+        # 不用 updated_at：改名與 lease 修復都會推進它（探針 updated_at_moves_on_rename）。
+        last = max([c.created_at, *settled])
+        return last.timestamp() < self.clock() - days * DAY
+
+    def decode(self, cid, value):
         try:
             if len(value) > 3 * 1024 * 1024:
                 raise ValueError()
@@ -119,6 +188,19 @@ class ConversationStore:
                 raise ValueError()
         except Exception:
             raise HistoryError("HISTORY_CORRUPT") from None
+        return envelope
+
+    async def load(self, cid, *, days=None, check_expiry=True):
+        value = await self.backend.read(self.key(cid))
+        if value is None:
+            raise HistoryError("CONVERSATION_NOT_FOUND")
+        envelope = self.decode(cid, value)
+        if check_expiry:
+            if days is None:
+                days = (await self.retention()).days
+            # 到期即不可讀、不可續聊、不可出境，不論物理刪除是否成功（D3）。
+            if self.expired(envelope, days):
+                raise Expired()
         return envelope, value
 
     async def save(self, envelope, previous):
@@ -138,7 +220,9 @@ class ConversationStore:
             snapshot = {}
             titles = set()
             for key in keys:
-                envelope, value = await self.load(key.removeprefix("history:v1:conversation:"))
+                envelope, value = await self.load(
+                    key.removeprefix("history:v1:conversation:"), check_expiry=False
+                )
                 snapshot[key] = value
                 titles.add(envelope.conversation.title)
             ordinal = 1
@@ -160,8 +244,8 @@ class ConversationStore:
                 return c
         raise HistoryError("REVISION_CONFLICT")
 
-    async def get(self, cid):
-        e, old = await self.load(cid)
+    async def get(self, cid, *, days=None):
+        e, old = await self.load(cid, days=days)
         r = e.reservation
         if r and r.phase == "started" and self.clock() >= r.lease:
             turn = next(t for t in e.conversation.turns if t.request_id == r.request_id)
@@ -176,8 +260,55 @@ class ConversationStore:
         keys = await self.backend.keys()
         if len(keys) > 128:
             raise HistoryError("HISTORY_CORRUPT")
-        rows = [await self.get(key.removeprefix("history:v1:conversation:")) for key in keys]
+        days = (await self.retention()).days
+        rows = []
+        for key in keys:
+            try:
+                rows.append(await self.get(key.removeprefix("history:v1:conversation:"), days=days))
+            except Expired:
+                continue
         return sorted(rows, key=lambda c: (-c.updated_at.timestamp(), c.id))
+
+    async def visible(self):
+        """匯出用：全部未到期會話；任一讀取失敗整次失敗（D7）。"""
+        keys = await self.backend.keys()
+        days = (await self.retention()).days
+        rows = []
+        for key in keys:
+            try:
+                e, _ = await self.load(key.removeprefix("history:v1:conversation:"), days=days)
+            except Expired:
+                continue
+            rows.append(e.conversation)
+        return sorted(rows, key=lambda c: (c.created_at.timestamp(), c.id))
+
+    async def sweep(self):
+        result = SweepResult()
+        try:
+            state = await self.retention()
+            if state.days is None:
+                return result
+            for key in await self.backend.keys():
+                value = await self.backend.read(key)
+                if value is None:
+                    continue
+                try:
+                    envelope = self.decode(key.removeprefix("history:v1:conversation:"), value)
+                except HistoryError:
+                    result.failed = True
+                    continue
+                if not self.expired(envelope, state.days):
+                    continue
+                try:
+                    if await self.backend.sweep_delete(key, value, state.raw):
+                        result.deleted += 1
+                    else:
+                        result.skipped += 1
+                except HistoryError:
+                    result.failed = True
+        except HistoryError:
+            result.failed = True
+        return result
 
     async def update(self, cid, revision, *, title=None, target=None):
         e, old = await self.load(cid)
@@ -189,6 +320,23 @@ class ConversationStore:
             e.conversation.title = title
         if target is not None:
             e.conversation.target = target
+        await self.save(e, old)
+        return e.conversation
+
+    async def update_marks(self, cid, request_id, revision, marks):
+        """只改已完成輪次的 revised_marks；不動 result、不觸發判定或出境。標記不合法時拋 ValueError。"""
+        e, old = await self.load(cid)
+        if e.conversation.revision != revision:
+            raise HistoryError("REVISION_CONFLICT")
+        if e.reservation:
+            raise HistoryError("CONVERSATION_BUSY")
+        turn = next((t for t in e.conversation.turns if t.request_id == request_id), None)
+        if turn is None:
+            raise HistoryError("TURN_NOT_FOUND")
+        if turn.status != "completed":
+            raise HistoryError("TURN_NOT_COMPLETED")
+        check_marks(turn.message, marks)
+        turn.revised_marks = list(marks)
         await self.save(e, old)
         return e.conversation
 
@@ -307,7 +455,17 @@ class ConversationStore:
         turn.context = context
         e.reservation = None
         e.conversation.pending_request_id = None
-        await self.save(e, old)
+        try:
+            await self.save(e, old)
+        except HistoryError as error:
+            # 此處 HISTORY_LIMIT 只來自加密前長度檢查或 update 腳本內 SET 遇 OOM，兩者確定未寫入才可標失敗；
+            # 其他錯誤寫入結果不確定，留給租約到期轉 REQUEST_OUTCOME_UNKNOWN（design D2）。
+            if error.code == "HISTORY_LIMIT":
+                try:
+                    await self.fail(cid, token, "HISTORY_LIMIT")
+                except HistoryError:
+                    pass
+            raise
         return Work(e.conversation, turn)
 
     async def fail(self, cid, token, code):

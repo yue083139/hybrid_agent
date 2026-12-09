@@ -68,8 +68,8 @@ def test_highlights_cover_every_deterministic_hit():
     text = KEY + " " + CONTRACT
     decision, local = judge(text)
     assert decision.result.reason_code == "CREDENTIAL"
-    assert {"RULE", "SEMANTIC"} <= sources(decision.result)
-    assert covers(decision.result, text, KEY, source="RULE") and local.messages == []
+    assert {"CREDENTIAL", "SEMANTIC"} <= sources(decision.result)
+    assert covers(decision.result, text, KEY, source="CREDENTIAL") and local.messages == []
 
 
 def test_semantic_anchor_maps_to_original():
@@ -123,7 +123,7 @@ def test_deny_and_credential_reason_is_credential():
     text = "鳳凰計畫 " + KEY
     decision, _ = judge(text, rules=RuleSet(deny=("鳳凰計畫",)))
     assert decision.result.reason_code == "CREDENTIAL" and "CREDENTIAL" in decision.result.categories
-    assert {"DENY_LIST", "RULE"} <= sources(decision.result)
+    assert {"DENY_LIST", "CREDENTIAL"} <= sources(decision.result)
 
 
 def test_mask_list_masks_and_hides_from_model():
@@ -308,8 +308,9 @@ def chat(client, message, *, marks=(), override=None, provider="openai"):
     return client.post("/v1/chat", json=body, headers=ORIGIN)
 
 
-def ack(message, reason, categories=(), marks=(), phrase=None):
+def ack(message, reason, categories=(), marks=(), phrase=None, mode="MASK_ALL"):
     value = {
+        "mode": mode,
         "content_sha256": digest(message, marks),
         "acknowledged_reason": reason,
         "acknowledged_categories": list(categories),
@@ -534,7 +535,7 @@ def test_defensive_local_target_check_uses_contract_status():
         level="HIGH_RISK", categories=[], spans=[], reason_code="MODEL_FLAGGED", route="BLOCK"
     )
     override = Override(
-        content_sha256="0" * 64, acknowledged_reason="MODEL_FLAGGED", acknowledged_categories=[]
+        mode="RAW", content_sha256="0" * 64, acknowledged_reason="MODEL_FLAGGED", acknowledged_categories=[]
     )
     with pytest.raises(risk.OverrideRejected) as error:
         risk.check_override(result, "文字", [], override, Target(provider="ollama", model="m"))
@@ -567,6 +568,7 @@ def test_local_unavailable_alias_only_when_local_action():
 
     target = Target(provider="openai", model="m")
     value = Override(
+        mode="RAW",
         content_sha256=risk.content_digest("文字", []),
         acknowledged_reason="LOCAL_UNAVAILABLE",
         acknowledged_categories=[],

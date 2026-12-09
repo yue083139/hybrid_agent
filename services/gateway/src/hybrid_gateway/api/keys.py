@@ -35,7 +35,11 @@ class KeyMediaGuard:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and scope["method"] == "PUT" and scope["path"].startswith("/v1/keys/"):
+        if scope["type"] == "http" and (
+            (scope["method"] == "PUT" and scope["path"].startswith("/v1/keys/"))
+            or (scope["method"] == "PATCH" and scope["path"] == "/v1/settings")
+            or (scope["method"] == "PUT" and scope["path"] == "/v1/custom-instructions")
+        ):
             values = [
                 v.split(b";", 1)[0].strip().lower()
                 for k, v in scope["headers"]

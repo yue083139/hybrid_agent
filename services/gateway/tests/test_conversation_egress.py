@@ -5,6 +5,7 @@ import json
 from uuid import uuid4
 
 import pytest
+from controls_helpers import ALLOW
 from cryptography.fernet import Fernet
 from history_helpers import MemoryBackend
 from pydantic import SecretStr
@@ -80,7 +81,9 @@ def test_history_assistant_global_masked(monkeypatch, text):
     async def scenario():
         convo = await history([("literal 〔遮罩_1〕", text)])
         prepared = await prepare_context(convo, "下一則", Local(), "BLOCK")
-        result = await egress.dispatch(prepared.decision, prepared.original, convo.target, Local())
+        result = await egress.dispatch(
+            prepared.decision, prepared.original, convo.target, Local(), controls=ALLOW
+        )
         assert result.route == "CLOUD_MASKED"
         assert len(captured) == 1
         assert all(value not in captured[0] for value in ["A100000000", "00000000", "demo@example.test"])
@@ -115,7 +118,9 @@ def test_any_history_fault_zero_cloud(monkeypatch, mode):
         if mode == "assistant":
             local.failure = True
             prepared = await prepare_context(convo, "下一則", local, "BLOCK")
-        result = await egress.dispatch(prepared.decision, prepared.original, convo.target, local)
+        result = await egress.dispatch(
+            prepared.decision, prepared.original, convo.target, local, controls=ALLOW
+        )
         assert result.route == "BLOCK" and captured == []
 
     asyncio.run(scenario())

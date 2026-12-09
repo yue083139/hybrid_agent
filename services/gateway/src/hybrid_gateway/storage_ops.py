@@ -8,6 +8,7 @@ import socket
 import sqlite3
 import subprocess
 from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
@@ -21,7 +22,7 @@ from hybrid_gateway.history_redis import RedisBackend
 from hybrid_gateway.master_key import TRUSTED_BACKENDS, VaultUnavailable, acquire_master_key
 from hybrid_gateway.storage_lock import LifecycleLock
 from hybrid_gateway.storage_paths import checked_path, secure_directory, secure_file
-from hybrid_gateway.vault import Vault
+from hybrid_gateway.vault import BACKUP_NAME, BACKUP_PREFIX, Vault
 
 
 def vault_has_data(path) -> bool:
@@ -31,7 +32,31 @@ def vault_has_data(path) -> bool:
         total = conn.execute("SELECT COUNT(*) FROM api_keys").fetchone()[0]
         if "exposure_rules" in tables:
             total += conn.execute("SELECT COUNT(*) FROM exposure_rules").fetchone()[0]
+        if "custom_instructions" in tables:
+            total += conn.execute("SELECT COUNT(*) FROM custom_instructions").fetchone()[0]
     return bool(total)
+
+
+def vault_backups(vault_path) -> list[str]:
+    """金鑰庫同目錄的升版備份檔名（不含路徑）；CLI 只印檔名。"""
+    folder = Path(vault_path).parent
+    if not folder.is_dir():
+        return []
+    return sorted(
+        p.name for p in folder.iterdir() if p.name.startswith(BACKUP_PREFIX) and BACKUP_NAME.fullmatch(p.name)
+    )
+
+
+def delete_vault_backup(vault_path, name: str) -> None:
+    """只刪金鑰庫同目錄、名稱完全符合備份格式的檔；其他名稱一律拒絕，不碰任何檔。"""
+    if not isinstance(name, str) or not BACKUP_NAME.fullmatch(name):
+        raise ValueError()
+    folder = checked_path(Path(vault_path).parent)
+    target = checked_path(folder / name)
+    if target.parent != folder or not target.is_file() or target.is_symlink():
+        raise ValueError()
+    target.unlink()
+    sync_directory(folder)
 
 
 def trusted_backend():
@@ -110,6 +135,11 @@ def legacy_gateway_stopped(port):
         raise VaultUnavailable() from None
 
 
+@dataclass
+class InitOutcome:
+    retention_reset: bool = False
+
+
 async def initialize(settings, history_backend=None, backend=None):
     with LifecycleLock():
         legacy_gateway_stopped(settings.gateway_port)
@@ -149,6 +179,17 @@ async def initialize(settings, history_backend=None, backend=None):
                 if history_value is None:
                     raise VaultUnavailable()
                 await ConversationStore(history_backend, history_value.encode("ascii")).list()
+            outcome = InitOutcome()
+            if history_value is None and not history_keys and not backup_present:
+                # 金鑰遺失後刪除全部再初始化：舊保留設定是舊金鑰密文，留著會讓會話端點永久 503。
+                # 金鑰缺席時既有設定鍵必定解不開；須在 ensure_key 寫入新金鑰之前重置，否則重置失敗後
+                # 重跑 init 時金鑰已在、不再符合條件（history-data-controls D4，架構 N1／實作輪 P1）。
+                # 金鑰仍在時不動，即使設定鍵毀損。
+                stale = await history_backend.read_setting()
+                if stale is not None:
+                    if not await history_backend.write_setting(None, stale):
+                        raise VaultUnavailable()
+                    outcome.retention_reset = True
             api = ensure_key(backend, "master-key", has_data=api_has_data, secret=settings.master_key)
             history = ensure_key(
                 backend,
@@ -162,6 +203,7 @@ async def initialize(settings, history_backend=None, backend=None):
             ) or backend.get_password("hybrid_agent", "history-master-key") != history.decode("ascii"):
                 raise VaultUnavailable()
             Vault(paths.vault, api)
+            return outcome
         except (HistoryError, VaultUnavailable):
             raise VaultUnavailable() from None
         finally:
@@ -189,7 +231,8 @@ def durable_marker(path, data):
     sync_directory(path.parent)
 
 
-def migrate_vault(source, destination, master):
+def migrate_vault(source, destination, master) -> list[str]:
+    """只搬金鑰庫本體；回傳來源目錄的升版備份檔名，備份不隨移轉搬移（custom-instructions D4）。"""
     temporary = None
     try:
         source = checked_path(source)
@@ -222,6 +265,7 @@ def migrate_vault(source, destination, master):
         )
         marker.unlink()
         sync_directory(destination.parent)
+        return vault_backups(source)
     except Exception:
         raise VaultUnavailable() from None
     finally:
@@ -235,17 +279,27 @@ def main(argv=None):
     sub.add_parser("init")
     migration = sub.add_parser("migrate-vault")
     migration.add_argument("--source", required=True, type=Path)
+    removal = sub.add_parser("delete-vault-backup")
+    removal.add_argument("--name", required=True)
     args = parser.parse_args(argv)
     try:
         settings = get_settings()
         if args.action == "init":
-            asyncio.run(initialize(settings))
+            outcome = asyncio.run(initialize(settings))
+            if outcome.retention_reset:
+                print("HISTORY_RETENTION_RESET")
+        elif args.action == "delete-vault-backup":
+            with LifecycleLock():
+                legacy_gateway_stopped(settings.gateway_port)
+                delete_vault_backup(settings.storage_paths.vault, args.name)
         else:
             with LifecycleLock():
                 legacy_gateway_stopped(settings.gateway_port)
-                migrate_vault(
+                left = migrate_vault(
                     args.source, settings.storage_paths.vault, acquire_master_key(settings.master_key)
                 )
+            for name in left:
+                print("VAULT_BACKUP_NOT_MIGRATED " + name)
         print("STORAGE_OPERATION_OK")
         return 0
     except Exception:

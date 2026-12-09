@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { errorText, jsonBody, parseConnection, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type KeyStatus, type Rule, type Settings } from "./api";
+import { errorText, jsonBody, parseConnection, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type KeyStatus, type ProviderControls, type Rule, type Settings } from "./api";
+import CustomInstructionsSection from "./CustomInstructions";
+import DataControls from "./DataControls";
+import { LIST_NAMES } from "./HighlightCard";
+import { MAX_ALPHA, MIN_ALPHA, readHighlightAlpha, writeHighlightAlpha } from "./highlightPreferences";
+import { ALL_DISABLED, UNAVAILABLE_HINT, useProviderControls } from "./providerControls";
 import { DEFAULT_PREFERENCES, savePreferences, useUiPreferences, type UiPreferences } from "./uiPreferences";
 
 function KeyForm({ status }: { status: KeyStatus }) {
@@ -50,7 +55,47 @@ function KeyForm({ status }: { status: KeyStatus }) {
   </fieldset>;
 }
 
-const LIST_NAMES: Record<Rule["list"], string> = { allow: "放行（綠）", mask: "遮罩（黃）", deny: "不出境（紅）" };
+function ProviderControlsSection() {
+  const { controls, failed, save } = useProviderControls();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function change(next: ProviderControls) {
+    if (busy) return;
+    setBusy(true); setError("");
+    const message = await save(next);
+    setError(message);
+    setBusy(false);
+  }
+  const loaded = controls && !failed ? controls : null;
+  return <section className="panel" aria-label="雲端供應商">
+    <h2>雲端供應商</h2>
+    {failed && <p role="alert">{UNAVAILABLE_HINT}；重新儲存一次即可恢復</p>}
+    {!controls && <p role="status">正在讀取供應商設定…</p>}
+    {controls && <fieldset disabled={busy}>
+      <legend>啟用的雲端供應商</legend>
+      {PROVIDERS.map((p) => <label key={p}><input type="checkbox" checked={Boolean(loaded?.providers[p])}
+        onChange={(e) => void change({ web_search: loaded?.web_search ?? false, providers: { ...(loaded?.providers ?? ALL_DISABLED.providers), [p]: e.target.checked } })} />{PROVIDER_NAMES[p]}</label>)}
+      <p className="muted">停用後不會送出任何請求到此供應商，金鑰保留；對之後送出的訊息生效。</p>
+      <label><input type="checkbox" checked={Boolean(loaded?.web_search)}
+        onChange={(e) => void change({ providers: loaded?.providers ?? ALL_DISABLED.providers, web_search: e.target.checked })} />連網搜尋</label>
+      <p className="muted">開啟時雲端模型可能將（遮罩後的）問題送往其搜尋服務。</p>
+    </fieldset>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}
+
+function DisplaySection() {
+  const [alpha, setAlpha] = useState(readHighlightAlpha);
+  return <section className="panel" aria-label="顯示">
+    <h2>顯示</h2>
+    <label>標示濃淡 <output>{alpha}%</output>
+      <input type="range" min={MIN_ALPHA} max={MAX_ALPHA} step={1} value={alpha} aria-label="標示濃淡"
+        onChange={(e) => { const next = Number(e.target.value); setAlpha(next); writeHighlightAlpha(next); }} />
+    </label>
+    <p className="hl-preview"><span className="hl hl-block">高危</span> <span className="hl hl-mask">遮罩</span> <span className="hl hl-allow">放行</span></p>
+    <p className="muted">只存在這個瀏覽器；紅＝實線、黃＝點線、綠＝虛線，調到最淡仍可由線型分辨。</p>
+  </section>;
+}
 
 function RulesSection() {
   const [rules, setRules] = useState<Rule[] | null>(null);
@@ -79,7 +124,7 @@ function RulesSection() {
   }
   return <section className="panel" aria-label="出境名單">
     <h2>出境名單</h2>
-    <p className="muted">名單加密保存在本機、全域生效。不出境：命中即判高危；遮罩：命中片段以占位符出境；放行：命中片段不送偵測（憑證除外）。</p>
+    <p className="muted">名單加密保存在本機、全域生效。黑名單：命中即判高危；遮罩名單：命中片段以占位符出境；白名單：命中片段不送偵測（憑證除外）。</p>
     {!rules && !error && <p role="status">正在載入名單…</p>}
     {error && <><p role="alert">{error}</p><button type="button" className="secondary" onClick={() => setReload((n) => n + 1)}>重新載入名單</button></>}
     {rules && RULE_LISTS.map((kind) => <div key={kind}>
@@ -119,6 +164,35 @@ function InterfaceSection() {
   </section>;
 }
 
+const RISK_ACTION_NAMES = { LOCAL: "改由本機模型回答", BLOCK: "拒絕，不回答" } as const;
+
+// 畫面一律以伺服器回應為準：儲存失敗時選取回到伺服器值，不樂觀更新（settings-risk-action D7）。
+function RiskActionForm({ settings, onSaved }: { settings: Settings; onSaved: (s: Settings) => void }) {
+  const [choice, setChoice] = useState(settings.high_risk_action);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const locked = settings.high_risk_action_source === "ENV";
+  async function save() {
+    setBusy(true); setMessage(""); setError("");
+    try { const saved = parseSettings(await request("/v1/settings", jsonBody("PATCH", { high_risk_action: choice }))); setChoice(saved.high_risk_action); onSaved(saved); setMessage("已儲存"); }
+    catch (e) { setChoice(settings.high_risk_action); setError(errorText(e)); }
+    finally { setBusy(false); }
+  }
+  return <>
+    <fieldset disabled={locked || busy}>
+      <legend>高危內容選雲端模型時</legend>
+      {(["LOCAL", "BLOCK"] as const).map((value) => <label key={value}><input type="radio" name="high-risk-action" value={value} checked={choice === value} onChange={() => setChoice(value)} />{RISK_ACTION_NAMES[value]}</label>)}
+    </fieldset>
+    <p className="muted">選本機模型（Ollama）時一律本機回答，不受此設定影響。兩種處置都不會把內容送出本機。</p>
+    {locked && <p className="muted">由環境變數 HYBRID_HIGH_RISK_ACTION 鎖定；要在這裡修改，請移除該環境變數後重啟。</p>}
+    {settings.high_risk_action_source === "FALLBACK" && !error && <p role="alert">設定無法讀取，暫以『拒絕』處理；請重新儲存，若儲存失敗請檢查資料目錄後重啟</p>}
+    <button type="button" disabled={locked || busy} onClick={() => void save()}>儲存高危處置</button>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{error}</p>}
+  </>;
+}
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [keys, setKeys] = useState<KeyStatus[] | null>(null);
@@ -137,14 +211,15 @@ export default function SettingsPage() {
     return () => { active = false; };
   }, [reloadKeys]);
   return <>
-    <section className="panel" aria-label="目前設定">
-      <h2>目前設定</h2>
-      <p className="muted">由 gateway 管理，這裡僅供查看。</p>
-      {settings && <dl><dt>高危處置</dt><dd>{settings.high_risk_action === "LOCAL" ? "本地回答" : "拒絕請求"}</dd><dt>分類模型</dt><dd>{settings.classifier_model}</dd></dl>}
+    <section className="panel" aria-label="風險處置">
+      <h2>風險處置</h2>
+      {settings && <RiskActionForm settings={settings} onSaved={setSettings} />}
+      {settings && <dl><dt>分類模型</dt><dd>{settings.classifier_model}</dd></dl>}
       {!settings && !settingsError && <p role="status">正在載入設定…</p>}
       {settingsError && <><p role="alert">{settingsError}</p><button type="button" onClick={() => setReloadSettings((n) => n + 1)}>重新載入設定</button></>}
     </section>
     <InterfaceSection />
+    <ProviderControlsSection />
     <section aria-label="供應商金鑰">
       <h2>供應商金鑰</h2>
       <p className="muted">金鑰送出後立即清空；只顯示 gateway 回傳的末四碼。</p>
@@ -153,6 +228,9 @@ export default function SettingsPage() {
       {keysError && <><p role="alert">{keysError}</p><button type="button" onClick={() => setReloadKeys((n) => n + 1)}>重新載入金鑰狀態</button></>}
       <div className="keys-grid">{keys && PROVIDERS.map((p) => <KeyForm key={`${reloadKeys}-${p}`} status={keys.find((k) => k.provider === p)!} />)}</div>
     </section>
+    <CustomInstructionsSection />
+    <DisplaySection />
     <RulesSection />
+    <DataControls />
   </>;
 }

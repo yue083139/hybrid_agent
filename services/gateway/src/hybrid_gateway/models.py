@@ -35,6 +35,7 @@ Reason = Literal[
     "USER_OVERRIDE",
 ]
 CREDENTIAL_PHRASE = "我確認送出憑證"
+InstructionsStatus = Literal["NONE", "APPLIED", "APPLIED_MASKED", "WITHHELD"]
 
 
 class StrictModel(BaseModel):
@@ -63,6 +64,8 @@ class Mark(StrictModel):
 
 
 class Override(StrictModel):
+    # 必填：缺 mode 的舊形狀一律 422，不讓用戶端誤以為送的是 #36 語意（override-three-choices D1）。
+    mode: Literal["RAW", "MASK_ALL"]
     content_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     acknowledged_reason: Reason
     acknowledged_categories: Annotated[list[Category], Field(max_length=5)]
@@ -109,6 +112,7 @@ class Span(StrictModel):
         "PASSWORD",
         "USER_MASK",
         "USER_BLOCK",
+        "BLOCK_MASKED",
     ]
 
 
@@ -127,6 +131,8 @@ class Highlight(StrictModel):
         "MODEL_CHUNK",
         "RULES",
         "HISTORY",
+        "CREDENTIAL",
+        "UNJUDGED",
     ]
 
 
@@ -160,6 +166,14 @@ class ChatResponse(ClassifyResponse):
     requested_provider: Provider
     sources: Annotated[list[Source], Field(max_length=20)]
     thinking: str | None = None
+    instructions_status: InstructionsStatus = "NONE"
+
+    @model_validator(mode="after")
+    def blocked_has_no_instructions(self):
+        # 契約：route BLOCK ⇒ instructions_status 恆為 NONE（custom-instructions D2）
+        if self.route == "BLOCK" and self.instructions_status != "NONE":
+            raise ValueError("拒絕路由不得帶指示狀態")
+        return self
 
     @field_validator("thinking", mode="before")
     @classmethod

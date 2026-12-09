@@ -8,6 +8,7 @@ import httpx
 import httpx2
 import pytest
 import yaml
+from controls_helpers import ALLOW
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from pydantic import SecretStr
@@ -252,11 +253,13 @@ def test_openai_returns_retrieved_urls_when_answer_has_no_citations(monkeypatch)
 def test_openai_keeps_citation_titles_before_retrieved_urls(monkeypatch):
     payload = body("openai", sources=[(SRC_A, "引用標題")])
     payload["output"][0]["action"]["sources"] = [
-        {"type": "url", "url": SRC_A}, {"type": "url", "url": SRC_B},
+        {"type": "url", "url": SRC_A},
+        {"type": "url", "url": SRC_B},
     ]
     wire(monkeypatch, "openai", [(200, payload)])
     assert call("openai").sources == [
-        {"url": SRC_A, "title": "引用標題"}, {"url": SRC_B, "title": "example.org"},
+        {"url": SRC_A, "title": "引用標題"},
+        {"url": SRC_B, "title": "example.org"},
     ]
 
 
@@ -486,7 +489,9 @@ def test_egress_enables_search_for_safe_and_sensitive(monkeypatch, text, level):
     async def run():
         decision = await classify(text, local, "BLOCK")
         assert decision.result.level == level
-        return await egress.dispatch(decision, text, Target(provider="anthropic", model="m"), local)
+        return await egress.dispatch(
+            decision, text, Target(provider="anthropic", model="m"), local, controls=ALLOW
+        )
 
     result = asyncio.run(run())
     assert calls and all(flag is True for _, flag in calls)
@@ -509,7 +514,9 @@ def test_egress_rejects_non_provider_answer(monkeypatch, bogus):
 
     async def run():
         decision = await classify("說明彩虹", local, "BLOCK")
-        return await egress.dispatch(decision, "說明彩虹", Target(provider="openai", model="m"), local)
+        return await egress.dispatch(
+            decision, "說明彩虹", Target(provider="openai", model="m"), local, controls=ALLOW
+        )
 
     with pytest.raises(egress.DispatchFailure) as failure:
         asyncio.run(run())

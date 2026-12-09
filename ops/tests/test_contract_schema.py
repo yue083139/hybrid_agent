@@ -187,7 +187,12 @@ def test_chat_sources_contract_accepts(url):
 
 
 HASH = "0" * 64
-OVERRIDE = {"content_sha256": HASH, "acknowledged_reason": "MODEL_FLAGGED", "acknowledged_categories": []}
+OVERRIDE = {
+    "mode": "MASK_ALL",
+    "content_sha256": HASH,
+    "acknowledged_reason": "MODEL_FLAGGED",
+    "acknowledged_categories": [],
+}
 TARGET = {"provider": "openai", "model": "m"}
 
 
@@ -346,3 +351,233 @@ def test_chat_thinking_contract_rejects(instance):
 )
 def test_chat_thinking_contract_accepts(instance):
     assert valid("ChatResponse", instance)
+
+
+# settings-risk-action：PATCH /v1/settings 與 high_risk_action_source（contract-delta 第 1～5 項）
+SETTINGS_OK = {
+    "high_risk_action": "LOCAL",
+    "high_risk_action_source": "DEFAULT",
+    "classifier_model": "qwen3:4b",
+}
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance"),
+    [
+        ("Settings", SETTINGS_OK),
+        ("Settings", {**SETTINGS_OK, "high_risk_action_source": "FALLBACK", "high_risk_action": "BLOCK"}),
+        ("SettingsUpdate", {"high_risk_action": "BLOCK"}),
+        ("ErrorBody", {"code": "SETTING_LOCKED"}),
+        ("ErrorBody", {"code": "SETTINGS_UNAVAILABLE"}),
+    ],
+)
+def test_settings_contract_accepts(schema, instance):
+    assert valid(schema, instance)
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance"),
+    [
+        ("Settings", {k: v for k, v in SETTINGS_OK.items() if k != "high_risk_action_source"}),
+        ("Settings", {**SETTINGS_OK, "high_risk_action_source": "USER"}),
+        ("SettingsUpdate", {}),
+        ("SettingsUpdate", {"high_risk_action": "ALLOW"}),
+        ("SettingsUpdate", {"high_risk_action": "BLOCK", "classifier_model": "x"}),
+        ("ErrorBody", {"code": "SETTING_LOCKED_X"}),
+    ],
+)
+def test_settings_contract_rejects(schema, instance):
+    assert not valid(schema, instance)
+
+
+def test_settings_patch_responses():
+    patch = DOC["paths"]["/v1/settings"]["patch"]
+    assert set(patch["responses"]) == {"200", "403", "409", "415", "422", "503"}
+    body = patch["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+    assert body == "#/components/schemas/SettingsUpdate"
+
+
+# history-data-controls（v0.7.0）：資料控制請求與回應的正負例。
+@pytest.mark.parametrize(
+    ("schema", "instance", "ok"),
+    [
+        (
+            "RetentionUpdate",
+            {"retention_days": 30, "expected_revision": 0, "acknowledge_deletion": True},
+            True,
+        ),
+        ("RetentionUpdate", {"retention_days": None, "expected_revision": 3}, True),
+        ("RetentionUpdate", {"retention_days": 7, "expected_revision": 0}, False),
+        (
+            "RetentionUpdate",
+            {"retention_days": 30, "expected_revision": 0, "acknowledge_deletion": False},
+            False,
+        ),
+        ("PurgeRequest", {"confirmation": "DELETE_ALL_CONVERSATIONS"}, True),
+        ("PurgeRequest", {"confirmation": "delete"}, False),
+        ("PurgeRequest", {}, False),
+        ("PurgeResult", {"deleted": 500, "compacted": False, "backups": "failed"}, True),
+        ("PurgeResult", {"deleted": 1, "compacted": True, "backups": "partial"}, False),
+        ("ExportRequest", {"mode": "masked"}, True),
+        ("ExportRequest", {"mode": "original", "confirm_plaintext": True}, True),
+        ("ExportRequest", {"mode": "plain"}, False),
+        ("ExportRequest", {"mode": "masked", "path": "/tmp/x"}, False),
+        ("ErrorBody", {"code": "HISTORY_CONFIRMATION_REQUIRED"}, True),
+        (
+            "RetentionSettings",
+            {
+                "retention_days": None,
+                "revision": 0,
+                "last_sweep": {"status": "never", "at": None, "deleted": 0, "compacted": False},
+            },
+            True,
+        ),
+        (
+            "RetentionSettings",
+            {
+                "retention_days": 60,
+                "revision": 0,
+                "last_sweep": {"status": "ok", "at": None, "deleted": 0, "compacted": True},
+            },
+            False,
+        ),
+    ],
+)
+def test_data_controls_contract(schema, instance, ok):
+    assert valid(schema, instance) is ok
+
+
+def test_data_controls_paths_present():
+    # 後續卡依序升版；此處只守「資料控制自 0.7.0 起存在」。
+    assert tuple(int(x) for x in DOC["info"]["version"].split(".")) >= (0, 7, 0)
+    for path in ("/v1/conversations/retention", "/v1/conversations/purge", "/v1/conversations/export"):
+        assert path in DOC["paths"]
+    assert set(DOC["paths"]["/v1/conversations/retention"]) == {"get", "put"}
+
+
+# provider-controls（v0.8.0）：控制端點與三處錯誤碼列舉。
+ALL_ON = {"web_search": True, "providers": {"openai": True, "gemini": True, "anthropic": True}}
+
+
+@pytest.mark.parametrize(
+    ("instance", "ok"),
+    [
+        (ALL_ON, True),
+        ({"web_search": False, "providers": {"openai": False, "gemini": True, "anthropic": False}}, True),
+        ({"web_search": True, "providers": {"openai": True, "gemini": True}}, False),
+        ({**ALL_ON, "extra": True}, False),
+        ({"web_search": "true", "providers": ALL_ON["providers"]}, False),
+        ({"web_search": True, "providers": {**ALL_ON["providers"], "ollama": True}}, False),
+        ({"web_search": True, "providers": {**ALL_ON["providers"], "openai": 1}}, False),
+    ],
+)
+def test_provider_controls_contract(instance, ok):
+    assert valid("ProviderControls", instance) is ok
+
+
+def failed_turn(code):
+    return {
+        "request_id": "00000000-0000-4000-8000-000000000000",
+        "message": "合成",
+        "target": {"provider": "openai", "model": "m"},
+        "status": "failed",
+        "result": None,
+        "context": None,
+        "error_code": code,
+        "created_at": "2026-12-09T00:00:00Z",
+    }
+
+
+@pytest.mark.parametrize("code", ["PROVIDER_DISABLED", "PROVIDER_CONTROLS_UNAVAILABLE"])
+def test_provider_control_codes_in_all_three_enums(code):
+    assert valid("ErrorBody", {"code": code})
+    assert valid("ConversationTurn", failed_turn(code))
+    # 負例：確認 failed 分支確實在核列舉，否則上一行的通過不代表三處都改了。
+    assert not valid("ConversationTurn", failed_turn("PROVIDER_PAUSED"))
+    turn = DOC["components"]["schemas"]["ConversationTurn"]
+    property_enum = turn["properties"]["error_code"]["anyOf"][0]["enum"]
+    branch_enums = [
+        rule["then"]["properties"]["error_code"]["enum"]
+        for rule in turn["allOf"]
+        if "error_code" in rule.get("then", {}).get("properties", {})
+        and "enum" in rule["then"]["properties"]["error_code"]
+    ]
+    assert code in property_enum and branch_enums and all(code in e for e in branch_enums)
+
+
+def test_provider_controls_paths_present():
+    # 後續卡依序升版；此處只守「供應商控制自 0.8.0 起存在」（custom-instructions 升 0.9.0 時由 == 改 >=）。
+    assert tuple(int(x) for x in DOC["info"]["version"].split(".")) >= (0, 8, 0)
+    assert set(DOC["paths"]["/v1/provider-controls"]) == {"get", "put"}
+    put = DOC["paths"]["/v1/provider-controls"]["put"]["responses"]
+    assert set(put) == {"200", "403", "422", "503"}
+
+
+
+# custom-instructions（v0.9.0）：自訂指示端點、InstructionsStatus 與 BLOCK ⇒ NONE 不變量；不得有備份端點。
+WRITE_OK = {"text": "回答一律使用繁體中文。", "enabled": True}
+BLOCKED = {**OK_CHAT, "level": "HIGH_RISK", "route": "BLOCK", "answer": None}
+VERDICT = {"level": "SAFE", "reason_code": "CLEAN", "categories": [], "spans": [], "highlights": []}
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance", "ok"),
+    [
+        ("CustomInstructionsWrite", WRITE_OK, True),
+        ("CustomInstructionsWrite", {"text": "字" * 1500, "enabled": False}, True),
+        ("CustomInstructionsWrite", {"text": "字" * 1501, "enabled": True}, False),
+        ("CustomInstructionsWrite", {"text": "", "enabled": True}, False),
+        ("CustomInstructionsWrite", {"text": " " + chr(10) + chr(9), "enabled": True}, False),
+        ("CustomInstructionsWrite", {"text": "回答簡潔"}, False),
+        ("CustomInstructionsWrite", {**WRITE_OK, "verdict": VERDICT}, False),
+        (
+            "CustomInstructions",
+            {**WRITE_OK, "updated_at": "2026-12-09T00:00:00Z", "verdict": None},
+            True,
+        ),
+        (
+            "CustomInstructions",
+            {**WRITE_OK, "updated_at": "2026-12-09T00:00:00Z", "verdict": VERDICT},
+            True,
+        ),
+        ("CustomInstructions", {**WRITE_OK, "updated_at": "2026-12-09T00:00:00Z"}, False),
+        (
+            "CustomInstructions",
+            {**WRITE_OK, "updated_at": "2026-12-09T00:00:00Z", "verdict": {**VERDICT, "evidence": "原文"}},
+            False,
+        ),
+        ("ChatResponse", {**OK_CHAT, "instructions_status": "APPLIED"}, True),
+        ("ChatResponse", {**OK_CHAT, "instructions_status": "APPLIED_MASKED"}, True),
+        ("ChatResponse", OK_CHAT, True),
+        ("ChatResponse", {**OK_CHAT, "instructions_status": "SKIPPED"}, False),
+        (
+            "ChatResponse",
+            {**BLOCKED, "instructions_status": "APPLIED"},
+            False,
+        ),
+        (
+            "ChatResponse",
+            {**BLOCKED, "instructions_status": "NONE"},
+            True,
+        ),
+        (
+            "ChatResponse",
+            {**OK_CHAT, "level": "HIGH_RISK", "route": "LOCAL", "instructions_status": "WITHHELD"},
+            True,
+        ),
+        ("ErrorBody", {"code": "INSTRUCTIONS_NOT_SET"}, True),
+    ],
+)
+def test_custom_instructions_contract(schema, instance, ok):
+    assert valid(schema, instance) is ok
+
+
+def test_custom_instructions_paths_present():
+    assert DOC["info"]["version"] == "0.9.0"
+    item = DOC["paths"]["/v1/custom-instructions"]
+    assert set(item) == {"get", "put", "delete"}
+    assert set(item["put"]["responses"]) == {"200", "403", "415", "422", "503"}
+    assert set(item["get"]["responses"]) == {"200", "403", "404", "503"}
+    # 協調者裁：升版備份不經任何 HTTP 端點揭露。
+    assert not [path for path in DOC["paths"] if "backup" in path]
+    assert "VaultBackupList" not in DOC["components"]["schemas"]

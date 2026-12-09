@@ -107,12 +107,13 @@ class OllamaClient:
         except Exception:
             self.ready = False
 
-    async def answer(self, message: str, model: str | None = None) -> LocalAnswer:
+    async def answer(self, message: str, model: str | None = None, system: str | None = None) -> LocalAnswer:
         # 不帶 think：think:false 時思考型模型仍推理並混入正文；think:true 對不支援思考的模型回 400。
         data = await self._call(
             {
                 "model": model or self.model,
-                "messages": [{"role": "user", "content": message}],
+                "messages": ([{"role": "system", "content": system}] if system is not None else [])
+                + [{"role": "user", "content": message}],
                 "stream": False,
                 "keep_alive": -1,
                 "options": {"num_ctx": 16384},

@@ -23,4 +23,6 @@ def isolated_master_key(monkeypatch, tmp_path, request):
     monkeypatch.delenv("HYBRID_HISTORY_MASTER_KEY", raising=False)
 
     monkeypatch.delenv("HYBRID_MASTER_KEY", raising=False)
+    # 開發機環境變數會讓高危處置落到「鎖定」分支（settings-risk-action D2）。
+    monkeypatch.delenv("HYBRID_HIGH_RISK_ACTION", raising=False)
     monkeypatch.setattr(master_key.keyring, "get_keyring", lambda: None)

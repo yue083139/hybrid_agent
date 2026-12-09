@@ -38,7 +38,25 @@ uv run --project services/gateway python -m hybrid_gateway.storage_ops migrate-v
 
 有 vault.db.migration-incomplete 時服務停用，不能直接刪標記假裝成功。先保持停寫並由操作者回滾：明確設定 HYBRID_VAULT_PATH 為原庫的絕對路徑，HYBRID_HISTORY_BACKUPS_PATH 為原專用備份路徑；原目錄須符合專用權限要求。保留未完成目標供診斷，不自動清空它。需要重新移轉時改用另一個全新的專用 HYBRID_DATA_DIR，仍保留原庫與 key。
 
+來源目錄若有升版備份（見下節「升版備份」），`migrate-vault` 不搬它們，完成後只印出檔名（`VAULT_BACKUP_NOT_MIGRATED <檔名>`）；確認新位置可用後依下節刪除。
+
 每次 API 寫入／刪除以 synchronous=FULL transaction、commit 及 close 後才回成功，會話仍以原 WAITAOF 確認；未獲成功回覆的操作不宣稱已保存。
+
+## 升版備份
+
+金鑰庫版本 2（custom-instructions）新增加密的 `custom_instructions` 表。gateway 啟動時若金鑰庫還是版本 0 或 1，升版前先以 SQLite online backup 在同目錄新建 `vault.db.pre-v2-<UTC 時間戳>`（例：`vault.db.pre-v2-20261209T080000Z`），驗證備份可讀且為原版本後才升版；備份失敗就不升版、金鑰庫判不可用。每次升版都新建，不沿用既有備份。升版成功時啟動日誌固定一行：
+
+```
+vault upgraded to v2; old-version backup retained, delete after verification: backup=<備份路徑>
+```
+
+備份只在啟動日誌與本文件提示，設定頁與 HTTP API 都不揭露。版本號只升不降：舊版 gateway 讀到版本 2 的庫會判竄改而不可用，降版只能先停服務、再以該備份取代 `vault.db`（升版後新增的金鑰、名單與自訂指示會一併回到升版前）。
+
+備份含舊金鑰密文，確認新版正常後刪除；刪除或更換 API 金鑰、懷疑外洩時，也要一併刪除備份。刪除指令只接受同目錄、名稱完全符合 `vault.db.pre-v2-<8 位日期>T<6 位時間>Z` 的檔，其他名稱一律拒絕且不碰任何檔：
+
+```powershell
+uv run --project services/gateway python -m hybrid_gateway.storage_ops delete-vault-backup --name vault.db.pre-v2-20261209T080000Z
+```
 
 ## 檔案權限與備份故障
 

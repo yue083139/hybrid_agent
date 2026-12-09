@@ -50,7 +50,7 @@ hybrid_agent 是**本地／雲端混合 AI Agent 的中介層**：使用者的�
 - S 檔走 `/opsx:propose`；B 檔可用精簡四件套；C 檔直接改。一個 change 對應一張卡，一卡一 PR，一卡一會話。
 - 實作遵循 brainstorming → TDD → verification-before-completion。
 
-`make hooks`（clone 後裝一次）｜`make dev`（起 gateway）｜`make test` 全部單元測試｜`make gate-pr` PR 門禁｜`make gate` 全量（目前等同 `gate-pr`，評估集與本機 Ollama 真棧由卡 `risk-gate-mvp` 加入）｜`make gate-docs` 純文件批｜`make probe-ollama` 本機分類探針；全清單 `make help`。
+`make hooks`（clone 後裝一次）｜`make dev`（起 gateway）｜`make test` 全部單元測試｜`make gate-pr` PR 門禁｜`make gate` 全量（＝`gate-pr`＋`gate-eval`；`gate-eval` 跑合成評估集與真本機 Ollama（須停用雲端），逐條核對 `risk-gate-mvp` D6 門檻）｜`make gate-docs` 純文件批｜`make probe-ollama` 本機分類探針；全清單 `make help`。
 
 ## 通用編碼規範
 

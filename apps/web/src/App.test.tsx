@@ -12,7 +12,7 @@ test("預設顯示對話頁，可切換到設定頁", async () => {
 });
 
 const key = "sk-" + "0".repeat(24);
-const settings = { high_risk_action: "LOCAL", classifier_model: "qwen3:14b" };
+const settings = { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:14b" };
 const keys = { keys: ["openai", "gemini", "anthropic"].map((provider) => ({ provider, configured: false, last4: null, updated_at: null })) };
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const local = { answer: "本地回答內容", level: "SAFE", categories: ["NONE"], spans: [], reason_code: "CLEAN", route: "LOCAL", requested_provider: "ollama", sources: [] };
@@ -31,10 +31,10 @@ async function send(message = "你好") {
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
 }
 
-test("唯讀顯示高危策略與分類模型", async () => {
+test("顯示高危處置選項與唯讀分類模型", async () => {
   render(<App />);
   await openSettings();
-  expect(await screen.findByText("本地回答", { exact: true })).toBeInTheDocument();
+  expect(await screen.findByRole("radio", { name: "改由本機模型回答" })).toBeChecked();
   expect(screen.getByText("qwen3:14b", { exact: true })).toBeInTheDocument();
 });
 
@@ -77,7 +77,7 @@ test("片段使用 Unicode 碼位並合併重疊位置，回答當純文字呈�
   const { container } = render(<App />);
   await send("😀abc尾");
   await screen.findByText("<img src=x onerror=alert(1)>");
-  expect(container.querySelector("mark")).toHaveTextContent("abc");
+  expect(container.querySelector(".hl-mask")).toHaveTextContent("abc");
   expect(container.querySelector("img")).toBeNull();
 });
 
