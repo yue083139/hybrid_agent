@@ -59,7 +59,7 @@ export default function CustomInstructionsSection() {
       <label htmlFor="custom-instructions">希望模型怎麼回答</label>
       <textarea id="custom-instructions" value={text} onChange={(e) => setText(e.target.value)} rows={6} disabled={busy} spellCheck={false} />
       <p className={length > INSTRUCTIONS_LIMIT ? "error-text" : "muted"} aria-live="polite">{length}／{INSTRUCTIONS_LIMIT}</p>
-      <label><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} disabled={busy} />啟用</label>
+      <label className="switch"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} disabled={busy} /><span>啟用</span></label>
       <div className="actions">
         <button type="submit" disabled={busy || !valid}>{busy ? "處理中…" : "儲存自訂指示"}</button>
         <button type="button" className="secondary" disabled={busy || !saved} onClick={() => void remove()}>刪除自訂指示</button>

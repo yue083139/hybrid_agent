@@ -108,9 +108,11 @@ function ExportForm() {
   return <>
     <fieldset disabled={busy}>
       <legend>匯出全部會話</legend>
-      <label><input type="radio" name="export-mode" checked={mode === "masked"} onChange={() => setMode("masked")} />遮罩版（預設）</label>
+      <div className="segmented">
+        <label><input type="radio" name="export-mode" checked={mode === "masked"} onChange={() => setMode("masked")} /><span>遮罩版（預設）</span></label>
+        <label><input type="radio" name="export-mode" checked={mode === "original"} onChange={() => setMode("original")} /><span>含原文（未加密明文）</span></label>
+      </div>
       <p className="muted">遮罩版不含助手回答與本機思考，只含未遮罩直接出境的提問，並以已記錄的敏感片段替換為占位符。</p>
-      <label><input type="radio" name="export-mode" checked={mode === "original"} onChange={() => setMode("original")} />含原文（未加密明文）</label>
     </fieldset>
     <button type="button" disabled={busy} onClick={() => void run()}>匯出全部會話</button>
     {message && <p role="status">{message}</p>}

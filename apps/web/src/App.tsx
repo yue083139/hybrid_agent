@@ -124,7 +124,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <header><div className="brand">hybrid_agent <span>本機優先</span></div><p>每則訊息的風險與去向，都看得見。</p></header>
-      <nav aria-label="主選單">
+      <nav className="main-nav" aria-label="主選單">
         {PAGES.map((p) => (
           <button key={p.id} type="button" aria-pressed={page === p.id} onClick={() => { if (p.id !== page && p.id === "chat") { setModels(null); setModelError(""); setCloudModel(""); } setPage(p.id); }}>
             {p.label}

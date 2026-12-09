@@ -73,11 +73,11 @@ function ProviderControlsSection() {
     {!controls && <p role="status">正在讀取供應商設定…</p>}
     {controls && <fieldset disabled={busy}>
       <legend>啟用的雲端供應商</legend>
-      {PROVIDERS.map((p) => <label key={p}><input type="checkbox" checked={Boolean(loaded?.providers[p])}
-        onChange={(e) => void change({ web_search: loaded?.web_search ?? false, providers: { ...(loaded?.providers ?? ALL_DISABLED.providers), [p]: e.target.checked } })} />{PROVIDER_NAMES[p]}</label>)}
+      {PROVIDERS.map((p) => <label className="switch" key={p}><input type="checkbox" checked={Boolean(loaded?.providers[p])}
+        onChange={(e) => void change({ web_search: loaded?.web_search ?? false, providers: { ...(loaded?.providers ?? ALL_DISABLED.providers), [p]: e.target.checked } })} /><span>{PROVIDER_NAMES[p]}</span></label>)}
       <p className="muted">停用後不會送出任何請求到此供應商，金鑰保留；對之後送出的訊息生效。</p>
-      <label><input type="checkbox" checked={Boolean(loaded?.web_search)}
-        onChange={(e) => void change({ providers: loaded?.providers ?? ALL_DISABLED.providers, web_search: e.target.checked })} />連網搜尋</label>
+      <label className="switch"><input type="checkbox" checked={Boolean(loaded?.web_search)}
+        onChange={(e) => void change({ providers: loaded?.providers ?? ALL_DISABLED.providers, web_search: e.target.checked })} /><span>連網搜尋</span></label>
       <p className="muted">開啟時雲端模型可能將（遮罩後的）問題送往其搜尋服務。</p>
     </fieldset>}
     {error && <p role="alert">{error}</p>}
@@ -158,7 +158,7 @@ function InterfaceSection() {
       <label>訊息字級<select value={preferences.fontSize} onChange={(e) => update({ fontSize: e.target.value as UiPreferences["fontSize"] })}>{FONT_SIZES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label>送出鍵<select value={preferences.sendKey} onChange={(e) => update({ sendKey: e.target.value as UiPreferences["sendKey"] })}>{SEND_KEYS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     </div>
-    {TOGGLES.map(([field, label]) => <label className="toggle" key={field}><input type="checkbox" checked={preferences[field]} onChange={(e) => update({ [field]: e.target.checked })} />{label}</label>)}
+    {TOGGLES.map(([field, label]) => <label className="switch" key={field}><input type="checkbox" checked={preferences[field]} onChange={(e) => update({ [field]: e.target.checked })} /><span>{label}</span></label>)}
     <p className="muted">輸入法選字時按 Enter 不會送出。</p>
     <button type="button" className="secondary" onClick={() => savePreferences(DEFAULT_PREFERENCES)}>還原預設</button>
   </section>;
@@ -182,7 +182,7 @@ function RiskActionForm({ settings, onSaved }: { settings: Settings; onSaved: (s
   return <>
     <fieldset disabled={locked || busy}>
       <legend>高危內容選雲端模型時</legend>
-      {(["LOCAL", "BLOCK"] as const).map((value) => <label key={value}><input type="radio" name="high-risk-action" value={value} checked={choice === value} onChange={() => setChoice(value)} />{RISK_ACTION_NAMES[value]}</label>)}
+      <div className="segmented">{(["LOCAL", "BLOCK"] as const).map((value) => <label key={value}><input type="radio" name="high-risk-action" value={value} checked={choice === value} onChange={() => setChoice(value)} /><span>{RISK_ACTION_NAMES[value]}</span></label>)}</div>
     </fieldset>
     <p className="muted">選本機模型（Ollama）時一律本機回答，不受此設定影響。兩種處置都不會把內容送出本機。</p>
     {locked && <p className="muted">由環境變數 HYBRID_HIGH_RISK_ACTION 鎖定；要在這裡修改，請移除該環境變數後重啟。</p>}
