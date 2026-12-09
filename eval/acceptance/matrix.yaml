@@ -666,7 +666,7 @@ rows:
     狀態: uncovered
     卡: workspace-sidebars
   - id: M-182
-    聲明: 本地回答預設模型取 /v1/settings 的 classifier_model，讀取失敗回退 qwen3:4b，手改不覆蓋
+    聲明: 本地預設模型取 /v1/settings 的 classifier_model，只套用於對話頁初值、新建會話、切回 Ollama；已存會話照伺服器值；回應前本地送出與新增會話停用；讀取失敗回退 qwen3:4b；對話頁手改不覆蓋
     守門: 計畫新增（apps/web/src/App.test.tsx；apps/web/src/Conversations.test.tsx）
     狀態: uncovered
     卡: workspace-sidebars
