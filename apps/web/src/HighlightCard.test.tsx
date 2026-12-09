@@ -44,6 +44,78 @@ test("懸停 300ms 才出現卡片，點擊固定", () => {
   expect(screen.getByRole("dialog", { name: "「甲乙」標示詳情" })).toBeInTheDocument();
 });
 
+// edge-anchored-layout 決策 6：拖曳選取範圍時卡片會擋住標記工具列，按住左鍵期間一律不顯示。
+test("按住左鍵經過標示不出現卡片；放開後再懸停才出現", () => {
+  vi.useFakeTimers();
+  editor();
+  const red = screen.getByRole("button", { name: "甲乙" });
+  fireEvent.mouseDown(document.body, { button: 0, buttons: 1 });
+  fireEvent.mouseEnter(red.parentElement!, { buttons: 1 });
+  act(() => { vi.advanceTimersByTime(1000); });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.mouseUp(document.body, { button: 0 });
+  fireEvent.mouseLeave(red.parentElement!);
+  fireEvent.mouseEnter(red.parentElement!, { buttons: 0 });
+  act(() => { vi.advanceTimersByTime(300); });
+  expect(screen.getByRole("dialog", { name: "「甲乙」標示詳情" })).toBeInTheDocument();
+});
+
+test("懸停計時中按下左鍵即取消；已開未固定的卡片按下左鍵即收起", () => {
+  vi.useFakeTimers();
+  editor();
+  const red = screen.getByRole("button", { name: "甲乙" });
+  fireEvent.mouseEnter(red.parentElement!, { buttons: 0 });
+  act(() => { vi.advanceTimersByTime(200); });
+  fireEvent.mouseDown(red, { button: 0, buttons: 1 });
+  act(() => { vi.advanceTimersByTime(1000); });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.mouseUp(red, { button: 0 });
+  fireEvent.mouseLeave(red.parentElement!);
+  fireEvent.mouseEnter(red.parentElement!, { buttons: 0 });
+  act(() => { vi.advanceTimersByTime(300); });
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  fireEvent.mouseDown(red, { button: 0, buttons: 1 });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("懸停打開未固定的卡片，按卡內按鈕仍生效（實作輪評審 B1 淨回歸負例）", () => {
+  vi.useFakeTimers();
+  const changed = vi.fn();
+  editor(HIGHLIGHTS, changed);
+  const red = screen.getByRole("button", { name: "甲乙" });
+  fireEvent.mouseEnter(red.parentElement!, { buttons: 0 });
+  act(() => { vi.advanceTimersByTime(300); });
+  const allow = within(screen.getByRole("dialog", { name: "「甲乙」標示詳情" })).getByRole("button", { name: "改綠（放行）" });
+  fireEvent.mouseDown(allow, { button: 0, buttons: 1 });
+  fireEvent.mouseUp(allow, { button: 0 });
+  fireEvent.click(allow);
+  expect(changed).toHaveBeenCalled();
+});
+
+test("左鍵放開未送達（視窗外放開）後，無按鍵的懸停仍會開卡片", () => {
+  vi.useFakeTimers();
+  editor();
+  const red = screen.getByRole("button", { name: "甲乙" });
+  fireEvent.mouseDown(document.body, { button: 0, buttons: 1 });
+  fireEvent.mouseEnter(red.parentElement!, { buttons: 0 });
+  act(() => { vi.advanceTimersByTime(300); });
+  expect(screen.getByRole("dialog", { name: "「甲乙」標示詳情" })).toBeInTheDocument();
+});
+
+test("在標示字詞上拖曳選出文字後放開，不固定卡片", () => {
+  editor();
+  const red = screen.getByRole("button", { name: "甲乙" });
+  const range = document.createRange();
+  range.selectNodeContents(red);
+  window.getSelection()!.removeAllRanges();
+  window.getSelection()!.addRange(range);
+  fireEvent.click(red);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  window.getSelection()!.removeAllRanges();
+  fireEvent.click(red);
+  expect(screen.getByRole("dialog", { name: "「甲乙」標示詳情" })).toBeInTheDocument();
+});
+
 test("Tab 逐一走訪標示，Enter 開、Esc 關並還焦點", async () => {
   editor();
   await userEvent.tab();
@@ -72,7 +144,9 @@ test("卡片顯示詞、顏色與來源名稱，按鈕帶觸控尺寸 class", as
   editor();
   await userEvent.click(screen.getByRole("button", { name: "甲乙" }));
   const card = screen.getByRole("dialog", { name: "「甲乙」標示詳情" });
-  expect(card).toHaveTextContent("「甲乙」");
+  // 標題不加「」，改以大字粗體呈現（edge-anchored-layout 決策 6）。
+  const title = card.querySelector(".hl-card-word")!;
+  expect(title.textContent).toBe("甲乙");
   expect(card).toHaveTextContent("高危：可選替換後送出、本機處理或原文照送");
   expect(card).toHaveTextContent("來源：本地模型判定");
   for (const button of within(card).getAllByRole("button")) expect(button).toHaveClass("hl-card-button");

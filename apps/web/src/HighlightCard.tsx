@@ -46,14 +46,32 @@ export function HighlightButton({ start, end, kind, source, children, onRecolor,
     return () => document.removeEventListener("mousedown", outside);
   }, [open]);
   useEffect(() => clear, []);
+  // 拖曳選取範圍時卡片會擋住標記工具列：按住左鍵期間不開、按下即取消計時並收起未固定的卡片（edge-anchored-layout 決策 6）。
+  const pressed = useRef(false);
+  const pinnedRef = useRef(false);
+  useEffect(() => { pinnedRef.current = pinned; }, [pinned]);
+  useEffect(() => {
+    const down = (event: MouseEvent) => {
+      if (event.button !== 0) return;
+      pressed.current = true; clear();
+      // 按在卡片本身（改色、存規則、關閉）不能收起，否則按鈕在 click 前就被卸載。
+      const target = event.target as Node;
+      if (wrapper.current?.contains(target) && !button.current?.contains(target)) return;
+      setOpen((value) => value && pinnedRef.current);
+    };
+    const up = (event: MouseEvent) => { if (event.button === 0) pressed.current = false; };
+    document.addEventListener("mousedown", down, true);
+    document.addEventListener("mouseup", up, true);
+    return () => { document.removeEventListener("mousedown", down, true); document.removeEventListener("mouseup", up, true); };
+  }, []);
   function keydown(event: KeyboardEvent) {
     if (event.key === "Escape" && open) { event.stopPropagation(); close(true); }
   }
   return <span ref={wrapper} className="hl-wrap" onKeyDown={keydown}
-    onMouseEnter={() => { if (drawer || open) return; clear(); timer.current = setTimeout(() => setOpen(true), HOVER_DELAY); }}
+    onMouseEnter={(event) => { if (drawer || open || (event.buttons & 1)) return; pressed.current = false; clear(); timer.current = setTimeout(() => { if (!pressed.current) setOpen(true); }, HOVER_DELAY); }}
     onMouseLeave={() => { clear(); if (!pinned) setOpen(false); }}>
     <button ref={button} type="button" className={`hl hl-${kind}`} data-start={start} data-end={end} title={COLOR_NAMES[kind]}
-      aria-expanded={open} onClick={() => { clear(); if (pinned) close(); else { setOpen(true); setPinned(true); } }}>{children}</button>
+      aria-expanded={open} onClick={() => { clear(); if (pinned) close(); else if (!window.getSelection()?.isCollapsed && window.getSelection()?.toString()) setOpen(false); else { setOpen(true); setPinned(true); } }}>{children}</button>
     {open && <HighlightCard word={children} kind={kind} source={source} drawer={drawer} history={history}
       onRecolor={onRecolor && ((action) => { onRecolor(action); close(); })} onClose={() => close(true)} />}
   </span>;
@@ -73,7 +91,7 @@ export function HighlightCard({ word, kind, source, drawer, history, onRecolor, 
     catch (e) { setError(errorText(e)); setState("idle"); }
   }
   const body: ReactNode = <>
-    <p className="hl-card-word">「{word}」</p>
+    <p className="hl-card-word">{word}</p>
     <p>顏色：<span className={`hl-swatch hl-${kind}`}>{COLOR_NAMES[kind]}</span></p>
     <p>來源：{SOURCE_NAMES[source]}</p>
     {credential && <p role="note">憑證不可放行</p>}
