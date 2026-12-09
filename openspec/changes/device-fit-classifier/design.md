@@ -1,6 +1,6 @@
-# 設計：本機分類模型貼合裝置 v0.1
+# 設計：本機分類模型貼合裝置 v0.2
 
-版本：v0.1（與 proposal、specs、tasks 同版）　知識時點：2026-12-09
+版本：v0.2（與 proposal、specs、tasks、contract-delta 同版）　知識時點：2026-12-09
 
 ## Context
 
@@ -57,10 +57,10 @@ ZH28 4b: HIGH_RISK 1.7b: SAFE
 
 ### D1 分類上下文 8192、塊長 1500
 
-`ollama_client.py` 新增 `CLASSIFIER_NUM_CTX = 8192`，`structured()` 的 `num_ctx` 與截斷線 `CLASSIFIER_NUM_CTX - 1024` 皆由它推導；`risk.py` 新增 `CHUNK = 1500`、`OVERLAP = 200`，`chunks()`／`chunk_ranges()` 改用 `range(0, max(1, len(text) - OVERLAP), CHUNK - OVERLAP)`。總長上限 12000（`risk.py:115`）不變。上界：1500×4＋565＝6565＜7168。偵測器開銷 ≤273，小於分類器，同上界成立。
+`ollama_client.py` 新增 `CLASSIFIER_NUM_CTX = 8192`，`structured()` 的 `num_ctx` 與截斷線 `CLASSIFIER_NUM_CTX - 1024` 皆由它推導；`risk.py` 新增 `CHUNK = 1500`、`OVERLAP = 200`，`chunks()`／`chunk_ranges()` 改用 `range(0, max(1, len(text) - OVERLAP), CHUNK - OVERLAP)`。總長上限 12000（`risk.py:115`）不變。上界：1500×4＋571＝6571＜7168（提示詞開銷含隨機標記，4b／1.7b 實測 555～571，取最大）。偵測器開銷 ≤273，同上界成立。
 
 - 不採 4096：塊長須降到約 600（(4096−1024−565)/4≈626），12000 碼位變 20 塊×2 次呼叫，長訊息延遲翻四倍。
-- 證偽欄｜可證偽：單元測試以 fake transport 回 `prompt_eval_count=7168` ⇒ `CLASSIFIER_TRUNCATED`、`7167` ⇒ 正常判定；`git grep -n "16384" -- services/gateway/src ops/dev.py` 只剩本機回答長上下文一處。真棧：最壞 1500 個 4 位元組碼位實得 `prompt_eval_count`（實作輪探針實錄；提案期實測 1500 emoji 為 2064，遠低於 7168）。
+- 證偽欄｜可證偽：單元測試以 fake transport 回 `prompt_eval_count=7168` ⇒ `CLASSIFIER_TRUNCATED`、`7167` ⇒ 正常判定；`git grep -n "16384" -- services/gateway/src ops/dev.py` 只剩本機回答長上下文一處。真棧：實作輪以 1500 個分詞器無合併的 4 位元組碼位（補充私用區 U+10FFFD 起、tag 字元 U+E0001 起各一組）量 `prompt_eval_count`，各跑 3 次記最大值（紅隊 m4：提案期的 U+1F600 在 Qwen 分詞器約 1 碼位 1 token，2064 不是最壞值）。
 
 ### D2 `keep_alive` 改 `"10m"`
 
@@ -69,26 +69,40 @@ ZH28 4b: HIGH_RISK 1.7b: SAFE
 - 證偽欄｜可證偽：`git grep -n '"keep_alive": -1' -- services/gateway/src ops` 零命中；fake transport 模擬重新載入逾時 ⇒ `HIGH_RISK`、雲端 0 次（沿用既有 fail-closed 負例的夾具）。
 - 冷載風險（屬取捨）：首次自硬碟冷讀可能超過 30 秒（1.7b 實測 42 秒）而判高危；使用者可覆寫。`make dev` 起棧時已預載，故僅在閒置卸載後且作業系統檔案快取被逐出時發生。
 
-### D3 本機回答依長度選上下文
+### D3 本機回答：8192＋溢出提示，長輸入才 16384
 
-`answer()` 以 `len(system or "") + len(message)` 判：≤3000 ⇒ 8192，否則 16384（常數 `LOCAL_LONG_NUM_CTX`）。實測切換為替換重載（`ps_after_answer_16384` 只一份），每次 7～9 秒。3000 碼位門檻依實測中文約 1 token／碼位（`zh3000` 2952 含提示詞）、emoji 約 1.2，於 8192 內留 ≥4000 token 給輸出。
+`answer()`：`len(system or "") + len(message) ≤ 3000` ⇒ `num_ctx` 8192（與分類同，不重載），否則 16384（`LOCAL_LONG_NUM_CTX`）。不設 `num_predict`（維持負責人先前裁定，見 proposal 未決 1）。回應的 `prompt_eval_count + eval_count ≥ num_ctx` 視為生成溢出（Ollama 會擠掉前文續寫），回答尾端附固定一行「（本機回答超過上下文長度，後段可能偏離原題；請縮短問題後重試）」；不改等級、路由，不出境。
 
-- 不採「一律 16384」：每則本機回答前後各重載一次（實測 8.75＋7.38 秒）。不採「一律 8192」：12000 碼位本機輸入會被 Ollama 靜默截斷。
-- 證偽欄｜可證偽：單元測試斷言 2999／3001 碼位的請求 `num_ctx`；真棧探針 `ps_after_answer_16384` 只一份模型。
+- 探針（`probes/ollama_answer_budget_probe.py`，結果 `probes/results/2026-12-09-ollama-answer-budget.txt`；以下為原樣節錄，`...` 處省略欄位，全文見結果檔）：
+
+```
+{"model": "qwen3:4b", "num_ctx": 8192, "seconds": 97.5, "done_reason": "stop", "prompt_eval_count": 57, "eval_count": 7266, ... "content_tail": "...總共有 78 個質數。  
+答案：78"}
+{"model": "qwen3:4b", "num_ctx": 16384, "seconds": 68.9, "done_reason": "stop", "prompt_eval_count": 57, "eval_count": 4691, ...}
+{"model": "qwen3:1.7b", "num_ctx": 8192, "seconds": 18.0, "done_reason": "stop", "prompt_eval_count": 57, "eval_count": 2069, ...}
+{"model": "qwen3:1.7b", "num_ctx": 16384, "seconds": 14.5, "done_reason": "stop", "prompt_eval_count": 57, "eval_count": 1835, ...}
+{"model": "qwen3:4b", "num_ctx": 2048, "seconds": 91.5, "done_reason": "stop", "prompt_eval_count": 57, "eval_count": 7119, ... "content_tail": "*精確機率**：21/125（或 0.168）..."}
+```
+
+  題目為「列出 1～400 的質數並計數」。2048 案 `57＋7119 ≫ 2048`：題目被擠出，回答偏到「1000 以內質數機率」，`done_reason` 仍 `stop`——溢出無原生訊號，只能以計數推斷。8192 案 4b 用掉 7323／8192。
+- 3000 碼位門檻屬取捨（紅隊 m6）：依典型編碼（中文約 1 token／碼位）推定；最壞編碼下 3000 碼位可達 12000 token 而溢出，此時由溢出提示兜底；內容留在本機、不出境。
+- 不採「一律 16384」：每則本機回答前後各重載一次（`ollama_ctx_switch_probe`：8.75＋7.38 秒）。
+- 證偽欄｜可證偽：單元測試斷言 2999／3001 碼位的 `num_ctx`；fake transport 回 `prompt_eval_count＋eval_count＝num_ctx` ⇒ 回答尾端有提示、`num_ctx−1` ⇒ 無；真棧以本探針 2048 案重現溢出即附提示。
 
 ### D4 起棧前裝置適配（`ops/device_fit.py`）
 
-流程（`ops/dev.py` 的 `Bootstrap.prepare()` 於模型存在性檢查前呼叫）：
-1. 讀顯卡：`nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits`；不可用時以 `name="cpu"`、`total=None` 表示，VRAM 條件略過、只看延遲。
-2. 候選＝偏好序 `("qwen3:8b", "qwen3:4b", "qwen3:1.7b")` 與 `/api/tags` 的交集，取各自 digest。
-3. 快取鍵＝`{gpu_name, total_mib, {model: digest}}`；`.tmp/device-fit.json` 鍵相同即採用，不量。
-4. 量測每個候選：`/api/generate` 空 prompt 載入（`keep_alive: "10m"`、`num_ctx: 8192`）→ `/api/ps` 取 `size_vram` → 以 `build_request()` 對 3 則固定合成樣本各分類一次取熱機中位數 → `keep_alive: 0` 卸載。
-5. 推薦：偏好序中第一個「`size_vram ≤ total × ratio`（ratio 預設 0.4，`HYBRID_DEVICE_FIT_VRAM_RATIO` 覆寫，限 0.1～0.9）且熱機中位數 ≤ 2.0 秒」者；皆不符 ⇒ 已安裝中 `size_vram` 最小者並印「此裝置可能偏慢」。
-6. 模型選擇：`"ollama_classifier_model" in settings.model_fields_set` 為真（環境變數或 `.env` 明示）⇒ 照用，超出預算印提示；否則把推薦值寫入 gateway 子程序環境 `HYBRID_OLLAMA_CLASSIFIER_MODEL`，並印「依裝置推薦使用 X（VRAM a GiB／熱機 b 秒）；準確度可能低於較大模型，被擋下的訊息仍可由你決定處置」。
-7. 無任何候選已安裝 ⇒ 不推薦，沿用既有流程（下載設定的模型）。
+`Bootstrap.prepare()` 的順序（v0.2 依評審架構 M1、紅隊 M2 寫死）：
+1. `/api/version`（必要時起隔離 Ollama）→ `/api/status` 確認雲端停用（既有）。
+2. 讀顯卡：`nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits`；不可用時 `name="cpu"`、`total=None`，「放得下」條件略過、只看延遲。
+3. 候選＝偏好序 `("qwen3:8b", "qwen3:4b", "qwen3:1.7b")` 與 `/api/tags` 的交集；每個候選先過既有本地 GGUF 檢查（抽成 `local_gguf(metadata)` 與既有預載前檢查共用），不過即剔除。
+4. 量測（快取未命中時）：`/api/generate` 空 prompt 載入（`keep_alive: "10m"`、`num_ctx: 8192`，逾時 180 秒）→ `/api/ps` 取該模型 `size`、`size_vram` → 以 `build_request()` 對 3 則固定合成樣本各分類一次取熱機中位數 → `keep_alive: 0` 卸載。任一步失敗、逾時或 `/api/ps` 查無 ⇒ 剔除該候選。
+5. 推薦：比例 `r` 讀 `<data_dir>/settings/device-fit.json`（D6），缺檔或不合法為 0.4。「放得下」＝`size_vram == size` 且 `size ≤ total_mib × r`。推薦偏好序中第一個「放得下且熱機中位數 ≤ 2.0 秒」者；皆不符 ⇒ `size` 最小者並印「此裝置可能偏慢」；全部剔除 ⇒ 不推薦。
+6. 選定：`"ollama_classifier_model" in settings.model_fields_set`（環境變數或 `.env` 明示）⇒ 照用，不放得下時印提示；否則以推薦值（無推薦則沿用設定）。`settings = settings.model_copy(update={"ollama_classifier_model": 選定})`，之後的模型存在性檢查、`pull()`（只在明示模型未安裝時可能發生）、預載、`verify_classifier`、`GatewayReloader`、`development_env` 一律讀這份；`development_env` 明寫 `HYBRID_OLLAMA_CLASSIFIER_MODEL`，重啟沿用。
+7. 印出：「依裝置推薦使用 X（VRAM a GiB／熱機 b 秒，預算比例 r）；準確度可能低於較大模型，被擋下的訊息仍可由你決定處置」。
+8. 快取：`.tmp/device-fit.json` 只存量測值，鍵＝`{gpu_name, total_mib, {model: digest}}`；推薦每次以當下比例重算（紅隊 m5）。
 
-- 證偽欄｜可證偽：`ops/tests/test_device_fit.py` 以 fake transport＋假 `nvidia-smi` 輸出斷言：(a) 8 GB、4b 3.61／1.7b 2.09 ⇒ 推薦 1.7b；(b) 明示 4b ⇒ 子程序環境為 4b 且印提示；(c) 只裝 1.7b ⇒ 無 `/api/pull`；(d) 快取鍵相同 ⇒ 零次 `/api/generate`；(e) digest 變 ⇒ 重量。
-- 40% 與 2 秒門檻：屬取捨，理由見 proposal 未決 2；8 GB 卡下 1.7b 入選、4b 落選，與負責人回報「4b 常駐即卡」一致。
+- 證偽欄｜可證偽：`ops/tests/test_device_fit.py` 以 fake transport＋假 `nvidia-smi` 斷言：(a) 8151 MiB、r=0.4、4b size 3697／1.7b 2140 ⇒ 推薦 1.7b；(b) 明示 4b ⇒ 預載與子程序環境皆 4b、印提示；(c) 只裝 1.7b、未明示 ⇒ 全程零次 `/api/pull`，預載與子程序環境皆 1.7b；(d) 快取鍵相同 ⇒ 零次量測載入，r 改 0.6 ⇒ 推薦隨之重算；(e) digest 變 ⇒ 重量；(f) `size_vram < size` ⇒ 不算放得下；(g) `remote_host` 候選 ⇒ 不載入、不推薦；(h) 單一候選載入逾時 ⇒ 剔除、其餘照常；全部失敗 ⇒ 沿用設定；(i) `GatewayReloader` 重啟後環境仍為選定模型。
+- 40% 與 2 秒：屬取捨，理由＝筆電顯卡同時供桌面、瀏覽器、編輯器；負責人回報卡頓時為 4b＠16384（4.75 GiB），4b＠8192（3.61 GiB）是否仍卡未實測（架構外包檢查），比例改由設定頁調整（D6），使用者覺得不卡可調高改用 4b。`qwen3:8b` 未量測，其模型檔即 5.2 GB（`ollama list`）＞ 8151×0.4＝3260 MiB，於 8 GB 卡必不入選。
 
 ### D5 推薦不進 gateway
 
@@ -96,9 +110,29 @@ gateway 只讀設定；裝置量測、`nvidia-smi` 呼叫與快取只在 `ops/`�
 
 - 證偽欄｜可證偽：`git grep -n "nvidia-smi\|device_fit" -- services/gateway/src` 零命中；架構測試 `services/gateway/tests/test_architecture.py` 加一條。
 
+### D6 顯卡預算比例進設定頁（負責人 2026-12-09 裁）
+
+新增 `GET`／`PUT /v1/device-fit`（契約差異見 `contract-delta.md`，待批）；gateway 新模組 `device_fit_setting.py` 照 `runtime_settings.py` 的原子置換與同源守衛寫 `<data_dir>/settings/device-fit.json`（`{"version":1,"value":0.4}`）；`ops/device_fit.py` 只讀此檔，不 import gateway 的寫入路徑。不設環境變數覆寫（v0.1 的 `HYBRID_DEVICE_FIT_VRAM_RATIO` 撤回）。此值不屬安全設定：讀不出時以 0.4 生效並標 `FALLBACK`，不改判定與路由。前端設定頁新增「本機模型」區：目前分類模型、比例滑桿（10%～90%，每格 5%）、儲存後提示「下次 make dev 起服務時生效」。
+
+- 證偽欄｜可證偽：`services/gateway/tests/test_device_fit_setting.py`（寫入後重啟仍生效、0.95／0.33 回 422 且檔不變、損毀檔回 0.4／FALLBACK、外來 Origin 與非 JSON 拒絕）；`apps/web/src/SettingsPage.test.tsx`（儲存成功顯示生效提示、失敗回伺服器值）；架構測試：`risk.py`、`egress.py`、`app.py` 的路由路徑不讀 `device-fit.json`。
+
+## v0.2 返修對照
+
+| 發現 | 通道 | 處置 | 落點 |
+|---|---|---|---|
+| 推薦值只進子程序環境，預載、驗證、下載、重啟仍讀原設定 | 架構 M1、紅隊 M2 | 寫死順序與單一設定物件 | D4 第 1、3、6 步；dev-fullstack spec 首段與「只裝小模型不下載」 |
+| 本機回答 8192 等於隱性生成上限，未探針；推薦模型也成本機回答模型 | 架構 M2 | 補探針；溢出偵測與提示；本機回答品質揭露 | D3；proposal「已裁」第 2 條、未決 1 |
+| spec 與現行「超長輸入不得繞過判定」重疊 | 架構 m1 | 改 MODIFIED；proposal 能力清單改正 | specs/risk-classification；proposal Capabilities |
+| 1.7b 已踩 `original_sensitive_safe` 零容忍線，負責人不知情 | 紅隊 M1 | 告知後負責人裁「接受漏判(不能用就沒用)」 | proposal「已裁」第 1 條 |
+| 只比 `size_vram`，部分退 CPU 會誤判放得下；量測失敗未定義；8b 無證據 | 紅隊 M3 | 比 `size` 且要求 `size_vram==size`；失敗剔除、全失敗沿用設定；8b 以模型檔大小排除 | D4 第 4、5 步與取捨段 |
+| emoji 非最壞編碼；開銷浮動 | 紅隊 m4 | 換無合併碼位、記最大值；上界改 6571 | D1 |
+| 快取鍵不含比例 | 紅隊 m5 | 快取只存量測值，推薦每次重算 | D4 第 8 步 |
+| 3000 門檻依典型編碼 | 紅隊 m6 | 明記取捨＋溢出提示兜底 | D3 |
+| （負責人追加）比例放進設定頁 | — | 新端點，契約差異待批 | D6、contract-delta.md、specs/device-fit-setting |
+
 ## Risks / Trade-offs
 
-- [小模型漏判使高危以 SAFE 自動出境] → 規則層（憑證、個資、名單）不依模型照擋；推薦訊息明示準確度可能較低；實作輪全量評估貼表，負責人裁（proposal 未決 1）。
+- [小模型漏判使高危以 SAFE 自動出境] → 負責人知情接受（proposal「已裁」）；規則層（憑證、個資、名單）不依模型照擋；推薦訊息明示；實作輪 4b／1.7b 全量評估並表。
 - [首次冷載逾時判高危] → 起棧預載；可覆寫；D2 取捨。
 - [`nvidia-smi` 不在（AMD／Intel／無獨顯）] → 只依延遲推薦；不阻塞起棧。
 - [量測本身佔用起棧時間] → 快取；首次約 3 候選×（載入 3～13 秒＋3 次熱機）。

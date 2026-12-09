@@ -626,22 +626,32 @@ rows:
     狀態: uncovered
     卡: device-fit-classifier
   - id: M-173
-    聲明: 本機回答系統指示與訊息合計 ≤3000 碼位用 num_ctx 8192，超過用 16384
+    聲明: 本機回答系統指示與訊息合計 ≤3000 碼位用 num_ctx 8192，超過用 16384；不設生成上限；prompt_eval_count＋eval_count ≥ num_ctx 時回答尾端附溢出提示、路由不變
     守門: 計畫新增 services/gateway/tests/test_classifier_context.py
     狀態: uncovered
     卡: device-fit-classifier
   - id: M-174
-    聲明: make dev 起棧前量測已安裝候選模型的 VRAM 與熱機延遲並推薦；未明示模型時以推薦值起 gateway，明示時照用並在超出預算時提示；不下載候選
+    聲明: make dev 先確認雲端停用，再對已安裝且通過本地 GGUF 檢查的候選量 size／size_vram／熱機延遲並推薦（size_vram==size 且 size ≤ 顯卡總量×比例）；選定模型取代單一設定物件，預載、驗證、gateway 與重啟皆用之；明示模型照用並提示；不下載候選；量測失敗剔除
     守門: 計畫新增 ops/tests/test_device_fit.py；ops/tests/test_dev.py
     狀態: uncovered
     卡: device-fit-classifier
   - id: M-175
-    聲明: 裝置適配結果依顯卡名稱、總量與候選 digest 快取於 .tmp/device-fit.json，鍵相同不重量、任一變更即重量
+    聲明: 裝置量測值依顯卡名稱、總量與候選 digest 快取於 .tmp/device-fit.json，鍵相同不重量、任一變更即重量；推薦每次以當下比例重算
     守門: 計畫新增 ops/tests/test_device_fit.py
     狀態: uncovered
     卡: device-fit-classifier
   - id: M-176
     聲明: 裝置量測與模型推薦只在 ops/，gateway 原碼不含 nvidia-smi 與 device_fit
     守門: 計畫新增 services/gateway/tests/test_architecture.py
+    狀態: uncovered
+    卡: device-fit-classifier
+  - id: M-177
+    聲明: GET／PUT /v1/device-fit 讀寫顯卡預算比例（0.1～0.9、0.05 倍數），寫入耐久後才回 200、重啟仍生效；非法值 422 不改檔；損毀檔回 0.4／FALLBACK；只收本機同源 JSON；不影響判定與路由
+    守門: 計畫新增 services/gateway/tests/test_device_fit_setting.py
+    狀態: uncovered
+    卡: device-fit-classifier
+  - id: M-178
+    聲明: 設定頁本機模型區顯示分類模型與比例滑桿，儲存成功提示下次 make dev 生效，失敗回伺服器值
+    守門: 計畫新增 apps/web/src/SettingsPage.test.tsx
     狀態: uncovered
     卡: device-fit-classifier
