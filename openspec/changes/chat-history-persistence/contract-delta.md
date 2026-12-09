@@ -43,7 +43,7 @@
 | 413 | CONTEXT_LIMIT | 當則無法以完整 framing 放入限額 |
 | 415 | UNSUPPORTED_MEDIA_TYPE | 變更入口必須 application/json |
 | 422 | 原 ValidationErrorBody | 僅 loc／type，不回 input、msg 或未知欄位名 |
-| 429 | HISTORY_LIMIT | 會話數、輪次、bytes 或 Redis 容量不足；保存／生成前拒絕 |
+| 429 | HISTORY_LIMIT | 會話數、輪次、bytes 或 Redis 容量不足；保存／生成前拒絕，或保存生成結果時（該輪標失敗並釋放會話） |
 | 502 | PROVIDER_ERROR | 不顯示上游原文；此 request_id 記錄 failed，不自動重送 |
 | 503 | HISTORY_UNAVAILABLE、HISTORY_KEY_UNAVAILABLE、HISTORY_CORRUPT、VAULT_UNAVAILABLE | 耐久確認、儲存、密鑰、資料或既有 API vault 故障；不退回無記憶模式 |
 

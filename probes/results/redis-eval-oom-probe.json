@@ -1,0 +1,1 @@
+{"exception": "OutOfMemoryError", "message": "command not allowed when used memory > 'maxmemory'. script: c2a0c867878569edd93f0d00e7f209081e8f154f, on @user_script:1.", "value_after": "old", "redis_version": "7.4.11", "redis_py": "6.4.0", "at": "2026-12-08T17:27:19+00:00"}
