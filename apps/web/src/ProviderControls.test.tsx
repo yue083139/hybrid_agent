@@ -95,6 +95,7 @@ test("會話目標為停用者：送出與歷史輪重送皆停用、提示，�
 test("設定頁可停用供應商與關搜尋，送出完整本體", async () => {
   const fetchMock = stub(() => json(controls()));
   render(<SettingsPage />);
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   const section = within(await screen.findByRole("region", { name: "雲端供應商" }));
   await userEvent.click(await section.findByRole("checkbox", { name: "OpenAI" }));
   await waitFor(() => expect(section.getByRole("checkbox", { name: "OpenAI" })).not.toBeChecked());

@@ -7,7 +7,7 @@
 
 ## 1 驗收（先紅）
 
-- [ ] 1.1 `SettingsPage.test.tsx`：五類分類按鈕、預設第一類、切換後只顯示該類、既有 9 個頂層區塊各屬一類、切換分類後未儲存輸入保留（M-180）
+- [x] 1.1 `SettingsPage.test.tsx`：五類分類按鈕、預設第一類、切換後只顯示該類、既有 9 個頂層區塊各屬一類、切換分類後未儲存輸入保留（M-180）
 - [ ] 1.2 `ConversationInspector.test.tsx`：對話頁與會話頁皆有 `aside aria-label="對話設定"`，含供應商／模型與四項偏好；側欄改送出鍵後設定頁同步、localStorage 只有既有鍵（M-181）
 - [ ] 1.3 `App.test.tsx`／`Conversations.test.tsx`：`classifier_model` 為 `qwen3:1.7b` 時本地預設送 `qwen3:1.7b`；新建會話與切回 Ollama 用它、已存會話照伺服器值、設定回應前本地送出與新增會話停用、讀取失敗回退 `qwen3:4b`、對話頁手改後不被覆蓋、預設模型的讀取整頁只請求一次（「本機處理」既有的另一次 `/v1/settings` 不計入；讀取失敗不自動重試，重新整理才重讀）（M-182）
 - [x] 1.4 `themeContrast.test.ts`：`--link`、`--link-visited` 對 `--panel`／`--group-bg`，`--text`、`--muted`、`--alert-fg`、`--secondary-fg`、`--accent` 對 `--group-bg`，深淺兩套皆 ≥4.5；`App.css` 的 `a`／`a:visited` 取 `var(--link)`／`var(--link-visited)`（M-183）
@@ -20,7 +20,7 @@
 ## 2 實作
 
 - [x] 2.1 `App.css` 新變數與版面規則
-- [ ] 2.2 `SettingsPage` 分類欄與分組面板
+- [x] 2.2 `SettingsPage` 分類欄與分組面板
 - [ ] 2.3 `ConversationInspector` 與 `App`、`Conversations` 版面
 - [ ] 2.4 本地預設模型跟隨 `classifier_model`
 - [ ] 2.5 `RiskDialog` 與 `ChatResult` 卡片精簡

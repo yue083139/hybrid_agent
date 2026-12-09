@@ -52,6 +52,7 @@ test("切回本地後舊模型清單不覆寫", async () => {
 test("OpenAI連線測試只送空POST，不攜金鑰或對話", async () => {
   render(<App />);
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   const group = await screen.findByRole("group", { name: "OpenAI" });
   const input = within(group).getByLabelText("OpenAI API 金鑰");
   vi.mocked(fetch).mockResolvedValueOnce(json({ provider: "openai", configured: true, last4: "0000", updated_at: null }));

@@ -50,7 +50,7 @@ export default function CustomInstructionsSection() {
     catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
-  return <section className="panel" aria-label="自訂指示">
+  return <section className="panel settings-group" aria-label="自訂指示">
     <h2>自訂指示</h2>
     <p className="muted">指示加密保存在本機，每則訊息送出前先判定：安全就附帶、敏感就遮罩後附帶、高危或無法判定就不附帶（雲端與本機回答都不使用）。指示會以系統訊息送給模型，請勿放入機密。</p>
     {!loaded && !error && <p role="status">正在載入自訂指示…</p>}

@@ -21,6 +21,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 async function interfaceSection() {
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "介面" }));
   return screen.getByRole("region", { name: "介面" });
 }
 

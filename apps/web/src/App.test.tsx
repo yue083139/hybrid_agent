@@ -31,6 +31,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 async function openSettings() {
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   return screen.findByRole("group", { name: "OpenAI" });
 }
 async function send(message = "你好") {
@@ -40,9 +41,10 @@ async function send(message = "你好") {
 
 test("顯示高危處置選項與唯讀分類模型", async () => {
   render(<App />);
-  await openSettings();
+  await userEvent.click(screen.getByRole("button", { name: "設定" }));
   expect(await screen.findByRole("radio", { name: "改由本機模型回答" })).toBeChecked();
-  expect(screen.getByText("qwen3:14b", { exact: true })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "模型" }));
+  expect(within(screen.getByRole("region", { name: "本機模型" })).getByText("qwen3:14b", { exact: true })).toBeVisible();
 });
 
 test.each([
@@ -121,6 +123,7 @@ test("畸形末四碼不得回顯金鑰；可刪除已設定金鑰", async () =>
   vi.mocked(fetch).mockImplementation(async (url) => response(url === "/v1/settings" ? settings : { keys: keys.keys.map((k) => k.provider === "openai" ? { ...k, configured: true, last4: key } : k) }));
   render(<App />);
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   expect(await within(screen.getByRole("region", { name: "供應商金鑰" })).findByText("回應格式不符契約，請稍後重試")).toBeInTheDocument();
   expect(document.body.innerHTML).not.toContain(key);
   vi.mocked(fetch).mockImplementation(async (url) => response(url === "/v1/settings" ? settings : { keys: keys.keys.map((k) => k.provider === "openai" ? { ...k, configured: true, last4: "0000" } : k) }));

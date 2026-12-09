@@ -85,6 +85,7 @@ test.each(["gemini", "anthropic"] as const)("%s未設金鑰可重新載入模型
 test.each(["gemini", "anthropic"] as const)("%s金鑰清空與空body連線測試", async (provider) => {
   render(<App />);
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   const group = await screen.findByRole("group", { name: names[provider] });
   const input = within(group).getByLabelText(`${names[provider]} API 金鑰`);
   vi.mocked(fetch).mockResolvedValueOnce(json({ provider, configured: true, last4: "0000", updated_at: null }));
@@ -103,12 +104,14 @@ test("離開設定頁後舊連線不影響新的金鑰表單", async () => {
   vi.mocked(fetch).mockImplementation(async (path) => json(path === "/v1/settings" ? { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" } : { keys: keys.keys.map((k) => ({ ...k, configured: true, last4: "0000" })) }));
   render(<App />);
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   let resolve!: (value: Response) => void;
   const group = await screen.findByRole("group", { name: "Gemini" });
   vi.mocked(fetch).mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
   await userEvent.click(within(group).getByRole("button", { name: "測試連線" }));
   await userEvent.click(screen.getByRole("button", { name: "臨時對話" }));
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   await screen.findByRole("group", { name: "Gemini" });
   await act(async () => resolve(json({ provider: "gemini", connected: true })));
   expect(screen.queryByText("Gemini 連線成功")).not.toBeInTheDocument();

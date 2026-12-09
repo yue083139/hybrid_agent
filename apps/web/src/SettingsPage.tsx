@@ -67,7 +67,7 @@ function ProviderControlsSection() {
     setBusy(false);
   }
   const loaded = controls && !failed ? controls : null;
-  return <section className="panel" aria-label="雲端供應商">
+  return <section className="panel settings-group" aria-label="雲端供應商">
     <h2>雲端供應商</h2>
     {failed && <p role="alert">{UNAVAILABLE_HINT}；重新儲存一次即可恢復</p>}
     {!controls && <p role="status">正在讀取供應商設定…</p>}
@@ -86,7 +86,7 @@ function ProviderControlsSection() {
 
 function DisplaySection() {
   const [alpha, setAlpha] = useState(readHighlightAlpha);
-  return <section className="panel" aria-label="顯示">
+  return <section className="panel settings-group" aria-label="顯示">
     <h2>顯示</h2>
     <label>標示濃淡 <output>{alpha}%</output>
       <input type="range" min={MIN_ALPHA} max={MAX_ALPHA} step={1} value={alpha} aria-label="標示濃淡"
@@ -122,7 +122,7 @@ function RulesSection() {
     catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
-  return <section className="panel" aria-label="出境名單">
+  return <section className="panel settings-group" aria-label="出境名單">
     <h2>出境名單</h2>
     <p className="muted">名單加密保存在本機、全域生效。黑名單：命中即判高危；遮罩名單：命中片段以占位符出境；白名單：命中片段不送偵測（憑證除外）。</p>
     {!rules && !error && <p role="status">正在載入名單…</p>}
@@ -150,7 +150,7 @@ const TOGGLES: [keyof Pick<UiPreferences, "thinkingOpen" | "autoScroll" | "codeW
 
 function InterfaceSection() {
   const [preferences, update] = useUiPreferences();
-  return <section className="panel" aria-label="介面">
+  return <section className="panel settings-group" aria-label="介面">
     <h2>介面</h2>
     <p className="muted">只存在這個瀏覽器，立即生效；不含對話內容與金鑰。</p>
     <div className="preference-grid">
@@ -215,7 +215,7 @@ function LocalModelSection({ settings }: { settings: Settings | null }) {
     } catch (e) { setPercent(Math.round(server.vram_budget_ratio * 100)); setError(errorText(e)); }
     finally { setBusy(false); }
   }
-  return <section className="panel" aria-label="本機模型">
+  return <section className="panel settings-group" aria-label="本機模型">
     <h2>本機模型</h2>
     {settings && <dl><dt>分類模型</dt><dd>{settings.classifier_model}</dd></dl>}
     <p className="muted">make dev 起服務前會量測本機已安裝的分類模型，推薦能完全放進顯卡且不超過下列比例的模型；較小的模型較快，但準確度可能較低。</p>
@@ -233,7 +233,12 @@ function LocalModelSection({ settings }: { settings: Settings | null }) {
   </section>;
 }
 
+// workspace-sidebars 決策 1：左側分類欄＋右側單一分類；非目前分類以 hidden 保留掛載，未儲存輸入不丟。
+const SETTINGS_CATEGORIES = [["risk", "風險與出境"], ["model", "模型"], ["cloud", "雲端"], ["interface", "介面"], ["data", "資料"]] as const;
+type SettingsCategory = typeof SETTINGS_CATEGORIES[number][0];
+
 export default function SettingsPage() {
+  const [category, setCategory] = useState<SettingsCategory>(SETTINGS_CATEGORIES[0][0]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [keys, setKeys] = useState<KeyStatus[] | null>(null);
   const [settingsError, setSettingsError] = useState("");
@@ -250,17 +255,27 @@ export default function SettingsPage() {
     void request("/v1/keys").then(parseKeys).then((s) => { if (active) { setKeys(s); setKeysError(""); } }).catch((e: unknown) => { if (active) setKeysError(errorText(e)); });
     return () => { active = false; };
   }, [reloadKeys]);
-  return <>
-    <section className="panel" aria-label="風險處置">
+  return <div className="settings-layout">
+    <nav className="settings-nav panel" aria-label="設定分類">
+      {SETTINGS_CATEGORIES.map(([id, label]) => <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)}>{label}</button>)}
+    </nav>
+    <div className="settings-content">
+    <div hidden={category !== "risk"}>
+    <section className="panel settings-group" aria-label="風險處置">
       <h2>風險處置</h2>
       {settings && <RiskActionForm settings={settings} onSaved={setSettings} />}
       {!settings && !settingsError && <p role="status">正在載入設定…</p>}
       {settingsError && <><p role="alert">{settingsError}</p><button type="button" onClick={() => setReloadSettings((n) => n + 1)}>重新載入設定</button></>}
     </section>
+    <RulesSection />
+    </div>
+    <div hidden={category !== "model"}>
     <LocalModelSection settings={settings} />
-    <InterfaceSection />
+    <CustomInstructionsSection />
+    </div>
+    <div hidden={category !== "cloud"}>
     <ProviderControlsSection />
-    <section aria-label="供應商金鑰">
+    <section className="panel settings-group" aria-label="供應商金鑰">
       <h2>供應商金鑰</h2>
       <p className="muted">金鑰送出後立即清空；只顯示 gateway 回傳的末四碼。</p>
       <details><summary>本機安全儲存設定</summary><p>API 金鑰以密文保存在本機，主密鑰由作業系統保管；服務重開後沿用原資料。</p><p>首次設定請先停止所有本機 gateway，確認會話 Redis 已啟動，再於專案目錄執行：</p><pre>uv run --project services/gateway python -m hybrid_gateway.storage_ops init</pre><p>已有舊金鑰庫時，先依 docs/secure-storage-operations.md 顯式移轉。金鑰不可用時保留原資料，不要刪除 OS 憑證或改存瀏覽器。</p></details>
@@ -268,9 +283,14 @@ export default function SettingsPage() {
       {keysError && <><p role="alert">{keysError}</p><button type="button" onClick={() => setReloadKeys((n) => n + 1)}>重新載入金鑰狀態</button></>}
       <div className="keys-grid">{keys && PROVIDERS.map((p) => <KeyForm key={`${reloadKeys}-${p}`} status={keys.find((k) => k.provider === p)!} />)}</div>
     </section>
-    <CustomInstructionsSection />
+    </div>
+    <div hidden={category !== "interface"}>
+    <InterfaceSection />
     <DisplaySection />
-    <RulesSection />
+    </div>
+    <div hidden={category !== "data"}>
     <DataControls />
-  </>;
+    </div>
+    </div>
+  </div>;
 }

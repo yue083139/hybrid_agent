@@ -129,7 +129,7 @@ export default function DataControls() {
     void request("/v1/conversations/retention").then(parseRetention).then((r) => { if (active) { setRetention(r); setError(""); } }).catch((e: unknown) => { if (active) setError(errorText(e)); });
     return () => { active = false; };
   }, [reload]);
-  return <section className="panel" aria-label="資料控制">
+  return <section className="panel settings-group" aria-label="資料控制">
     <h2>資料控制</h2>
     {retention && <RetentionForm retention={retention} onSaved={setRetention} />}
     {!retention && !error && <p role="status">正在載入保留期限…</p>}
