@@ -27,6 +27,7 @@ from hybrid_gateway.egress import DispatchFailure, answers_locally, dispatch
 from hybrid_gateway.history import ConversationStore
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_key import acquire_history_key
+from hybrid_gateway.provider_controls import audit_refusal
 from hybrid_gateway.risk import OverrideRejected
 
 router = APIRouter(prefix="/v1/conversations")
@@ -153,12 +154,13 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                 raise
             await store.start(conversation_id, work.token)
             started = True
+            request_id = secrets.token_hex(8)
             if prepared.overridden:
                 # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
                 # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
                 logging.getLogger("hybrid_gateway.request").info(
                     "id=%s override=true mode=%s original_reason=%s categories=%s route=%s",
-                    secrets.token_hex(8),
+                    request_id,
                     body.override.mode,
                     prepared.original_reason,
                     ",".join(prepared.decision.result.categories),
@@ -173,6 +175,7 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                         body.target,
                         request.app.state.ollama,
                         vault=request.app.state.vault,
+                        controls=request.app.state.provider_controls,
                     )
 
                 if answers_locally(prepared.decision.result, body.target):
@@ -181,6 +184,7 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                 else:
                     result = await generate()
             except DispatchFailure as error:
+                audit_refusal(request_id, error.code, body.target.provider)
                 await store.fail(conversation_id, work.token, error.code)
                 raise HistoryError(error.code) from None
             except HistoryError as error:

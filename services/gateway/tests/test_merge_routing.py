@@ -2,6 +2,7 @@ import asyncio
 import json
 
 import pytest
+from controls_helpers import ALLOW
 
 from hybrid_gateway.models import Target
 from hybrid_gateway.ollama_client import LocalAnswer
@@ -91,13 +92,17 @@ def test_masked_cloud_restore_and_block_policy(monkeypatch):
     local = FakeLocal()
     decision = asyncio.run(classify("synthetic@example.test", local, "LOCAL"))
     result = asyncio.run(
-        egress.dispatch(decision, "synthetic@example.test", Target(provider="openai", model="m"), local)
+        egress.dispatch(
+            decision, "synthetic@example.test", Target(provider="openai", model="m"), local, controls=ALLOW
+        )
     )
     assert calls == ["〔遮罩_1〕"] and result.answer == "synthetic@example.test"
     # 使用者自選本地模型時一律本地回答，不受 BLOCK 設定影響（override-three-choices D4）。
     for provider, route in (("openai", "BLOCK"), ("ollama", "LOCAL")):
         decision = asyncio.run(classify("password: " + "0" * 20, local, "BLOCK"))
-        result = asyncio.run(egress.dispatch(decision, "私密", Target(provider=provider, model="m"), local))
+        result = asyncio.run(
+            egress.dispatch(decision, "私密", Target(provider=provider, model="m"), local, controls=ALLOW)
+        )
         assert result.route == route and (result.answer is None) == (route == "BLOCK")
     assert len(calls) == 1
 

@@ -15,6 +15,7 @@ from hybrid_gateway.api.conversations import router as conversations_router
 from hybrid_gateway.api.data_controls import router as data_controls_router
 from hybrid_gateway.api.keys import KeyMediaGuard
 from hybrid_gateway.api.keys import router as keys_router
+from hybrid_gateway.api.provider_controls import router as provider_controls_router
 from hybrid_gateway.api.rules import load_rules
 from hybrid_gateway.api.rules import router as rules_router
 from hybrid_gateway.api.settings import router as settings_router
@@ -36,6 +37,7 @@ from hybrid_gateway.models import (
     ProviderModels,
 )
 from hybrid_gateway.ollama_client import OllamaClient
+from hybrid_gateway.provider_controls import ProviderControls, audit_refusal
 from hybrid_gateway.risk import OverrideRejected, apply_override, classify
 from hybrid_gateway.runtime_settings import RiskActionSetting
 from hybrid_gateway.storage_lock import LifecycleLock
@@ -80,6 +82,7 @@ def create_app(
             app.state.vault = None
             settings_folder = None
         app.state.risk_action.load(settings_folder)
+        app.state.provider_controls.load(settings_folder)
         if app.state.vault is None and app.state.storage_available:
             try:
                 if not settings.vault_path.is_file():
@@ -118,6 +121,7 @@ def create_app(
     app.state.ollama = ollama
     app.state.settings = settings
     app.state.risk_action = RiskActionSetting(settings)
+    app.state.provider_controls = ProviderControls()
     app.state.vault = vault
     app.state.history = history
     app.state.sweeper = Sweeper()
@@ -131,6 +135,7 @@ def create_app(
     app.include_router(keys_router)
     app.include_router(rules_router)
     app.include_router(settings_router)
+    app.include_router(provider_controls_router)
     # 資料控制的固定路徑須先於 /{conversation_id}，否則 GET /retention 會被當成會話 ID 驗證。
     app.include_router(data_controls_router)
     app.include_router(conversations_router)
@@ -149,9 +154,18 @@ def create_app(
     async def dispatch_failure(request, error):
         return JSONResponse({"code": error.code}, status_code=error.status)
 
+    async def metadata(provider):
+        try:
+            return await provider_metadata(
+                provider, vault=app.state.vault, controls=app.state.provider_controls
+            )
+        except DispatchFailure as error:
+            audit_refusal(secrets.token_hex(8), error.code, provider)
+            raise
+
     @app.get("/v1/providers/{provider}/models", response_model=ProviderModels)
     async def provider_models(provider: CloudProvider, response: Response):
-        models = await provider_metadata(provider, vault=app.state.vault)
+        models = await metadata(provider)
         response.headers["Cache-Control"] = "no-store"
         return ProviderModels(provider=provider, models=models)
 
@@ -159,7 +173,7 @@ def create_app(
     async def provider_test(provider: CloudProvider, request: Request, response: Response):
         if await request.body():
             return JSONResponse({"detail": [{"loc": ["body"], "type": "extra_forbidden"}]}, status_code=422)
-        await provider_metadata(provider, vault=app.state.vault)
+        await metadata(provider)
         response.headers["Cache-Control"] = "no-store"
         return ProviderConnection(provider=provider, connected=True)
 
@@ -208,8 +222,17 @@ def create_app(
                 decision.result.route,
             )
         try:
-            result = await dispatch(decision, body.message, body.target, ollama, vault=app.state.vault)
+            result = await dispatch(
+                decision,
+                body.message,
+                body.target,
+                ollama,
+                vault=app.state.vault,
+                controls=app.state.provider_controls,
+            )
         except DispatchFailure as e:
+            # 與覆寫稽核行共用請求 id：覆寫後遇停用時，稽核記下實際的拒絕結果。
+            audit_refusal(request_id, e.code, body.target.provider)
             return JSONResponse({"code": e.code}, status_code=e.status)
         log.info(
             "id=%s level=%s categories=%s reason_code=%s route=%s",

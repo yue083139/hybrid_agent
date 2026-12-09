@@ -169,3 +169,115 @@ def test_data_control_import_mutations(tmp_path, name, source):
         (tmp_path / other).write_text("", encoding="utf-8")
     (tmp_path / name).write_text(source, encoding="utf-8")
     assert data_control_violations(tmp_path) != []
+
+
+ADAPTERS = {"call_provider", "list_provider_models", "probe_provider_capabilities"}
+
+
+def control_gate_violations(source: str):
+    """provider-controls D1：呼叫轉接器的函式第一句須為
+    snapshot = require_enabled(controls, <實際 provider>)。"""
+    found = []
+    for fn in ast.walk(ast.parse(source)):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        calls = [
+            node
+            for node in ast.walk(fn)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ADAPTERS
+        ]
+        if not calls:
+            continue
+        body = (
+            fn.body[1:]
+            if fn.body and isinstance(fn.body[0], ast.Expr) and isinstance(fn.body[0].value, ast.Constant)
+            else fn.body
+        )
+        params = [a.arg for a in fn.args.args]
+        expected = (
+            "Name(id='provider', ctx=Load())"
+            if "provider" in params
+            else ("Attribute(value=Name(id='target', ctx=Load()), attr='provider', ctx=Load())")
+        )
+        first = body[0] if body else None
+        gate = first.value if isinstance(first, ast.Assign) else None
+        if not (
+            isinstance(first, ast.Assign)
+            and [ast.dump(t) for t in first.targets] == ["Name(id='snapshot', ctx=Store())"]
+            and isinstance(gate, ast.Call)
+            and isinstance(gate.func, ast.Name)
+            and gate.func.id == "require_enabled"
+            and len(gate.args) == 2
+            and ast.dump(gate.args[0]) == "Name(id='controls', ctx=Load())"
+            and ast.dump(gate.args[1]) == expected
+        ):
+            found.append((fn.name, "first-statement"))
+        if any(ast.dump(call.args[0]) != expected for call in calls if call.args):
+            found.append((fn.name, "adapter-provider"))
+        kwonly = [a.arg for a in fn.args.kwonlyargs]
+        defaults = dict(zip(kwonly, fn.args.kw_defaults, strict=True))
+        if "controls" not in kwonly or defaults["controls"] is not None:
+            found.append((fn.name, "controls-required"))
+        if any(
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "snapshot"
+            for node in ast.walk(fn)
+        ):
+            found.append((fn.name, "second-snapshot"))
+    return found
+
+
+def test_egress_entries_gate_on_provider_controls():
+    source = (Path(__file__).resolve().parents[1] / "src" / "hybrid_gateway" / "egress.py").read_text(
+        encoding="utf-8"
+    )
+    assert control_gate_violations(source) == []
+    gated = {fn.name for fn in ast.walk(ast.parse(source)) if isinstance(fn, ast.AsyncFunctionDef)}
+    assert {"dispatch", "provider_metadata", "probe_capabilities"} <= gated
+
+
+GOOD_GATE = '''
+async def provider_metadata(provider, *, vault=None, controls):
+    """說明"""
+    snapshot = require_enabled(controls, provider)
+    return await list_provider_models(provider, secret)
+
+
+async def dispatch(decision, original, target, client, *, vault=None, controls):
+    snapshot = require_enabled(controls, target.provider)
+    return await call_provider(target.provider, original, secret, web_search=snapshot.web_search)
+'''
+
+
+@pytest.mark.parametrize(
+    "old, new, kind",
+    [
+        ("    snapshot = require_enabled(controls, provider)\n", "", "first-statement"),
+        ('vault=None, controls):\n    """', 'vault=None, controls=None):\n    """', "controls-required"),
+        (
+            "    snapshot = require_enabled(controls, provider)\n",
+            "    if False:\n        snapshot = require_enabled(controls, provider)\n",
+            "first-statement",
+        ),
+        (
+            "snapshot = require_enabled(controls, target.provider)",
+            'snapshot = require_enabled(controls, "openai")',
+            "first-statement",
+        ),
+        (
+            "return await call_provider(target.provider,",
+            'return await call_provider("openai",',
+            "adapter-provider",
+        ),
+        (
+            "    return await list_provider_models(provider, secret)",
+            "    snapshot = controls.snapshot()\n    return await list_provider_models(provider, secret)",
+            "second-snapshot",
+        ),
+    ],
+)
+def test_control_gate_mutations_turn_red(old, new, kind):
+    assert control_gate_violations(GOOD_GATE) == []
+    assert old in GOOD_GATE
+    assert kind in {k for _, k in control_gate_violations(GOOD_GATE.replace(old, new))}

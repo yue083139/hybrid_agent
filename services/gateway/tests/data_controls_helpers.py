@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import httpx
+from controls_helpers import ALLOW
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from history_helpers import MemoryBackend
@@ -126,6 +127,8 @@ def app_client(store, tmp_path, monkeypatch, *, data_dir=None, calls=None, histo
     )
     if not history:
         app.state.history_backend = store.backend
+    # 本 helper 不跑 lifespan；provider-controls 初值為不可用態，這裡以固定出廠快照代替載入。
+    app.state.provider_controls = ALLOW
     return TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 1234)), calls
 
 
