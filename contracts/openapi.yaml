@@ -1,3 +1,4 @@
+# custom-instructions：新增 /v1/custom-instructions（GET／PUT／DELETE）、CustomInstructions／CustomInstructionsWrite／InstructionsVerdict／InstructionsStatus schema、ChatResponse 選填 instructions_status 與 BLOCK ⇒ NONE 不變量、ErrorBody 加 INSTRUCTIONS_NOT_SET（v0.9.0）；升版備份不經任何 HTTP 端點揭露（協調者裁），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # provider-controls：新增 /v1/provider-controls（GET／PUT）、ProviderControls schema、ProviderControlsUnavailable response，ErrorBody 與 ConversationTurn.error_code 三處列舉加 PROVIDER_DISABLED／PROVIDER_CONTROLS_UNAVAILABLE（v0.8.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # history-data-controls：新增 /v1/conversations/retention（GET／PUT）、/purge、/export 與 Retention*、Purge*、Export*、HistoryExport schema，ErrorBody 加 HISTORY_CONFIRMATION_REQUIRED（v0.7.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # settings-risk-action：/v1/settings 新增 PATCH 與 high_risk_action_source、SettingsUpdate、ErrorBody 加 SETTING_LOCKED／SETTINGS_UNAVAILABLE（v0.6.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
@@ -34,7 +35,7 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.8.0
+  version: 0.9.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
@@ -245,6 +246,37 @@ paths:
         "403": { $ref: "#/components/responses/OriginRejected" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "503": { $ref: "#/components/responses/ProviderControlsUnavailable" }
+  /v1/custom-instructions:
+    get:
+      summary: 讀取自訂指示與目前快取的判定摘要（不觸發判定）
+      responses:
+        "200":
+          description: 已設定時回指示；verdict 在行程重啟後、下一次送出或寫入前為 null
+          headers: { Cache-Control: { schema: { type: string, const: no-store } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/CustomInstructions" } } }
+        "404": { description: 未設定（INSTRUCTIONS_NOT_SET）, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+    put:
+      summary: 寫入自訂指示並當場判定；判定失敗仍寫入，verdict 為 HIGH_RISK
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CustomInstructionsWrite" } } }
+      responses:
+        "200":
+          description: 已加密寫入；回傳含判定摘要
+          headers: { Cache-Control: { schema: { type: string, const: no-store } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/CustomInstructions" } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "415": { description: 非 application/json（UNSUPPORTED_MEDIA_TYPE）, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
+    delete:
+      summary: 刪除自訂指示並清空判定快取；未設定時同樣回 204
+      responses:
+        "204": { description: 已刪除 }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "503": { $ref: "#/components/responses/VaultUnavailable" }
   /v1/keys:
     get:
       summary: 各雲端供應商金鑰狀態（不含金鑰全文）
@@ -1335,6 +1367,9 @@ components:
           then: { properties: { route: { enum: [CLOUD_MASKED, LOCAL, BLOCK] } } }
         - if: { properties: { route: { const: BLOCK } } }
           then: { properties: { answer: { type: "null" } } }
+        # custom-instructions：未呼叫任何模型時不可能附帶自訂指示
+        - if: { properties: { route: { const: BLOCK } } }
+          then: { properties: { instructions_status: { const: NONE } } }
         - if: { properties: { route: { enum: [CLOUD, CLOUD_MASKED] } } }
           then: { properties: { answer: { type: string } } }
         - if: { properties: { requested_provider: { const: ollama } } }
@@ -1363,6 +1398,10 @@ components:
           type: [string, "null"]
           maxLength: 32000
           description: 本地模型的思考過程，只在 route=LOCAL 時可為字串；超過上限由 gateway 截斷；永不出境、不入日誌
+        instructions_status:
+          $ref: "#/components/schemas/InstructionsStatus"
+          default: NONE
+          description: 自訂指示這一則是否附帶；舊會話輪次結果缺此欄時讀作 NONE
     Source:
       type: object
       additionalProperties: false
@@ -1427,6 +1466,39 @@ components:
             openai: { type: boolean }
             gemini: { type: boolean }
             anthropic: { type: boolean }
+    CustomInstructionsWrite:
+      type: object
+      additionalProperties: false
+      required: [text, enabled]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 1500, pattern: '\S', description: 長度以 Unicode 碼位計（N12） }
+        enabled: { type: boolean }
+    CustomInstructions:
+      type: object
+      additionalProperties: false
+      required: [text, enabled, updated_at, verdict]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 1500 }
+        enabled: { type: boolean }
+        updated_at: { type: string, format: date-time }
+        verdict:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/InstructionsVerdict"
+    InstructionsVerdict:
+      type: object
+      additionalProperties: false
+      required: [level, reason_code, categories, spans, highlights]
+      properties:
+        level: { $ref: "#/components/schemas/Level" }
+        reason_code: { $ref: "#/components/schemas/ReasonCode" }
+        categories: { type: array, items: { $ref: "#/components/schemas/Category" } }
+        spans: { type: array, items: { $ref: "#/components/schemas/Span" } }
+        highlights: { type: array, items: { $ref: "#/components/schemas/Highlight" } }
+    InstructionsStatus:
+      type: string
+      enum: [NONE, APPLIED, APPLIED_MASKED, WITHHELD]
+      description: 由 gateway 在最終路由定下後算出；雲端與本機回答同口徑。NONE＝未設定、停用或未呼叫任何模型（含本地不可用）；APPLIED＝原文附帶；APPLIED_MASKED＝遮罩後附帶（含標記遮罩命中）；WITHHELD＝判定為高危、判定失敗或命中不出境標記，未附帶
     ErrorBody:
       type: object
       additionalProperties: false
@@ -1465,6 +1537,7 @@ components:
           - HISTORY_CONFIRMATION_REQUIRED
           - PROVIDER_DISABLED
           - PROVIDER_CONTROLS_UNAVAILABLE
+          - INSTRUCTIONS_NOT_SET
     ChatUnprocessableBody:
       oneOf:
         - $ref: "#/components/schemas/ValidationErrorBody"

@@ -2,6 +2,7 @@
 
 import json
 
+from hybrid_gateway.instructions import NOT_SET, WITHHELD, Attachment, instructions_status
 from hybrid_gateway.models import CURATED_MODELS, ChatResponse, ProviderModel, Source, Target
 from hybrid_gateway.ollama_client import OllamaClient
 from hybrid_gateway.provider_controls import Snapshot
@@ -91,18 +92,35 @@ def answers_locally(result, target: Target) -> bool:
 
 
 async def dispatch(
-    decision: Decision, original: str, target: Target, client: OllamaClient, *, vault=None, controls
+    decision: Decision,
+    original: str,
+    target: Target,
+    client: OllamaClient,
+    *,
+    vault=None,
+    controls,
+    instructions: Attachment = NOT_SET,
 ):
+    """instructions 為呼叫端判定過的指示附帶形式；雲端與本機同口徑使用（custom-instructions D2、D7）。"""
     snapshot = require_enabled(controls, target.provider)
     result = decision.result.model_copy(deep=True)
+    if instructions.text is not None and set(instructions.mapping) & set(decision.mapping):
+        # 兩段占位符撞號即無法正確還原：不附帶，訊息照常（D5）。
+        instructions = WITHHELD
+    system = instructions.text
+    mapping = {**decision.mapping, **instructions.mapping}
     answer = None
     thinking = None
     sources = []
     if target.provider == "ollama" or result.level == "HIGH_RISK":
         if answers_locally(result, target):
             try:
-                local = await client.answer(original, target.model if target.provider == "ollama" else None)
-                answer, thinking = local.text, local.thinking
+                local = await client.answer(
+                    original,
+                    target.model if target.provider == "ollama" else None,
+                    **({"system": system} if system is not None else {}),
+                )
+                answer, thinking = restore(local.text, instructions.mapping), local.thinking
                 result.route = "LOCAL"
             except Exception:
                 result.route = "BLOCK"
@@ -123,12 +141,14 @@ async def dispatch(
                 secret,
                 web_search=snapshot.web_search,
                 reasoning_effort=target.reasoning_effort,
+                # 不附帶時連參數都不帶，與未有此功能時的呼叫完全相同（D6）。
+                **({"system": system} if system is not None else {}),
             )
             if not isinstance(reply, ProviderAnswer) or not isinstance(reply.text, str):
                 raise TypeError()
             # 來源是第三方網址，不做占位符還原；還原只作用於答案。
             sources = [Source(**item) for item in reply.sources]
-            answer = restore(reply.text, decision.mapping)
+            answer = restore(reply.text, mapping)
             result.route = "CLOUD_MASKED" if result.level == "SENSITIVE" else "CLOUD"
         except Exception:
             raise DispatchFailure("PROVIDER_ERROR", 502) from None
@@ -141,4 +161,5 @@ async def dispatch(
         requested_provider=target.provider,
         sources=sources,
         thinking=thinking,
+        instructions_status=instructions_status(instructions, result.route),
     )

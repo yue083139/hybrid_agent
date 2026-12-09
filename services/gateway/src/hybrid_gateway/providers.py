@@ -82,10 +82,14 @@ async def call_provider(
     *,
     web_search: bool = False,
     reasoning_effort: str | None = None,
+    system: str | None = None,
 ) -> ProviderAnswer:
+    """system 為已判定可附帶的自訂指示，走各家原生系統欄位；None 時請求參數與既有完全相同（D6）。"""
     try:
         if provider in {"gemini", "anthropic"}:
-            return await _additional_chat(provider, model, message, api_key, web_search, reasoning_effort)
+            return await _additional_chat(
+                provider, model, message, api_key, web_search, reasoning_effort, system
+            )
         if provider != "openai":
             raise ValueError()
         async with asyncio.timeout(CHAT_TIMEOUT), _client(api_key) as client:
@@ -111,6 +115,7 @@ async def call_provider(
                     stream=False,
                     max_output_tokens=4096,
                     **({"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}),
+                    **({"instructions": system} if system is not None else {}),
                     **extra,
                 )
 
@@ -499,7 +504,7 @@ def reasoning_parameters(provider: str, model: str, effort: str | None) -> dict:
     raise ValueError()
 
 
-async def _additional_chat(provider, model, message, api_key, web_search, reasoning_effort=None):
+async def _additional_chat(provider, model, message, api_key, web_search, reasoning_effort=None, system=None):
     async with asyncio.timeout(CHAT_TIMEOUT), _additional_client(provider, api_key) as client:
         if model not in await _additional_model_ids(client, provider, api_key):
             raise ValueError()
@@ -522,6 +527,7 @@ async def _additional_chat(provider, model, message, api_key, web_search, reason
                             else {}
                         ),
                         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                        **({"system_instruction": system} if system is not None else {}),
                         **extra,
                     ),
                 )
@@ -539,6 +545,8 @@ async def _additional_chat(provider, model, message, api_key, web_search, reason
             async def send(tools):
                 extra = {"tools": ANTHROPIC_SEARCH_TOOLS} if tools else {}
                 extra.update(reasoning_parameters(provider, model, reasoning_effort))
+                if system is not None:
+                    extra["system"] = system
                 return await client.messages.create(
                     model=model,
                     max_tokens=4096,

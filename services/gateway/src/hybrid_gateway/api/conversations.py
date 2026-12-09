@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from hybrid_gateway.api.rules import load_rules
 from hybrid_gateway.api_guard import origin_allowed
-from hybrid_gateway.conversation_context import prepare_context
+from hybrid_gateway.conversation_context import prepare_context, propagated
 from hybrid_gateway.conversation_models import (
     Conversation,
     ConversationChat,
@@ -27,6 +27,7 @@ from hybrid_gateway.egress import DispatchFailure, answers_locally, dispatch
 from hybrid_gateway.history import ConversationStore
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_key import acquire_history_key
+from hybrid_gateway.instructions import attachment_for, instructions_status, read_instructions, reserved_text
 from hybrid_gateway.provider_controls import audit_refusal
 from hybrid_gateway.risk import OverrideRejected
 
@@ -135,16 +136,20 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
     started = False
     try:
         async with asyncio.timeout(240) as deadline:
+            state = request.app.state
+            rules = load_rules(state)
+            loaded = read_instructions(state)
             try:
                 prepared = await prepare_context(
                     work.conversation,
                     body.message,
-                    request.app.state.ollama,
-                    request.app.state.risk_action.current(),
-                    rules=load_rules(request.app.state),
+                    state.ollama,
+                    state.risk_action.current(),
+                    rules=rules,
                     marks=body.marks,
                     override=body.override,
                     target=body.target,
+                    reserved=reserved_text(loaded),
                 )
             except OverrideRejected as error:
                 await store.fail(conversation_id, work.token, error.code)
@@ -152,6 +157,18 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
             except HistoryError as error:
                 await store.fail(conversation_id, work.token, error.code)
                 raise
+            result_view = prepared.decision.result
+            attachment = await attachment_for(
+                state,
+                state.ollama,
+                rules,
+                loaded,
+                prepared.decision,
+                prepared.original,
+                will_answer=result_view.level in {"SAFE", "SENSITIVE"}
+                or answers_locally(result_view, body.target),
+                marks=propagated(work.conversation, body.message, body.marks),
+            )
             await store.start(conversation_id, work.token)
             started = True
             request_id = secrets.token_hex(8)
@@ -159,12 +176,13 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                 # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
                 # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
                 logging.getLogger("hybrid_gateway.request").info(
-                    "id=%s override=true mode=%s original_reason=%s categories=%s route=%s",
+                    "id=%s override=true mode=%s original_reason=%s categories=%s route=%s instructions=%s",
                     request_id,
                     body.override.mode,
                     prepared.original_reason,
                     ",".join(prepared.decision.result.categories),
                     prepared.decision.result.route,
+                    instructions_status(attachment, prepared.decision.result.route),
                 )
             try:
 
@@ -176,6 +194,7 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                         request.app.state.ollama,
                         vault=request.app.state.vault,
                         controls=request.app.state.provider_controls,
+                        instructions=attachment,
                     )
 
                 if answers_locally(prepared.decision.result, body.target):

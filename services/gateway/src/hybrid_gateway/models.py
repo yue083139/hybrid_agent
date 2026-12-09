@@ -35,6 +35,7 @@ Reason = Literal[
     "USER_OVERRIDE",
 ]
 CREDENTIAL_PHRASE = "我確認送出憑證"
+InstructionsStatus = Literal["NONE", "APPLIED", "APPLIED_MASKED", "WITHHELD"]
 
 
 class StrictModel(BaseModel):
@@ -165,6 +166,14 @@ class ChatResponse(ClassifyResponse):
     requested_provider: Provider
     sources: Annotated[list[Source], Field(max_length=20)]
     thinking: str | None = None
+    instructions_status: InstructionsStatus = "NONE"
+
+    @model_validator(mode="after")
+    def blocked_has_no_instructions(self):
+        # 契約：route BLOCK ⇒ instructions_status 恆為 NONE（custom-instructions D2）
+        if self.route == "BLOCK" and self.instructions_status != "NONE":
+            raise ValueError("拒絕路由不得帶指示狀態")
+        return self
 
     @field_validator("thinking", mode="before")
     @classmethod

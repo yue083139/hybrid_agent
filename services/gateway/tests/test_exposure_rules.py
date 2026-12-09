@@ -39,7 +39,8 @@ def tables(path):
 
 
 def test_new_vault_has_rules_table_and_version(vault):
-    assert tables(vault.path) == (["api_keys", "exposure_rules"], 1)
+    # custom-instructions 起金鑰庫為版本 2（多自訂指示表）
+    assert tables(vault.path) == (["api_keys", "custom_instructions", "exposure_rules"], 2)
 
 
 def test_add_list_delete_and_text_encrypted(vault):
@@ -88,10 +89,11 @@ def test_legacy_vault_upgrades_and_keeps_keys(tmp_path, key):
     Vault(path, key).put("openai", SecretStr(SECRET))
     with closing(sqlite3.connect(path)) as conn, conn:
         conn.execute("DROP TABLE exposure_rules")
+        conn.execute("DROP TABLE custom_instructions")
         conn.execute("PRAGMA user_version = 0")
     assert tables(path) == (["api_keys"], 0)
     upgraded = Vault(path, key)
-    assert tables(path) == (["api_keys", "exposure_rules"], 1)
+    assert tables(path) == (["api_keys", "custom_instructions", "exposure_rules"], 2)
     assert upgraded.list()[0].configured and upgraded.list_rules() == []
 
 

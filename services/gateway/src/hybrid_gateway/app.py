@@ -13,6 +13,7 @@ from hybrid_gateway import __version__
 from hybrid_gateway.api.conversations import HistoryGuard, store_for_app
 from hybrid_gateway.api.conversations import router as conversations_router
 from hybrid_gateway.api.data_controls import router as data_controls_router
+from hybrid_gateway.api.instructions import router as instructions_router
 from hybrid_gateway.api.keys import KeyMediaGuard
 from hybrid_gateway.api.keys import router as keys_router
 from hybrid_gateway.api.provider_controls import router as provider_controls_router
@@ -21,11 +22,18 @@ from hybrid_gateway.api.rules import router as rules_router
 from hybrid_gateway.api.settings import router as settings_router
 from hybrid_gateway.api_guard import OriginGuard, validation_no_echo
 from hybrid_gateway.config import Settings, get_settings
-from hybrid_gateway.egress import DispatchFailure, dispatch, provider_metadata
+from hybrid_gateway.egress import DispatchFailure, answers_locally, dispatch, provider_metadata
 from hybrid_gateway.history_controls import Sweeper
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_ops import prune_backups
 from hybrid_gateway.history_redis import RedisBackend
+from hybrid_gateway.instructions import (
+    VerdictCache,
+    attachment_for,
+    instructions_status,
+    read_instructions,
+    reserved_text,
+)
 from hybrid_gateway.master_key import VaultUnavailable, acquire_master_key
 from hybrid_gateway.models import (
     ChatRequest,
@@ -122,6 +130,7 @@ def create_app(
     app.state.settings = settings
     app.state.risk_action = RiskActionSetting(settings)
     app.state.provider_controls = ProviderControls()
+    app.state.instructions_cache = VerdictCache()
     app.state.vault = vault
     app.state.history = history
     app.state.sweeper = Sweeper()
@@ -136,6 +145,7 @@ def create_app(
     app.include_router(rules_router)
     app.include_router(settings_router)
     app.include_router(provider_controls_router)
+    app.include_router(instructions_router)
     # 資料控制的固定路徑須先於 /{conversation_id}，否則 GET /retention 會被當成會話 ID 驗證。
     app.include_router(data_controls_router)
     app.include_router(conversations_router)
@@ -194,32 +204,53 @@ def create_app(
 
     @app.post("/v1/chat", response_model=ChatResponse)
     async def chat(body: ChatRequest):
+        rules = load_rules(app.state)
+        # 指示只讀一次：遮罩避讓與附帶用同一份，避免兩次讀取之間被改寫（D5）。
+        loaded = read_instructions(app.state)
+        reserved = reserved_text(loaded)
         decision = await classify(
             body.message,
             ollama,
             app.state.risk_action.current(),
-            rules=load_rules(app.state),
+            rules=rules,
             marks=body.marks,
+            reserved=reserved,
         )
         original_reason = decision.result.reason_code
         try:
             decision, overridden = apply_override(
-                decision, body.message, body.marks, body.override, body.target
+                decision, body.message, body.marks, body.override, body.target, reserved=reserved
             )
         except OverrideRejected as e:
             return JSONResponse({"code": e.code}, status_code=e.status)
+        literals = tuple(
+            tuple(dict.fromkeys(body.message[m.start : m.end] for m in body.marks if m.action == action))
+            for action in ("MASK", "BLOCK")
+        )
+        attachment = await attachment_for(
+            app.state,
+            ollama,
+            rules,
+            loaded,
+            decision,
+            body.message,
+            will_answer=decision.result.level in {"SAFE", "SENSITIVE"}
+            or answers_locally(decision.result, body.target),
+            marks=literals,
+        )
         request_id = secrets.token_hex(8)
         log = logging.getLogger("hybrid_gateway.request")
         if overridden:
             # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
             # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
             log.info(
-                "id=%s override=true mode=%s original_reason=%s categories=%s route=%s",
+                "id=%s override=true mode=%s original_reason=%s categories=%s route=%s instructions=%s",
                 request_id,
                 body.override.mode,
                 original_reason,
                 ",".join(decision.result.categories),
                 decision.result.route,
+                instructions_status(attachment, decision.result.route),
             )
         try:
             result = await dispatch(
@@ -229,18 +260,20 @@ def create_app(
                 ollama,
                 vault=app.state.vault,
                 controls=app.state.provider_controls,
+                instructions=attachment,
             )
         except DispatchFailure as e:
             # 與覆寫稽核行共用請求 id：覆寫後遇停用時，稽核記下實際的拒絕結果。
             audit_refusal(request_id, e.code, body.target.provider)
             return JSONResponse({"code": e.code}, status_code=e.status)
         log.info(
-            "id=%s level=%s categories=%s reason_code=%s route=%s",
+            "id=%s level=%s categories=%s reason_code=%s route=%s instructions=%s",
             request_id,
             result.level,
             ",".join(result.categories),
             result.reason_code,
             result.route,
+            result.instructions_status,
         )
         return result
 

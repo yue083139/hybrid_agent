@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { errorText, jsonBody, parseConnection, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type KeyStatus, type ProviderControls, type Rule, type Settings } from "./api";
+import CustomInstructionsSection from "./CustomInstructions";
 import DataControls from "./DataControls";
 import { LIST_NAMES } from "./HighlightCard";
 import { MAX_ALPHA, MIN_ALPHA, readHighlightAlpha, writeHighlightAlpha } from "./highlightPreferences";
@@ -202,6 +203,7 @@ export default function SettingsPage() {
       {keysError && <><p role="alert">{keysError}</p><button type="button" onClick={() => setReloadKeys((n) => n + 1)}>重新載入金鑰狀態</button></>}
       <div className="keys-grid">{keys && PROVIDERS.map((p) => <KeyForm key={`${reloadKeys}-${p}`} status={keys.find((k) => k.provider === p)!} />)}</div>
     </section>
+    <CustomInstructionsSection />
     <DisplaySection />
     <RulesSection />
     <DataControls />

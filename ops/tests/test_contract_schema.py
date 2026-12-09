@@ -506,8 +506,78 @@ def test_provider_control_codes_in_all_three_enums(code):
 
 
 def test_provider_controls_paths_present():
-    assert DOC["info"]["version"] == "0.8.0"
+    # 後續卡依序升版；此處只守「供應商控制自 0.8.0 起存在」（custom-instructions 升 0.9.0 時由 == 改 >=）。
+    assert tuple(int(x) for x in DOC["info"]["version"].split(".")) >= (0, 8, 0)
     assert set(DOC["paths"]["/v1/provider-controls"]) == {"get", "put"}
     put = DOC["paths"]["/v1/provider-controls"]["put"]["responses"]
     assert set(put) == {"200", "403", "422", "503"}
 
+
+
+# custom-instructions（v0.9.0）：自訂指示端點、InstructionsStatus 與 BLOCK ⇒ NONE 不變量；不得有備份端點。
+WRITE_OK = {"text": "回答一律使用繁體中文。", "enabled": True}
+BLOCKED = {**OK_CHAT, "level": "HIGH_RISK", "route": "BLOCK", "answer": None}
+VERDICT = {"level": "SAFE", "reason_code": "CLEAN", "categories": [], "spans": [], "highlights": []}
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance", "ok"),
+    [
+        ("CustomInstructionsWrite", WRITE_OK, True),
+        ("CustomInstructionsWrite", {"text": "字" * 1500, "enabled": False}, True),
+        ("CustomInstructionsWrite", {"text": "字" * 1501, "enabled": True}, False),
+        ("CustomInstructionsWrite", {"text": "", "enabled": True}, False),
+        ("CustomInstructionsWrite", {"text": " " + chr(10) + chr(9), "enabled": True}, False),
+        ("CustomInstructionsWrite", {"text": "回答簡潔"}, False),
+        ("CustomInstructionsWrite", {**WRITE_OK, "verdict": VERDICT}, False),
+        (
+            "CustomInstructions",
+            {**WRITE_OK, "updated_at": "2026-12-09T00:00:00Z", "verdict": None},
+            True,
+        ),
+        (
+            "CustomInstructions",
+            {**WRITE_OK, "updated_at": "2026-12-09T00:00:00Z", "verdict": VERDICT},
+            True,
+        ),
+        ("CustomInstructions", {**WRITE_OK, "updated_at": "2026-12-09T00:00:00Z"}, False),
+        (
+            "CustomInstructions",
+            {**WRITE_OK, "updated_at": "2026-12-09T00:00:00Z", "verdict": {**VERDICT, "evidence": "原文"}},
+            False,
+        ),
+        ("ChatResponse", {**OK_CHAT, "instructions_status": "APPLIED"}, True),
+        ("ChatResponse", {**OK_CHAT, "instructions_status": "APPLIED_MASKED"}, True),
+        ("ChatResponse", OK_CHAT, True),
+        ("ChatResponse", {**OK_CHAT, "instructions_status": "SKIPPED"}, False),
+        (
+            "ChatResponse",
+            {**BLOCKED, "instructions_status": "APPLIED"},
+            False,
+        ),
+        (
+            "ChatResponse",
+            {**BLOCKED, "instructions_status": "NONE"},
+            True,
+        ),
+        (
+            "ChatResponse",
+            {**OK_CHAT, "level": "HIGH_RISK", "route": "LOCAL", "instructions_status": "WITHHELD"},
+            True,
+        ),
+        ("ErrorBody", {"code": "INSTRUCTIONS_NOT_SET"}, True),
+    ],
+)
+def test_custom_instructions_contract(schema, instance, ok):
+    assert valid(schema, instance) is ok
+
+
+def test_custom_instructions_paths_present():
+    assert DOC["info"]["version"] == "0.9.0"
+    item = DOC["paths"]["/v1/custom-instructions"]
+    assert set(item) == {"get", "put", "delete"}
+    assert set(item["put"]["responses"]) == {"200", "403", "415", "422", "503"}
+    assert set(item["get"]["responses"]) == {"200", "403", "404", "503"}
+    # 協調者裁：升版備份不經任何 HTTP 端點揭露。
+    assert not [path for path in DOC["paths"] if "backup" in path]
+    assert "VaultBackupList" not in DOC["components"]["schemas"]
