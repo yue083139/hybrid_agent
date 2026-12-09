@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { scrollPageToBottom } from "./autoScroll";
 import { errorText, jsonBody, parseChat, parseModels, parseSettings, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider, type Mark, type Override, type ProviderModel } from "./api";
 import { MARK_HINT, MarkEditor } from "./BlockReview";
 import ChatResult from "./ChatResult";
+import ConversationInspector from "./ConversationInspector";
+import { useClassifierModel } from "./localModel";
 import Conversations from "./Conversations";
 import SettingsPage from "./SettingsPage";
 import { savedModel, saveModel } from "./modelPreferences";
@@ -11,16 +14,20 @@ import "./App.css";
 
 type Page = "chat" | "settings" | "conversations";
 
+// 進站預設第一頁；頁面識別字 chat 不隨顯示名稱改（workspace-sidebars 決策 8）。
 const PAGES: { id: Page; label: string }[] = [
-  { id: "chat", label: "對話" },
   { id: "conversations", label: "會話" },
+  { id: "chat", label: "臨時對話" },
   { id: "settings", label: "設定" },
 ];
 
 export default function App() {
-  const [page, setPage] = useState<Page>("chat");
+  const [page, setPage] = useState<Page>(PAGES[0].id);
   const [message, setMessage] = useState("");
-  const [model, setModel] = useState("qwen3:4b");
+  // 未手改時跟隨分類模型；切回 Ollama 即回到跟隨（workspace-sidebars 決策 3）。
+  const classifier = useClassifierModel();
+  const [manualModel, setModel] = useState<string | null>(null);
+  const model = manualModel ?? classifier.model;
   const [provider, setProvider] = useState<"ollama" | CloudProvider>("ollama");
   const [cloudModel, setCloudModel] = useState("");
   const [models, setModels] = useState<ProviderModel[] | null>(null);
@@ -42,15 +49,15 @@ export default function App() {
     root.dataset.fontSize = preferences.fontSize;
     root.dataset.codeWrap = String(preferences.codeWrap);
   }, [theme, preferences.fontSize, preferences.codeWrap]);
-  const conversationRef = useRef<HTMLDivElement>(null);
   const settled = entries.filter((entry) => entry.result || entry.error).length;
   useEffect(() => {
-    if (preferences.autoScroll && settled > 0) conversationRef.current?.lastElementChild?.scrollIntoView?.({ block: "end" });
+    if (preferences.autoScroll && settled > 0) scrollPageToBottom();
   }, [settled, preferences.autoScroll]);
   const controls = useProviderControls(page === "chat");
   const providerEnabled = controls.enabled;
   const cloudBlocked = provider !== "ollama" && !controls.enabled(provider);
   const targetModel = provider === "ollama" ? model : cloudModel;
+  const localPending = provider === "ollama" && !classifier.ready;
   const cloudSelectionReady = provider === "ollama" || Boolean(models?.some((item) => item.id === targetModel));
   useEffect(() => {
     // 停用（或控制尚未載入）的供應商不請求模型清單（provider-controls D7）。
@@ -75,6 +82,7 @@ export default function App() {
   }
   function changeProvider(next: "ollama" | CloudProvider) {
     setProvider(next);
+    if (next === "ollama") setModel(null);
     setModels(null);
     setModelError("");
     cloudModelRef.current = next === "ollama" ? "" : savedModel(next);
@@ -87,7 +95,7 @@ export default function App() {
     if (provider !== "ollama") saveModel(provider, id);
   }
   async function send() {
-    if (busy || cloudBlocked || !message.trim() || !targetModel || !cloudSelectionReady) return;
+    if (busy || cloudBlocked || localPending || !message.trim() || !targetModel || !cloudSelectionReady) return;
     const selected = models?.find((item) => item.id === targetModel);
     const target: Target = provider === "ollama"
       ? { provider, model: targetModel }
@@ -123,7 +131,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <header><div className="brand">hybrid_agent <span>本機優先</span></div><p>每則訊息的風險與去向，都看得見。</p></header>
-      <nav aria-label="主選單">
+      <nav className="main-nav" aria-label="主選單">
         {PAGES.map((p) => (
           <button key={p.id} type="button" aria-pressed={page === p.id} onClick={() => { if (p.id !== page && p.id === "chat") { setModels(null); setModelError(""); setCloudModel(""); } setPage(p.id); }}>
             {p.label}
@@ -132,19 +140,22 @@ export default function App() {
       </nav>
       <main>
         <h1>{PAGES.find((p) => p.id === page)!.label}</h1>
-        {page === "settings" ? <SettingsPage /> : page === "conversations" ? <Conversations /> : <>
+        {page === "settings" ? <SettingsPage /> : page === "conversations" ? <Conversations /> : <div className="workspace">
+          <div className="workspace-body">
           <p className="muted">對話只留在這個分頁，重新整理即清空。</p>
-          <div ref={conversationRef} className="conversation" aria-label="對話紀錄" aria-live="polite">
+          <div className="conversation" aria-label="對話紀錄" aria-live="polite">
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}
             {entries.map((entry, i) => <article className="panel" key={i} aria-label={`第 ${i + 1} 則訊息`}>
               <h2>你</h2>
               {entry.result ? <ChatResult message={entry.message} result={entry.result} review={{ judgedMarks: entry.marks, disabled: busy, cloudBlocked: entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider) ? DISABLED_HINT : undefined, onResend: (marks, override) => dispatch(entry.message, marks, entry.target, override), onLocal: () => processLocally(entry.message, entry.marks) }} /> : <><p className="message">{entry.message}</p>{entry.error ? <p role="alert">{entry.error}</p> : <p role="status">正在等待 gateway…</p>}</>}
             </article>)}
           </div>
-          <form className="composer panel" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-            <div className="model-controls"><label>供應商<select disabled={busy} value={provider} onChange={(e) => changeProvider(e.target.value as "ollama" | CloudProvider)}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map((p) => <option key={p} value={p} disabled={controls.shownDisabled(p)}>{PROVIDER_NAMES[p]}（雲端）{controls.shownDisabled(p) ? "（已停用）" : ""}</option>)}</select></label>
-              {provider === "ollama" ? <label>模型 ID<input value={model} onChange={(e) => setModel(e.target.value)} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy} /></label> :
-                <label>{PROVIDER_NAMES[provider]} 模型<select value={cloudModel} onChange={(e) => selectCloudModel(e.target.value)} disabled={busy || !models?.length} required><option value="">請選擇模型</option><optgroup label="主力模型">{models?.filter((item) => item.tier === "primary").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</optgroup>{models?.some((item) => item.tier === "other" && item.id === cloudModel) && <optgroup label="目前選取的其他模型">{models.filter((item) => item.id === cloudModel).map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</optgroup>}</select></label>}</div>
+          </div>
+          {/* 模型區移入右側欄；輸入元件以 form 屬性綁回表單，保留原生必填與格式檢查（workspace-sidebars 決策 2）。 */}
+          <ConversationInspector id="chat-inspector">
+            <div className="model-controls"><label>供應商<select form="chat-composer" disabled={busy} value={provider} onChange={(e) => changeProvider(e.target.value as "ollama" | CloudProvider)}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map((p) => <option key={p} value={p} disabled={controls.shownDisabled(p)}>{PROVIDER_NAMES[p]}（雲端）{controls.shownDisabled(p) ? "（已停用）" : ""}</option>)}</select></label>
+              {provider === "ollama" ? <label>模型 ID<input form="chat-composer" value={model} onChange={(e) => setModel(e.target.value)} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy} /></label> :
+                <label>{PROVIDER_NAMES[provider]} 模型<select form="chat-composer" value={cloudModel} onChange={(e) => selectCloudModel(e.target.value)} disabled={busy || !models?.length} required><option value="">請選擇模型</option><optgroup label="主力模型">{models?.filter((item) => item.tier === "primary").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</optgroup>{models?.some((item) => item.tier === "other" && item.id === cloudModel) && <optgroup label="目前選取的其他模型">{models.filter((item) => item.id === cloudModel).map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</optgroup>}</select></label>}</div>
             {controls.failed && <p role="alert">{UNAVAILABLE_HINT}</p>}
             {provider !== "ollama" && controls.shownDisabled(provider) && !controls.failed && <p role="alert">{DISABLED_HINT}</p>}
             {provider !== "ollama" && !cloudBlocked && <div>
@@ -158,18 +169,21 @@ export default function App() {
                   setShowOtherModels((shown) => !shown);
                 }}>其他模型（封存）</button>
                 <div id="other-model-options" className="other-models" data-expanded={showOtherModels} aria-hidden={!showOtherModels}>
-                  <div><label>其他模型選擇<select tabIndex={showOtherModels ? 0 : -1} value={models.some((item) => item.tier === "other" && item.id === cloudModel) ? cloudModel : ""} onChange={(e) => selectCloudModel(e.target.value)} disabled={busy || !showOtherModels}><option value="">請選擇其他模型</option>{models.filter((item) => item.tier === "other").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></label></div>
+                  <div><label>其他模型選擇<select form="chat-composer" tabIndex={showOtherModels ? 0 : -1} value={models.some((item) => item.tier === "other" && item.id === cloudModel) ? cloudModel : ""} onChange={(e) => selectCloudModel(e.target.value)} disabled={busy || !showOtherModels}><option value="">請選擇其他模型</option>{models.filter((item) => item.tier === "other").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></label></div>
                 </div>
               </>}
               <p className="muted">清單可能含非文字模型；若無法回答，請改選其他模型。</p>
               <button className="secondary" type="button" disabled={busy} onClick={reloadModels}>重新載入模型</button>
             </div>}
+          </ConversationInspector>
+          <form id="chat-composer" className="composer panel" onSubmit={(e) => { e.preventDefault(); void send(); }}>
             <label htmlFor="message">訊息</label>
             <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} onKeyDown={(e) => submitOnKey(e, preferences.sendKey)} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
             {marking && message && <div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={message} highlights={[]} spans={[]} marks={draftMarks} onChange={setDraftMarks} /></div>}
-            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={busy || cloudBlocked || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
+            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={busy || cloudBlocked || localPending || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
+            <p className="muted target-summary">目前目標：{provider === "ollama" ? `Ollama（本地）・${model}` : `${PROVIDER_NAMES[provider]}・${cloudModel || "尚未選擇模型"}`}</p>
           </form>
-        </>}
+        </div>}
       </main>
     </div>
   );

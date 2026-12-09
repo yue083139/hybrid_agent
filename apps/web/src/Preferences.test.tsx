@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import App from "./App";
+import { renderChat } from "./renderChat";
 import ChatResult from "./ChatResult";
 import Conversations from "./Conversations";
 import { parseChat } from "./api";
@@ -20,6 +21,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 async function interfaceSection() {
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "介面" }));
   return screen.getByRole("region", { name: "介面" });
 }
 
@@ -32,7 +34,7 @@ test("未保存偏好時 <html> 屬性等於現況且不寫儲存", () => {
   expect(spy).not.toHaveBeenCalled();
 });
 
-test("設定頁「介面」區塊七項即時生效並保存", async () => {
+test("設定頁「介面」區塊八項即時生效並保存", async () => {
   render(<App />);
   const section = within(await interfaceSection());
   await userEvent.selectOptions(section.getByLabelText("主題"), "淺色");
@@ -44,9 +46,10 @@ test("設定頁「介面」區塊七項即時生效並保存", async () => {
   await userEvent.click(section.getByLabelText("本地思考預設展開"));
   await userEvent.click(section.getByLabelText("收到回答自動捲到底"));
   await userEvent.click(section.getByLabelText("會話欄預設展開"));
+  await userEvent.click(section.getByLabelText("對話設定欄預設展開"));
   await userEvent.selectOptions(section.getByLabelText("送出鍵"), "Enter 送出");
   expect(JSON.parse(localStorage.getItem(UI_PREFERENCES_KEY)!)).toEqual({
-    thinkingOpen: true, theme: "light", fontSize: "large", sendKey: "enter", autoScroll: true, codeWrap: false, sidebarOpen: false,
+    thinkingOpen: true, theme: "light", fontSize: "large", sendKey: "enter", autoScroll: true, codeWrap: false, sidebarOpen: false, inspectorOpen: false,
   });
   await userEvent.click(section.getByRole("button", { name: "還原預設" }));
   expect(root().dataset.theme).toBe("dark");
@@ -102,15 +105,16 @@ test("未閉合圍欄與無圍欄回答維持純文字", () => {
 });
 
 test.each([[true, 1], [false, 0]])("自動捲動 %s 時收到回答後捲動", async (autoScroll, atLeast) => {
-  const scroll = vi.fn();
-  Element.prototype.scrollIntoView = scroll;
+  // 只捲最後一則卡片會讓輸入框留在視窗外（2026-12-09 真瀏覽器實測差 463px），須捲整頁到底。
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   savePreferences({ ...DEFAULT_PREFERENCES, autoScroll });
-  render(<App />);
+  await renderChat();
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), "你好");
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   await screen.findByText("合成正文");
-  if (atLeast) expect(scroll).toHaveBeenCalled(); else expect(scroll).not.toHaveBeenCalled();
-  delete (Element.prototype as Partial<Element>).scrollIntoView;
+  await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+  if (atLeast) expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ top: document.documentElement.scrollHeight })); else expect(scroll).not.toHaveBeenCalled();
+  scroll.mockRestore();
 });
 
 test.each([[false, true], [true, false]])("會話欄預設展開＝%s", async (sidebarOpen, hidden) => {

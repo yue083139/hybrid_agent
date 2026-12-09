@@ -1,7 +1,7 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import App from "./App";
+import { renderChat } from "./renderChat";
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 const list = (provider: string) => ({ provider, models: [
@@ -12,12 +12,13 @@ const list = (provider: string) => ({ provider, models: [
 beforeEach(() => { localStorage.clear(); vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
   if (path.endsWith("/models")) return json(list(path.split("/")[3]));
   if (path === "/v1/chat") return json({ answer: "合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: JSON.parse(init!.body as string).target.provider, sources: [] });
+  if (path === "/v1/conversations") return json({ conversations: [] });
   return json({ keys: [] });
 })); });
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 test("主力自動選 medium，其他模型預設收合並可由鍵盤展開", async () => {
-  render(<App />);
+  await renderChat();
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
   expect(await screen.findByLabelText("OpenAI 模型")).toHaveValue("openai-primary");
   const toggle = screen.getByRole("button", { name: "其他模型（封存）" });
@@ -33,8 +34,8 @@ test("主力自動選 medium，其他模型預設收合並可由鍵盤展開", a
 
 test("舊廠商延遲清單不得覆蓋新廠商主力", async () => {
   let resolve!: (response: Response) => void;
+  await renderChat();
   vi.mocked(fetch).mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
-  render(<App />);
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "gemini");
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "anthropic");
   expect(await screen.findByLabelText("Claude（Anthropic） 模型")).toHaveValue("anthropic-primary");
@@ -43,15 +44,15 @@ test("舊廠商延遲清單不得覆蓋新廠商主力", async () => {
 });
 
 test("只有封存模型時不自動套 medium 且禁止送出", async () => {
+  await renderChat();
   vi.mocked(fetch).mockResolvedValueOnce(json({ provider: "openai", models: [list("openai").models[1]] }));
-  render(<App />);
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
   expect(await screen.findByText("沒有合格主力模型")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "送出訊息" })).toBeDisabled();
 });
 
 test("重載期間不得以舊選項省略 medium 送出", async () => {
-  render(<App />);
+  await renderChat();
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
   const modelSelect = await screen.findByLabelText("OpenAI 模型");
   expect(modelSelect).toHaveValue("openai-primary");
@@ -67,7 +68,7 @@ test("重載期間不得以舊選項省略 medium 送出", async () => {
 
 
 test("手選模型跨重新掛載與廠商切換保留，只保存模型 ID", async () => {
-  const view = render(<App />);
+  const view = await renderChat();
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
   await screen.findByRole("option", { name: "openai-primary" });
   await userEvent.click(screen.getByRole("button", { name: "其他模型（封存）" }));
@@ -76,7 +77,7 @@ test("手選模型跨重新掛載與廠商切換保留，只保存模型 ID", as
   expect(localStorage.getItem("hybrid-agent.model.openai")).toBe("openai-other");
   expect(localStorage.length).toBe(1);
   view.unmount();
-  render(<App />);
+  await renderChat();
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
   expect(await screen.findByRole("option", { name: "openai-other" })).toBeInTheDocument();
   expect(screen.getByLabelText("OpenAI 模型")).toHaveValue("openai-other");
@@ -90,7 +91,7 @@ test("手選模型跨重新掛載與廠商切換保留，只保存模型 ID", as
 
 test("保存模型失效時允許主力回退並送出 medium", async () => {
   localStorage.setItem("hybrid-agent.model.openai", "openai-missing");
-  render(<App />);
+  await renderChat();
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
   await screen.findByRole("option", { name: "openai-primary" });
   expect(screen.getByLabelText("OpenAI 模型")).toHaveValue("openai-primary");
@@ -101,8 +102,8 @@ test("保存模型失效時允許主力回退並送出 medium", async () => {
 
 test("保存模型失效且沒有主力時仍等待手選", async () => {
   localStorage.setItem("hybrid-agent.model.openai", "openai-missing");
+  await renderChat();
   vi.mocked(fetch).mockResolvedValueOnce(json({ provider: "openai", models: [list("openai").models[1]] }));
-  render(<App />);
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
   expect(await screen.findByText("沒有合格主力模型")).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
@@ -112,7 +113,7 @@ test("保存模型失效且沒有主力時仍等待手選", async () => {
 test("瀏覽器儲存不可用時仍可手選並送訊息", async () => {
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("停用儲存"); });
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("停用儲存"); });
-  render(<App />);
+  await renderChat();
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "openai");
   await screen.findByRole("option", { name: "openai-primary" });
   await userEvent.click(screen.getByRole("button", { name: "其他模型（封存）" }));

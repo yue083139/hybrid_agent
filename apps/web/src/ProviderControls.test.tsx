@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import App from "./App";
+import { renderChat } from "./renderChat";
 import Conversations from "./Conversations";
 import SettingsPage from "./SettingsPage";
 
@@ -42,7 +42,7 @@ const urls = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.map(([
 
 test("停用者在對話選單不可選並標示，其餘可選", async () => {
   stub(() => json(controls(["gemini"])));
-  render(<App />);
+  await renderChat();
   const option = await screen.findByRole("option", { name: "Gemini（雲端）（已停用）" });
   expect(option).toBeDisabled();
   expect(screen.getByRole("option", { name: "OpenAI（雲端）" })).toBeEnabled();
@@ -51,7 +51,7 @@ test("停用者在對話選單不可選並標示，其餘可選", async () => {
 test("控制載入前已選的供應商：載入前不請求模型清單，載入後為停用則提示且不可送出", async () => {
   let release!: (r: Response) => void;
   const fetchMock = stub(() => new Promise<Response>((r) => { release = r; }));
-  render(<App />);
+  await renderChat();
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "gemini");
   await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
   expect(screen.getByRole("button", { name: "送出訊息" })).toBeDisabled();
@@ -65,7 +65,7 @@ test("控制載入前已選的供應商：載入前不請求模型清單，載�
 
 test("讀取控制失敗時三家皆不可選並提示雲端暫停", async () => {
   const fetchMock = stub(() => json({ code: "PROVIDER_CONTROLS_UNAVAILABLE" }, 503));
-  render(<App />);
+  await renderChat();
   expect(await screen.findByText("無法讀取供應商設定，雲端暫停")).toBeInTheDocument();
   for (const name of ["OpenAI", "Gemini", "Claude（Anthropic）"]) expect(screen.getByRole("option", { name: `${name}（雲端）（已停用）` })).toBeDisabled();
   expect(urls(fetchMock).some((url) => url.endsWith("/models"))).toBe(false);
@@ -73,7 +73,7 @@ test("讀取控制失敗時三家皆不可選並提示雲端暫停", async () =>
 
 test("回應多一鍵視為讀取失敗", async () => {
   stub(() => json({ ...controls(), extra: true }));
-  render(<App />);
+  await renderChat();
   expect(await screen.findByText("無法讀取供應商設定，雲端暫停")).toBeInTheDocument();
 });
 
@@ -83,6 +83,7 @@ test("會話目標為停用者：送出與歷史輪重送皆停用、提示，�
   expect((await screen.findAllByText("此供應商已停用，請改選或到設定頁啟用")).length).toBeGreaterThan(0);
   await userEvent.type(screen.getByLabelText("會話訊息"), "合成新問題");
   expect(screen.getByRole("button", { name: "送出會話訊息" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "編輯風險" }));
   expect(screen.getByRole("button", { name: "自動替換為占位符後送出" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "原文照送（憑證仍遮罩）" })).toBeDisabled();
   expect(screen.getByRole("option", { name: "Gemini（已停用）" })).toBeDisabled();
@@ -95,6 +96,7 @@ test("會話目標為停用者：送出與歷史輪重送皆停用、提示，�
 test("設定頁可停用供應商與關搜尋，送出完整本體", async () => {
   const fetchMock = stub(() => json(controls()));
   render(<SettingsPage />);
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   const section = within(await screen.findByRole("region", { name: "雲端供應商" }));
   await userEvent.click(await section.findByRole("checkbox", { name: "OpenAI" }));
   await waitFor(() => expect(section.getByRole("checkbox", { name: "OpenAI" })).not.toBeChecked());

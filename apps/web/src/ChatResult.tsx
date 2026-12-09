@@ -1,5 +1,6 @@
 import { CATEGORIES, LEVELS, REASONS, type ChatResponse, type Mark } from "./api";
-import { MarkEditor, ReviewActions, type Review } from "./BlockReview";
+import { MarkEditor, type Review } from "./BlockReview";
+import RiskDialog from "./RiskDialog";
 import type { ReactNode } from "react";
 import { useUiPreferences } from "./uiPreferences";
 
@@ -26,7 +27,8 @@ export default function ChatResult({ message, result, review, history }: { messa
   const route = result.route === "LOCAL" ? result.requested_provider === "ollama" ? "本地模型" : result.level === "HIGH_RISK" ? "高危降級・本地回答" : "本地回答"
     : { CLOUD: "送雲端", CLOUD_MASKED: "遮罩後送雲端", BLOCK: "已拒絕" }[result.route];
   return <>
-    {review ? <ReviewActions message={message} result={result} review={review} />
+    {/* 帶編修參數的卡片只留唯讀標示與「編輯風險」，編修控制在彈窗內（workspace-sidebars 決策 5）。 */}
+    {review ? <MarkEditor text={message} highlights={result.highlights} spans={result.spans} marks={review.judgedMarks} />
       : <MarkEditor text={message} highlights={result.highlights} spans={result.spans} marks={history?.marks ?? []} onRunChange={history?.onChange} history={Boolean(history)} />}
     <div className="result-meta">
       <span className={`badge ${result.level.toLowerCase()}`}>{LEVELS[result.level]}</span>
@@ -34,6 +36,7 @@ export default function ChatResult({ message, result, review, history }: { messa
       <span>{route}</span>
     </div>
     <p className="reason">{REASONS[result.reason_code]}</p>
+    {review && <RiskDialog message={message} result={result} review={review} />}
     {result.instructions_status === "WITHHELD" && <p className="notice" role="note">自訂指示這次未附帶（判定未通過或無法判定），雲端與本機回答都未使用；可到「設定 → 自訂指示」查看判定。</p>}
     {result.instructions_status === "APPLIED_MASKED" && <p className="notice" role="note">自訂指示已遮罩後附帶。</p>}
     {result.thinking && <details className="thinking" open={thinkingOpen}>

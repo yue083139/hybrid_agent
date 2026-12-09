@@ -104,6 +104,7 @@ function stubFit(initial: unknown, putReply?: Response) {
 }
 
 async function fitPanel() {
+  await userEvent.click(screen.getByRole("button", { name: "模型" }));
   return within(await screen.findByRole("region", { name: "本機模型" }));
 }
 
@@ -183,4 +184,60 @@ test("parseDeviceFit 嚴格驗證", () => {
   for (const bad of [fit(0.95), fit(0.05), fit(0.33), fit(0.6, "ENV"), { vram_budget_ratio: 0.6 }, { ...fit(0.6), extra: 1 }, { vram_budget_ratio: "0.6", source: "RUNTIME" }, null, []]) {
     expect(() => parseDeviceFit(bad)).toThrow();
   }
+});
+
+// workspace-sidebars 決策 1（M-180）：左側五類分類欄，一次只顯示一類；非目前分類以 hidden 保留掛載。
+const LAYOUT: [string, string[]][] = [
+  ["風險與出境", ["風險處置", "出境名單"]],
+  ["模型", ["本機模型", "自訂指示"]],
+  ["雲端", ["雲端供應商", "供應商金鑰"]],
+  ["介面", ["介面", "顯示"]],
+  ["資料", ["資料控制"]],
+];
+
+test("五類分類欄預設第一類，切換後只顯示該類，九個既有區塊各屬一類（M-180）", async () => {
+  stub(settings("LOCAL", "DEFAULT"));
+  const { container } = render(<SettingsPage />);
+  const nav = screen.getByRole("navigation", { name: "設定分類" });
+  expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(LAYOUT.map(([name]) => name));
+  expect(within(nav).getByRole("button", { name: "風險與出境" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(LAYOUT[0][1]);
+  for (const [name, regions] of LAYOUT) {
+    await userEvent.click(within(nav).getByRole("button", { name }));
+    expect(within(nav).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(regions);
+  }
+  // 所有分類加總恰為 9 個頂層區塊、無重複，且每個都包在分組面板內。
+  const all = [...container.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
+  expect(all).toHaveLength(9);
+  expect(new Set(all).size).toBe(9);
+  expect([...all].sort()).toEqual(LAYOUT.flatMap(([, regions]) => regions).sort());
+  for (const section of container.querySelectorAll("section[aria-label]")) expect(section).toHaveClass("settings-group");
+});
+
+test("切換分類後未儲存的金鑰輸入仍保留（M-180）", async () => {
+  stub(settings("LOCAL", "DEFAULT"));
+  render(<SettingsPage />);
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
+  const input = await screen.findByLabelText("OpenAI API 金鑰");
+  await userEvent.type(input, "未送出的合成輸入");
+  await userEvent.click(screen.getByRole("button", { name: "介面" }));
+  expect(screen.queryByRole("group", { name: "OpenAI" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
+  expect(screen.getByLabelText("OpenAI API 金鑰")).toHaveValue("未送出的合成輸入");
+});
+
+// workspace-sidebars 決策 6（M-185）：開關保留語意。
+test("「本地思考預設展開」以 checkbox 角色取得並可切換偏好（M-185）", async () => {
+  stub(settings("LOCAL", "DEFAULT"));
+  render(<SettingsPage />);
+  expect((await screen.findByRole("radio", { name: "改由本機模型回答" })).closest(".segmented")).not.toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "介面" }));
+  const toggle = screen.getByRole("checkbox", { name: "本地思考預設展開" });
+  expect(toggle.closest("label")).toHaveClass("switch");
+  expect(toggle).not.toBeChecked();
+  toggle.focus();
+  await userEvent.keyboard(" ");
+  expect(toggle).toBeChecked();
+  expect(JSON.parse(localStorage.getItem("hybrid-agent.ui-preferences")!).thinkingOpen).toBe(true);
 });

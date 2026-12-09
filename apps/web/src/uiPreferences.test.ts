@@ -1,14 +1,14 @@
 import { vi } from "vitest";
 import { DEFAULT_PREFERENCES, loadPreferences, savePreferences, UI_PREFERENCES_KEY } from "./uiPreferences";
 
-const FIELDS = ["autoScroll", "codeWrap", "fontSize", "sendKey", "sidebarOpen", "theme", "thinkingOpen"];
+const FIELDS = ["autoScroll", "codeWrap", "fontSize", "inspectorOpen", "sendKey", "sidebarOpen", "theme", "thinkingOpen"];
 
 afterEach(() => vi.restoreAllMocks());
 
 test("預設值等於現況", () => {
   expect(DEFAULT_PREFERENCES).toEqual({
     thinkingOpen: false, theme: "dark", fontSize: "medium", sendKey: "ctrl-enter",
-    autoScroll: false, codeWrap: true, sidebarOpen: true,
+    autoScroll: false, codeWrap: true, sidebarOpen: true, inspectorOpen: true,
   });
   expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);
 });
@@ -23,7 +23,7 @@ test.each([["{壞"], ["[]"], ["null"], ['"light"'], ["123"], [JSON.stringify({ t
   expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);
 });
 
-test("寫入只含白名單七欄，未知欄位捨棄", () => {
+test("寫入只含白名單八欄，未知欄位捨棄", () => {
   savePreferences({ ...DEFAULT_PREFERENCES, theme: "light", extra: "合成對話內容" } as never);
   const stored = JSON.parse(localStorage.getItem(UI_PREFERENCES_KEY)!);
   expect(Object.keys(stored).sort()).toEqual(FIELDS);
@@ -43,4 +43,10 @@ test("讀取不寫入儲存", () => {
   const spy = vi.spyOn(Storage.prototype, "setItem");
   loadPreferences();
   expect(spy).not.toHaveBeenCalled();
+});
+
+// workspace-sidebars 決策 9（M-188）：inspectorOpen 為同一偏好鍵內的白名單欄位，預設 true。
+test.each([[false, false], [true, true], ["no", true], [0, true], [null, true]])("inspectorOpen 存 %o 讀回 %o", (stored, expected) => {
+  localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify({ inspectorOpen: stored }));
+  expect(loadPreferences().inspectorOpen).toBe(expected);
 });

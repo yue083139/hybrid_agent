@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import App from "./App";
+import { renderChat } from "./renderChat";
 import Conversations from "./Conversations";
 import { DEFAULT_PREFERENCES, savePreferences, type UiPreferences } from "./uiPreferences";
 
@@ -14,7 +14,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 async function typed(sendKey: UiPreferences["sendKey"]) {
   savePreferences({ ...DEFAULT_PREFERENCES, sendKey });
-  render(<App />);
+  await renderChat();
   const box = screen.getByRole("textbox", { name: "訊息" });
   await userEvent.type(box, "合成訊息");
   return box;
@@ -43,7 +43,7 @@ test.each([
 
 test("送出鈕停用時按鍵不送出", async () => {
   savePreferences({ ...DEFAULT_PREFERENCES, sendKey: "enter" });
-  render(<App />);
+  await renderChat();
   fireEvent.keyDown(screen.getByRole("textbox", { name: "訊息" }), { key: "Enter" });
   await Promise.resolve();
   expect(chats()).toBe(0);

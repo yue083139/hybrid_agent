@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import Conversations from './Conversations';
+import { DEFAULT_PREFERENCES, savePreferences } from './uiPreferences';
 
 beforeEach(()=>vi.stubGlobal('fetch',vi.fn()));
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
@@ -55,7 +56,7 @@ test('新增、改名、確認刪除與收合會話欄',async()=>{
  expect(screen.queryByRole('button',{name:'新名稱'})).not.toBeInTheDocument();
  await userEvent.click(screen.getByRole('button',{name:'新增會話'}));
  await screen.findByRole('button',{name:'新對話 3'});
- const toggle=screen.getByRole('button',{name:'會話欄'});
+ const toggle=screen.getByRole('button',{name:'收合會話欄'});
  await userEvent.click(toggle);expect(toggle).toHaveAttribute('aria-expanded','false');
 });
 
@@ -114,4 +115,33 @@ test('未知結果不自動重送，明確操作才使用新請求 ID',async()=>
  render(<Conversations/>);await screen.findByText('生成結果未知，不會自動再送出。');
  expect(posted).toEqual([]);await userEvent.click(screen.getByRole('button',{name:'以新請求重試'}));
  await screen.findByText('新請求答案');expect(posted).toHaveLength(1);expect(posted[0]).not.toBe(oldId);
+});
+
+// workspace-sidebars 決策 9（M-188）：會話欄收合成窄軌，只留展開鈕；點鈕不寫偏好。
+test('收合會話欄：列表隱藏、展開鈕仍可見且不寫偏好',async()=>{
+ setup();const spy=vi.spyOn(Storage.prototype,'setItem');
+ render(<Conversations/>);
+ await screen.findByRole('button',{name:'會話甲'});
+ const sidebar=screen.getByRole('complementary',{name:'會話列表'});
+ const collapse=within(sidebar).getByRole('button',{name:'收合會話欄'});
+ expect(collapse).toHaveAttribute('aria-controls','history-sidebar');
+ await userEvent.click(collapse);
+ const expand=within(sidebar).getByRole('button',{name:'展開會話欄'});
+ expect(expand).toBeVisible();expect(expand).toHaveAttribute('aria-expanded','false');
+ expect(sidebar).toHaveAttribute('data-collapsed','true');
+ expect(screen.queryByRole('button',{name:'會話甲'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'新增會話'})).not.toBeInTheDocument();
+ await userEvent.click(expand);
+ expect(screen.getByRole('button',{name:'會話甲'})).toBeVisible();
+ expect(spy).not.toHaveBeenCalled();
+});
+
+test.each([[true,true],[false,false]])('自動捲動＝%s 時會話更新後捲整頁到底',async(autoScroll,called)=>{
+ setup(); savePreferences({...DEFAULT_PREFERENCES,autoScroll});
+ const scroll=vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+ render(<Conversations/>);
+ await screen.findByLabelText('會話模型 ID');
+ await act(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(null))));
+ if(called)expect(scroll).toHaveBeenCalledWith(expect.objectContaining({top:document.documentElement.scrollHeight}));else expect(scroll).not.toHaveBeenCalled();
+ localStorage.clear();
 });

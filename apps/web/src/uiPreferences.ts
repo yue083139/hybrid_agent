@@ -10,17 +10,19 @@ export type UiPreferences = {
   autoScroll: boolean;
   codeWrap: boolean;
   sidebarOpen: boolean;
+  inspectorOpen: boolean;
 };
 
 // 預設值必須等於加入偏好前的畫面與操作（settings-preferences D2）。
 export const DEFAULT_PREFERENCES: UiPreferences = Object.freeze({
   thinkingOpen: false, theme: "dark", fontSize: "medium", sendKey: "ctrl-enter",
-  autoScroll: false, codeWrap: true, sidebarOpen: true,
+  autoScroll: false, codeWrap: true, sidebarOpen: true, inspectorOpen: true,
 });
 
 const ALLOWED: { [K in keyof UiPreferences]: readonly UiPreferences[K][] } = {
   thinkingOpen: [true, false], theme: ["system", "light", "dark"], fontSize: ["small", "medium", "large"],
   sendKey: ["enter", "ctrl-enter"], autoScroll: [true, false], codeWrap: [true, false], sidebarOpen: [true, false],
+  inspectorOpen: [true, false],
 };
 const FIELDS = Object.keys(ALLOWED) as (keyof UiPreferences)[];
 const MAX_RAW = 1024;

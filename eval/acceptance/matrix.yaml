@@ -655,3 +655,48 @@ rows:
     守門: apps/web/src/SettingsPage.test.tsx
     狀態: covered
     卡: device-fit-classifier
+  - id: M-180
+    聲明: 設定頁左側五類分類欄，一次只顯示一類、預設第一類；既有區塊各屬一類；切換分類保留未儲存輸入
+    守門: apps/web/src/SettingsPage.test.tsx
+    狀態: covered
+    卡: workspace-sidebars
+  - id: M-181
+    聲明: 對話頁與會話頁右側「對話設定」欄含供應商／模型與四項介面偏好，與設定頁共用介面偏好鍵、不新增儲存鍵
+    守門: apps/web/src/ConversationInspector.test.tsx
+    狀態: covered
+    卡: workspace-sidebars
+  - id: M-182
+    聲明: 本地預設模型取 /v1/settings 的 classifier_model，只套用於對話頁初值、新建會話、切回 Ollama；已存會話照伺服器值；回應前本地送出與新增會話停用；讀取失敗回退 qwen3:4b；對話頁手改不覆蓋
+    守門: apps/web/src/LocalModel.test.tsx
+    狀態: covered
+    卡: workspace-sidebars
+  - id: M-183
+    聲明: 分組面板與連結配色走主題變數，深淺兩套對比 ≥4.5:1；a／a:visited 不落回瀏覽器預設藍
+    守門: apps/web/src/themeContrast.test.ts
+    狀態: covered
+    卡: workspace-sidebars
+  - id: M-184
+    聲明: 帶編修參數的結果卡片只留標示原文、等級與編輯按鈕，標記與三選一在彈窗內；Esc 先關內層、焦點回按鈕、重開保留；彈窗內送出本體與改版前相同
+    守門: apps/web/src/RiskDialog.test.tsx；apps/web/src/BlockReview.test.tsx
+    狀態: covered
+    卡: workspace-sidebars
+  - id: M-185
+    聲明: 勾選為滑動開關、單選為分段按鈕列，仍為原生 input 可鍵盤切換且有焦點框；開關兩態對軌道底色 ≥3:1；元件間距三階變數
+    守門: apps/web/src/themeContrast.test.ts；apps/web/src/SettingsPage.test.tsx
+    狀態: covered
+    卡: workspace-sidebars
+  - id: M-186
+    聲明: 寬螢幕下會話列表、對話設定欄、設定分類欄 sticky 隨視窗捲動並各自內捲
+    守門: apps/web/src/themeContrast.test.ts
+    狀態: covered
+    卡: workspace-sidebars
+  - id: M-187
+    聲明: 主選單依序會話、臨時對話、設定，進站預設會話
+    守門: apps/web/src/App.test.tsx
+    狀態: covered
+    卡: workspace-sidebars
+  - id: M-188
+    聲明: 會話列表與對話設定欄各可收合成窄軌並保留展開鈕；初值依 sidebarOpen／inspectorOpen 偏好；點鈕不寫偏好
+    守門: apps/web/src/ConversationInspector.test.tsx；apps/web/src/Conversations.test.tsx；apps/web/src/uiPreferences.test.ts
+    狀態: covered
+    卡: workspace-sidebars

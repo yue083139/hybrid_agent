@@ -26,6 +26,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
+    // 整頁互動測試多為十餘次 userEvent；並行執行時預設 5 秒會偶發逾時（改版前基線即有 3 條），放寬單條上限。
+    testTimeout: 20000,
     // themeContrast.test.ts 以 ?raw 讀 App.css 計算對比；預設不處理 CSS 時 ?raw 讀回空字串。
     css: { include: [/App\.css/] },
   },

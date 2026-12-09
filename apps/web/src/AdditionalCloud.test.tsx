@@ -2,6 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import App from "./App";
+import { renderChat } from "./renderChat";
 import { parseConnection, parseModels, type CloudProvider } from "./api";
 
 const names = { gemini: "Gemini", anthropic: "Claude（Anthropic）" };
@@ -17,13 +18,14 @@ beforeEach(() => {
       const body = JSON.parse(init!.body as string) as { target: { provider: CloudProvider } };
       return json({ answer: `${body.target.provider} 合成回答`, level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: body.target.provider, sources: [] });
     }
+    if (path === "/v1/conversations") return json({ conversations: [] });
     return json(path === "/v1/settings" ? { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" } : keys);
   }));
 });
 afterEach(() => vi.unstubAllGlobals());
 
 test.each(["gemini", "anthropic"] as const)("%s選型只送當則", async (provider) => {
-  render(<App />);
+  await renderChat();
   await userEvent.selectOptions(screen.getByLabelText("供應商"), provider);
   expect(screen.getByRole("button", { name: "送出訊息" })).toBeDisabled();
   await screen.findByRole("option", { name: `${provider}-synthetic` });
@@ -38,7 +40,7 @@ test.each(["gemini", "anthropic"] as const)("%s選型只送當則", async (provi
 });
 
 test("雲端回答未完成時供應商、模型與送出均禁用", async () => {
-  render(<App />);
+  await renderChat();
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "gemini");
   await screen.findByRole("option", { name: "gemini-synthetic" });
   await userEvent.selectOptions(screen.getByLabelText("Gemini 模型"), "gemini-synthetic");
@@ -55,8 +57,8 @@ test("雲端回答未完成時供應商、模型與送出均禁用", async () =>
 
 test("跨家舊清單不覆寫，切換立即清空選型", async () => {
   let resolve!: (value: Response) => void;
+  await renderChat();
   vi.mocked(fetch).mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
-  render(<App />);
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "gemini");
   await userEvent.selectOptions(screen.getByLabelText("供應商"), "anthropic");
   await screen.findByRole("option", { name: "anthropic-synthetic" });
@@ -71,8 +73,8 @@ test("錯家的模型與連線回應不能通過驗證", () => {
 });
 
 test.each(["gemini", "anthropic"] as const)("%s未設金鑰可重新載入模型", async (provider) => {
+  await renderChat();
   vi.mocked(fetch).mockResolvedValueOnce(json({ code: "KEY_NOT_CONFIGURED", message: key }, 409));
-  render(<App />);
   await userEvent.selectOptions(screen.getByLabelText("供應商"), provider);
   expect(await screen.findByRole("alert")).toHaveTextContent("尚未設定金鑰");
   expect(document.body.innerHTML).not.toContain(key);
@@ -83,6 +85,7 @@ test.each(["gemini", "anthropic"] as const)("%s未設金鑰可重新載入模型
 test.each(["gemini", "anthropic"] as const)("%s金鑰清空與空body連線測試", async (provider) => {
   render(<App />);
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   const group = await screen.findByRole("group", { name: names[provider] });
   const input = within(group).getByLabelText(`${names[provider]} API 金鑰`);
   vi.mocked(fetch).mockResolvedValueOnce(json({ provider, configured: true, last4: "0000", updated_at: null }));
@@ -101,12 +104,14 @@ test("離開設定頁後舊連線不影響新的金鑰表單", async () => {
   vi.mocked(fetch).mockImplementation(async (path) => json(path === "/v1/settings" ? { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" } : { keys: keys.keys.map((k) => ({ ...k, configured: true, last4: "0000" })) }));
   render(<App />);
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   let resolve!: (value: Response) => void;
   const group = await screen.findByRole("group", { name: "Gemini" });
   vi.mocked(fetch).mockImplementationOnce(() => new Promise((r) => { resolve = r; }));
   await userEvent.click(within(group).getByRole("button", { name: "測試連線" }));
-  await userEvent.click(screen.getByRole("button", { name: "對話" }));
+  await userEvent.click(screen.getByRole("button", { name: "臨時對話" }));
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  await userEvent.click(screen.getByRole("button", { name: "雲端" }));
   await screen.findByRole("group", { name: "Gemini" });
   await act(async () => resolve(json({ provider: "gemini", connected: true })));
   expect(screen.queryByText("Gemini 連線成功")).not.toBeInTheDocument();
