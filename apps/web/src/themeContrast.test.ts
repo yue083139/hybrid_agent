@@ -210,7 +210,8 @@ test("外框不以固定最大寬度置中，左右邊距取 --shell-gutter；�
   const shell = rules(top, /^\.app-shell$/);
   expect(shell).not.toBe("");
   expect(shell).not.toMatch(/max-width/);
-  expect(shell).not.toMatch(/margin:\s*0\s+auto/);
+  expect(shell).not.toMatch(/margin[a-z-]*:[^;]*auto/);
+  expect(shell).not.toMatch(/(^|;)\s*width:/);
   expect(shell).toMatch(/padding[^;]*var\(--shell-gutter\)/);
   expect(rules(top, /^:root$/)).toMatch(/--shell-gutter:\s*clamp\(/);
   const content = rules(top, /^\.settings-content$/);
@@ -224,6 +225,9 @@ test("中間對話區與輸入框設 60rem 閱讀上限並置中（M-189）", ()
     const body = rules(top, selector);
     expect(body, String(selector)).toMatch(/max-width:\s*60rem/);
     expect(body, String(selector)).toMatch(/justify-self:\s*center/);
+    // 少了 width: 100% 時 justify-self: center 會讓格線項目縮成內容寬度；後加的覆寫規則也要擋（實作輪評審 m1）。
+    expect(body, String(selector)).toMatch(/(^|;)\s*width:\s*100%/);
+    expect(body, String(selector)).not.toMatch(/max-width:\s*none|justify-self:\s*(start|end|stretch|normal)/);
   }
 });
 
@@ -231,4 +235,27 @@ test("外框解析錯時會紅：置中的舊外框被抓出", () => {
   const old = ".app-shell { max-width: 1080px; margin: 0 auto; padding: 2rem 2.5rem 4rem; }";
   expect(rules(topLevel(old), /^\.app-shell$/)).toMatch(/max-width/);
   expect(rules(topLevel(old), /^\.app-shell$/)).not.toMatch(/var\(--shell-gutter\)/);
+});
+
+// edge-anchored-layout 決策 5：按鈕內距加大、按鈕之間統一取 --button-gap（M-190）。
+const BUTTON_ROWS = [/^\.main-nav$/, /^\.actions$/, /^\.settings-nav$/, /^\.hl-card-actions$/, /^\.mark-toolbar$/, /^\.mark-list$/, /^\.mark-list li$/];
+test("按鈕內距加大、按鈕列間距統一取 --button-gap（M-190）", () => {
+  const top = topLevel(css);
+  const button = rules(top, /^button$/);
+  expect(button).toMatch(/padding:\s*\.7rem 1\.25rem/);
+  expect(button).toMatch(/line-height:\s*1\.4/);
+  const gap = rules(top, /^:root$/).match(/--button-gap:\s*([.\d]+)rem/);
+  expect(Number(gap?.[1])).toBeGreaterThanOrEqual(0.75);
+  for (const selector of BUTTON_ROWS) expect(rules(top, selector), String(selector)).toMatch(/(^|;)\s*gap:\s*var\(--button-gap\)/);
+  expect(rules(top, /^\.history-item$/)).toMatch(/margin-top:\s*\.75rem/);
+});
+
+test("按鈕列解析錯時會紅：寫死 6px 的列被抓出", () => {
+  expect(rules(".mark-toolbar { display: flex; gap: 6px; }", /^\.mark-toolbar$/)).not.toMatch(/gap:\s*var\(--button-gap\)/);
+});
+
+test("標示卡片標題大字粗體（edge-anchored-layout 決策 6）", () => {
+  const title = rules(topLevel(css), /^\.hl-card-word$/);
+  expect(title).toMatch(/font-size:\s*1\.25rem/);
+  expect(title).toMatch(/font-weight:\s*700/);
 });

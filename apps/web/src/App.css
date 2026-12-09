@@ -29,14 +29,14 @@
   color-scheme: light;
 }
 /* workspace-sidebars 決策 6、7：表單間距三階；選單列高度供側欄 sticky 定位。 */
-:root { --space-1: .5rem; --space-2: .75rem; --space-3: 1.25rem; --nav-height: 3.75rem; --shell-gutter: clamp(1rem, 1.5vw, 1.5rem); }
+:root { --space-1: .5rem; --space-2: .75rem; --space-3: 1.25rem; --nav-height: 3.75rem; --shell-gutter: clamp(1rem, 1.5vw, 1.5rem); --button-gap: .85rem; }
 :root[data-font-size="small"] { --message-font-size: .9rem; }
 :root[data-font-size="medium"] { --message-font-size: 1rem; }
 :root[data-font-size="large"] { --message-font-size: 1.15rem; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, input, textarea, select { font: inherit; }
-button { border: 1px solid var(--button-border); border-radius: 8px; padding: .55rem 1rem; color: var(--button-fg); background: var(--button-bg); cursor: pointer; }
+button { border: 1px solid var(--button-border); border-radius: 8px; padding: .7rem 1.25rem; line-height: 1.4; color: var(--button-fg); background: var(--button-bg); cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 input, textarea, select { width: 100%; color: var(--text); background: var(--input-bg); border: 1px solid var(--input-border); border-radius: 8px; padding: .65rem; margin-top: .35rem; }
@@ -51,7 +51,7 @@ header { border-bottom: 1px solid var(--border); padding-bottom: 1rem; }
 .brand span { font-size: .75rem; font-weight: 400; color: var(--accent); margin-left: 1rem; border: 1px solid var(--pill-border); border-radius: 20px; padding: .25rem .6rem; }
 header p, .muted { color: var(--muted); font-size: .9rem; }
 /* 主選單列任何寬度都黏在頂端（決策 7）；彈窗與窄螢幕覆蓋式會話欄須壓在其上。 */
-.main-nav { position: sticky; top: 0; z-index: 20; background: var(--bg); display: flex; align-items: center; gap: .65rem; min-height: var(--nav-height); margin-top: .75rem; }
+.main-nav { position: sticky; top: 0; z-index: 20; background: var(--bg); display: flex; align-items: center; gap: var(--button-gap); min-height: var(--nav-height); margin-top: .75rem; }
 .main-nav button, .settings-nav button, .secondary { background: transparent; color: var(--secondary-fg); border-color: var(--input-border); }
 .main-nav button[aria-pressed="true"], .settings-nav button[aria-pressed="true"] { background: var(--nav-on-bg); border-color: var(--accent); }
 h1 { font-size: 1.8rem; margin-bottom: .35rem; }
@@ -83,7 +83,7 @@ mark { background: var(--hl-mask-bg); color: var(--hl-mask-fg); border-radius: 3
 .other-models { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .2s ease, opacity .2s ease; }
 .other-models > div { min-height: 0; overflow: hidden; }
 .other-models[data-expanded="true"] { grid-template-rows: 1fr; opacity: 1; }
-.actions { display: flex; align-items: center; justify-content: space-between; gap: .65rem; margin-top: 1rem; }
+.actions { display: flex; align-items: center; justify-content: space-between; gap: var(--button-gap); margin-top: 1rem; }
 .keys-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .key-card { min-width: 0; margin: 0; }
 legend { padding: 0 .4rem; font-weight: 600; }
@@ -96,7 +96,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 /* workspace-sidebars 決策 1、4：設定分類欄＋淺一階分組面板。 */
 .settings-layout { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: var(--space-3); align-items: start; }
-.settings-nav { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); }
+.settings-nav { display: flex; flex-direction: column; gap: var(--button-gap); padding: var(--space-2); }
 .settings-nav button { text-align: left; }
 .settings-content { min-width: 0; max-width: 60rem; }
 .settings-group { background: var(--group-bg); border-color: var(--group-border); padding: var(--space-3); margin: 0 0 var(--space-3); }
@@ -167,7 +167,7 @@ input[type="range"]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border-ra
 @media (min-width: 701px) {
  .history-sidebar { position: sticky; top: calc(var(--nav-height) + var(--space-2)); max-height: calc(100vh - var(--nav-height) - 2 * var(--space-2)); overflow-y: auto; }
 }
-.history-item { width: 100%; margin-top: .5rem; text-align: left; overflow-wrap: anywhere; }
+.history-item { width: 100%; margin-top: .75rem; text-align: left; overflow-wrap: anywhere; }
 .history-item[aria-pressed="true"] { outline: 2px solid var(--accent); }
 .history-content { min-width: 0; }
 @media (max-width: 700px) {
@@ -186,15 +186,16 @@ button.hl { font: inherit; padding: 0; border: 0; margin: 0; cursor: pointer; us
 .hl-card { position: absolute; z-index: 10; left: 0; top: 1.8em; width: min(22rem, 80vw); background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: .75rem; white-space: normal; box-shadow: 0 6px 20px rgb(0 0 0 / .4); }
 .hl-card p { margin: .25rem 0; }
 .hl-drawer { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: 12px 12px 0 0; }
-.hl-card-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: .5rem; }
+.hl-card-word { font-size: 1.25rem; font-weight: 700; margin: 0 0 .35rem; overflow-wrap: anywhere; }
+.hl-card-actions { display: flex; flex-wrap: wrap; gap: var(--button-gap); align-items: center; margin-top: .5rem; }
 .hl-card-button { min-height: 44px; min-width: 44px; }
 .message.markable { cursor: text; user-select: text; }
-.mark-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.mark-toolbar { display: flex; flex-wrap: wrap; gap: var(--button-gap); align-items: center; margin: 8px 0; }
 .mark-toolbar .mark-block { border-color: var(--hl-block-border); }
 .mark-toolbar .mark-mask { border-color: var(--hl-mask-border); }
 .mark-toolbar .mark-allow { border-color: var(--hl-allow-line); }
-.mark-list { list-style: none; padding: 0; display: grid; gap: 6px; }
-.mark-list li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mark-list { list-style: none; padding: 0; display: grid; gap: var(--button-gap); }
+.mark-list li { display: flex; gap: var(--button-gap); align-items: center; flex-wrap: wrap; }
 .mark-preview { margin: 8px 0; }
 button.danger { background: var(--danger-bg); border-color: var(--hl-block-border); color: var(--danger-fg); }
 button.danger:disabled { opacity: 0.5; }

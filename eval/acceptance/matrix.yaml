@@ -705,3 +705,13 @@ rows:
     守門: apps/web/src/themeContrast.test.ts
     狀態: covered
     卡: edge-anchored-layout
+  - id: M-190
+    聲明: 按鈕內距加大；所有按鈕列間距取 --button-gap（≥ .75rem），不寫死像素
+    守門: apps/web/src/themeContrast.test.ts
+    狀態: covered
+    卡: edge-anchored-layout
+  - id: M-191
+    聲明: 按住左鍵拖曳選取時標示卡片不出現、按下即收起未固定卡片、選出文字放開不固定；卡片標題無引號大字粗體
+    守門: apps/web/src/HighlightCard.test.tsx；apps/web/src/themeContrast.test.ts
+    狀態: covered
+    卡: edge-anchored-layout
