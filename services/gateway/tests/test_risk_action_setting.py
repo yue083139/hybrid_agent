@@ -244,7 +244,9 @@ def break_storage(case, stack, monkeypatch):
             return real(path, *args, **kwargs)
 
         monkeypatch.setattr(app_module, "secure_directory", unavailable)
-    elif case == "已存 BLOCK 後設定目錄不在":
+    elif case == "競態防線：通過檢查後設定目錄不在":
+        # 真實 secure_directory 會重建目錄（刪目錄＝刪檔，回到 DEFAULT 屬認可的回滾）；
+        # 這裡讓它不建目錄，只驗「通過檢查後讀檔時目錄已不在」的競態防線，不是刪目錄的驗收。
         stack.write(saved("BLOCK"))
         stack.data_dir = stack.data_dir.parent / "missing-data"
         monkeypatch.setattr(app_module, "secure_directory", lambda path, *a, **k: path)
@@ -256,7 +258,7 @@ def break_storage(case, stack, monkeypatch):
         *CORRUPT,
         "讀取 PermissionError",
         "已存 BLOCK 後資料根不可用",
-        "已存 BLOCK 後設定目錄不在",
+        "競態防線：通過檢查後設定目錄不在",
         "合法 LOCAL",
     ],
 )

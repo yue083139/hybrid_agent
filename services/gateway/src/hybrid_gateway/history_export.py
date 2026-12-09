@@ -22,7 +22,8 @@ def ranges(turn):
         found += [(s.start, s.end, s.type) for s in turn.result.spans]
         found += [(h.start, h.end, "標示") for h in turn.result.highlights]
     found += [(m.start, m.end, "標示") for m in turn.marks]
-    # override-three-choices 的 revised_marks 尚待批准；欄位缺席或為 null 時只取其餘三者。
+    # revised_marks 欄位目前在基線內，但 override-three-choices 契約第 9 項仍待負責人批准；
+    # 以 getattr 讀取，負責人不批而 revert 該欄位時本函式仍正確（缺席或 null 只取其餘三者）。
     found += [(m.start, m.end, "標示") for m in (getattr(turn, "revised_marks", None) or [])]
     return found
 

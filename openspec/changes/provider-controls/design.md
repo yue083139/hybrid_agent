@@ -149,6 +149,8 @@ PUT 收完整 `ProviderControls`（`additionalProperties: false`，三家與 `we
 
 本卡 `specs/egress-routing/spec.md` 以 override-three-choices v0.3 的同名 MODIFIED 條文為底再加一句，故 MUST 在 override-three-choices 之後歸檔；`cloud-web-search` 的 MODIFIED 無他卡交疊。若 override-three-choices 改稿動到該條，本卡歸檔前重新以其最終條文為底。
 
+`specs/risk-action-setting/spec.md` 以 settings-risk-action v0.2 的 ADDED 需求「設定讀取失敗或值不合法時必須以拒絕生效」為底改寫（實作輪架構 M1：原文「照常回應 `route=BLOCK`」「高危雲端目標 MUST 回 200」與本卡控制不可用即 503 互斥），故 settings-risk-action MUST 先歸檔，本卡再歸檔；若其改稿動到該條，本卡歸檔前重新以其最終條文為底。
+
 ## 與 fail-closed 紀律的關係
 
 本卡新增的兩個拒絕碼都在 `get_secret` 之前，不新增任何放行路徑。既有「判定器故障且無有效覆寫 ⇒ 零出境」負例不變；M-157 另加交叉：判定器故障 × 搜尋關、判定器故障 × 其他家停用，仍零出境。

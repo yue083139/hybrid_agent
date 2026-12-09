@@ -179,6 +179,17 @@ async def initialize(settings, history_backend=None, backend=None):
                 if history_value is None:
                     raise VaultUnavailable()
                 await ConversationStore(history_backend, history_value.encode("ascii")).list()
+            outcome = InitOutcome()
+            if history_value is None and not history_keys and not backup_present:
+                # 金鑰遺失後刪除全部再初始化：舊保留設定是舊金鑰密文，留著會讓會話端點永久 503。
+                # 金鑰缺席時既有設定鍵必定解不開；須在 ensure_key 寫入新金鑰之前重置，否則重置失敗後
+                # 重跑 init 時金鑰已在、不再符合條件（history-data-controls D4，架構 N1／實作輪 P1）。
+                # 金鑰仍在時不動，即使設定鍵毀損。
+                stale = await history_backend.read_setting()
+                if stale is not None:
+                    if not await history_backend.write_setting(None, stale):
+                        raise VaultUnavailable()
+                    outcome.retention_reset = True
             api = ensure_key(backend, "master-key", has_data=api_has_data, secret=settings.master_key)
             history = ensure_key(
                 backend,
@@ -191,18 +202,6 @@ async def initialize(settings, history_backend=None, backend=None):
                 "ascii"
             ) or backend.get_password("hybrid_agent", "history-master-key") != history.decode("ascii"):
                 raise VaultUnavailable()
-            outcome = InitOutcome()
-            if history_value is None and not history_keys and not backup_present:
-                # 金鑰遺失後刪除全部再初始化：舊保留設定是舊金鑰密文，留著會讓會話端點永久 503。
-                # 只在本次新產生金鑰時重置；金鑰仍在時不動（history-data-controls D4，架構 N1）。
-                stale = await history_backend.read_setting()
-                if stale is not None:
-                    try:
-                        ConversationStore(history_backend, history).decode_setting(stale)
-                    except HistoryError:
-                        if not await history_backend.write_setting(None, stale):
-                            raise VaultUnavailable() from None
-                        outcome.retention_reset = True
             Vault(paths.vault, api)
             return outcome
         except (HistoryError, VaultUnavailable):

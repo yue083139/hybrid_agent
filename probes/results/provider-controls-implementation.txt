@@ -60,3 +60,18 @@ $ npx vitest run src/ProviderControls.test.tsx
 變異 讀取失敗改視為全啟用: 退出碼 1 Tests  1 failed | 5 passed (6)
 變異 會話停用者仍請求模型清單: 退出碼 1 Tests  1 failed | 5 passed (6)
 web 變異全數轉紅
+
+# 實作輪紅隊 m1（load() 讀檔 OSError 分支無負例）
+
+## 變異：load() 的 except Exception 分支改為 FACTORY
+$ git diff -U0 -- src/hybrid_gateway/provider_controls.py（變異內容）
+-                self._fallback("UNREADABLE")
++                self._state = FACTORY
+$ uv run pytest -q --tb=no tests/test_provider_controls.py -k "not load_os_error"（變異下既有測試，即紅隊所見缺口）
+50 passed, 2 deselected in 20.62s
+$ uv run pytest -q --tb=no tests/test_provider_controls.py -k load_os_error
+FAILED tests/test_provider_controls.py::test_load_os_error_disables_all_cloud[open]
+FAILED tests/test_provider_controls.py::test_load_os_error_disables_all_cloud[secure_file]
+2 failed, 50 deselected in 10.57s
+$ （還原後）uv run pytest -q --tb=no tests/test_provider_controls.py
+52 passed in 20.36s

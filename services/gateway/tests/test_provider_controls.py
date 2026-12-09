@@ -249,6 +249,26 @@ def test_corrupt_file_disables_all_cloud(env, raw):
     assert counter.cloud == []
 
 
+@pytest.mark.parametrize("where", ["open", "secure_file"])
+def test_load_os_error_disables_all_cloud(env, monkeypatch, where):
+    """實作輪紅隊 m1：讀檔或收緊權限拋 OSError（非 FileNotFoundError、非格式錯）也必須落不可用態。"""
+    make, counter, _ = env
+
+    def broken(*args, **kwargs):
+        raise OSError("合成 I/O 失敗")
+
+    # 只換本模組的名稱解析，不影響 lifespan 其他設定的讀檔。
+    monkeypatch.setattr(provider_controls, where, broken, raising=False)
+    with make(file=ALL_ON) as client:
+        assert client.get("/v1/provider-controls").json() == {"code": "PROVIDER_CONTROLS_UNAVAILABLE"}
+        for provider in PROVIDERS:
+            result = chat(client, provider)
+            assert result.status_code == 503 and result.json() == {"code": "PROVIDER_CONTROLS_UNAVAILABLE"}
+            models = client.get(f"/v1/providers/{provider}/models")
+            assert models.status_code == 503 and models.json() == {"code": "PROVIDER_CONTROLS_UNAVAILABLE"}
+    assert counter.cloud == []
+
+
 def test_missing_file_is_factory_default(env):
     make, counter, _ = env
     with make() as client:
@@ -434,4 +454,3 @@ def test_unavailable_refusal_logged_and_file_content_not_logged(env, caplog):
         r.getMessage().split()[1:] == ["code=PROVIDER_CONTROLS_UNAVAILABLE", "provider=gemini"]
         for r in caplog.records
     )
-
