@@ -340,6 +340,46 @@ rows:
     守門: services/gateway/tests/test_local_thinking.py；apps/web/src/Thinking.test.tsx
     狀態: covered
     卡: local-thinking-fold
+  - id: M-140
+    聲明: 會話保留期限只可為不限／30／90／365 天，預設不限；縮短須確認，設定毀損時會話讀寫端點固定 503（刪除全部除外）；金鑰遺失後刪除全部再初始化會重置設定並明示
+    守門: services/gateway/tests/test_history_retention.py；services/gateway/tests/test_storage_bootstrap.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-141
+    聲明: 到期以最後一則已定案訊息時間判定，改名與讀取不延長、逾期租約不阻擋到期；到期會話即使清掃失敗也不可讀、不可續聊、不進匯出，雲端呼叫零次
+    守門: services/gateway/tests/test_history_retention.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-142
+    聲明: 啟動時、每小時與設定變更後清掃，物理刪除到期且無進行中請求的會話，清掃結果於設定頁明示
+    守門: services/gateway/tests/test_history_retention.py；probes/history_data_controls_probe.py；probes/history_data_controls_live.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-143
+    聲明: 刪除全部須確認字，只依賴 Redis 可用，原子刪除不留部分會話，進行中請求不復活已刪會話
+    守門: services/gateway/tests/test_history_purge.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-144
+    聲明: 刪除全部後重寫 AOF 並刪受管備份，舊密文不留 live AOF；失敗明示不報完全清除；金鑰庫、主密鑰與 <data_dir>/settings/ 檔案雜湊不變
+    守門: services/gateway/tests/test_history_purge.py；probes/history_data_controls_probe.py；probes/history_data_controls_live.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-145
+    聲明: 匯出預設遮罩版，不含任何助手回答與思考，只含 route=CLOUD 非覆寫輪次並以全會話敏感子字串聯集替換（含跨輪回聲與整體判定範圍）；含原文版須確認旗標否則 422
+    守門: services/gateway/tests/test_history_export.py
+    狀態: covered
+    卡: history-data-controls
+  - id: M-146
+    聲明: 匯出只經同源下載，不呼叫雲端轉接器、不在伺服器或瀏覽器持久儲存留明文；任一會話損毀整次 503
+    守門: services/gateway/tests/test_history_export.py；services/gateway/tests/test_architecture.py；apps/web/src/DataControls.test.tsx
+    狀態: covered
+    卡: history-data-controls
+  - id: M-147
+    聲明: 刪除全部、清掃、改保留期限與匯出的稽核日誌只含事件 ID、動作、計數與結果，不含會話 ID、標題或內容
+    守門: services/gateway/tests/test_history_purge.py；services/gateway/tests/test_history_export.py
+    狀態: covered
+    卡: history-data-controls
   - id: M-096
     聲明: 會話輪次保存結果撞會話容量上限時，該輪立即標失敗（HISTORY_LIMIT）並釋放會話，不等租約到期；相同 request_id 重送不重新生成；收尾寫入失敗仍回 HISTORY_LIMIT
     守門: services/gateway/tests/test_conversation_limit_release.py；services/gateway/tests/test_conversations.py

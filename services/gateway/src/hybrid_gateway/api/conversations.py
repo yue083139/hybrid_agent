@@ -51,7 +51,7 @@ class HistoryGuard:
         if not origin_allowed(scope, self.settings):
             await JSONResponse({"code": "ORIGIN_REJECTED"}, status_code=403)(scope, receive, no_store)
             return
-        if scope["method"] in {"POST", "PATCH"}:
+        if scope["method"] in {"POST", "PATCH", "PUT"}:
             media = [
                 v.split(b";", 1)[0].strip().lower()
                 for k, v in scope["headers"]
@@ -65,15 +65,19 @@ class HistoryGuard:
         await self.app(scope, receive, no_store)
 
 
-def store_for(request):
-    if not request.app.state.storage_available:
+def store_for_app(app):
+    if not app.state.storage_available:
         raise HistoryError("HISTORY_KEY_UNAVAILABLE")
-    if request.app.state.history_backup_error:
+    if app.state.history_backup_error:
         raise HistoryError()
-    if request.app.state.history is not None:
-        return request.app.state.history
-    key = acquire_history_key(request.app.state.settings.history_master_key)
-    return ConversationStore(request.app.state.history_backend, key)
+    if app.state.history is not None:
+        return app.state.history
+    key = acquire_history_key(app.state.settings.history_master_key)
+    return ConversationStore(app.state.history_backend, key)
+
+
+def store_for(request):
+    return store_for_app(request.app)
 
 
 @router.post("", response_model=Conversation, status_code=201)

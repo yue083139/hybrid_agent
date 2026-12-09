@@ -8,6 +8,7 @@ import socket
 import sqlite3
 import subprocess
 from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
@@ -110,6 +111,11 @@ def legacy_gateway_stopped(port):
         raise VaultUnavailable() from None
 
 
+@dataclass
+class InitOutcome:
+    retention_reset: bool = False
+
+
 async def initialize(settings, history_backend=None, backend=None):
     with LifecycleLock():
         legacy_gateway_stopped(settings.gateway_port)
@@ -149,6 +155,17 @@ async def initialize(settings, history_backend=None, backend=None):
                 if history_value is None:
                     raise VaultUnavailable()
                 await ConversationStore(history_backend, history_value.encode("ascii")).list()
+            outcome = InitOutcome()
+            if history_value is None and not history_keys and not backup_present:
+                # 金鑰遺失後刪除全部再初始化：舊保留設定是舊金鑰密文，留著會讓會話端點永久 503。
+                # 金鑰缺席時既有設定鍵必定解不開；須在 ensure_key 寫入新金鑰之前重置，否則重置失敗後
+                # 重跑 init 時金鑰已在、不再符合條件（history-data-controls D4，架構 N1／實作輪 P1）。
+                # 金鑰仍在時不動，即使設定鍵毀損。
+                stale = await history_backend.read_setting()
+                if stale is not None:
+                    if not await history_backend.write_setting(None, stale):
+                        raise VaultUnavailable()
+                    outcome.retention_reset = True
             api = ensure_key(backend, "master-key", has_data=api_has_data, secret=settings.master_key)
             history = ensure_key(
                 backend,
@@ -162,6 +179,7 @@ async def initialize(settings, history_backend=None, backend=None):
             ) or backend.get_password("hybrid_agent", "history-master-key") != history.decode("ascii"):
                 raise VaultUnavailable()
             Vault(paths.vault, api)
+            return outcome
         except (HistoryError, VaultUnavailable):
             raise VaultUnavailable() from None
         finally:
@@ -239,7 +257,9 @@ def main(argv=None):
     try:
         settings = get_settings()
         if args.action == "init":
-            asyncio.run(initialize(settings))
+            outcome = asyncio.run(initialize(settings))
+            if outcome.retention_reset:
+                print("HISTORY_RETENTION_RESET")
         else:
             with LifecycleLock():
                 legacy_gateway_stopped(settings.gateway_port)

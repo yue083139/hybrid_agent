@@ -1,0 +1,20 @@
+redis_version: 7.4.11
+conversations_created: 128
+setting_written_at_128: True
+aof_marker_files_before_purge: 1
+purge_result: {"backups": "none", "compacted": true, "deleted": 129}
+conversations_after_purge: 0
+setting_kept_after_purge: True
+aof_marker_files_after_purge: 0
+sweep_delete_with_stale_setting: False
+sweep_delete_with_current_setting: True
+compact_after_sweep_delete: True
+http_create: 201
+http_retention_get: null
+http_export_masked: 200 masked.json"
+http_export_original_unconfirmed: 422 {'code': 'HISTORY_CONFIRMATION_REQUIRED'}
+http_purge_wrong_phrase: 422 {'code': 'HISTORY_CONFIRMATION_REQUIRED'} remaining=1
+http_purge: 200 {"backups": "none", "compacted": true, "deleted": 1}
+http_list_after_purge: {'conversations': []}
+settings_dir_unchanged: True
+PROBE_DONE

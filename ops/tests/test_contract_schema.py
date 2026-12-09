@@ -395,3 +395,60 @@ def test_settings_patch_responses():
     assert set(patch["responses"]) == {"200", "403", "409", "415", "422", "503"}
     body = patch["requestBody"]["content"]["application/json"]["schema"]["$ref"]
     assert body == "#/components/schemas/SettingsUpdate"
+
+
+# history-data-controls（v0.7.0）：資料控制請求與回應的正負例。
+@pytest.mark.parametrize(
+    ("schema", "instance", "ok"),
+    [
+        (
+            "RetentionUpdate",
+            {"retention_days": 30, "expected_revision": 0, "acknowledge_deletion": True},
+            True,
+        ),
+        ("RetentionUpdate", {"retention_days": None, "expected_revision": 3}, True),
+        ("RetentionUpdate", {"retention_days": 7, "expected_revision": 0}, False),
+        (
+            "RetentionUpdate",
+            {"retention_days": 30, "expected_revision": 0, "acknowledge_deletion": False},
+            False,
+        ),
+        ("PurgeRequest", {"confirmation": "DELETE_ALL_CONVERSATIONS"}, True),
+        ("PurgeRequest", {"confirmation": "delete"}, False),
+        ("PurgeRequest", {}, False),
+        ("PurgeResult", {"deleted": 500, "compacted": False, "backups": "failed"}, True),
+        ("PurgeResult", {"deleted": 1, "compacted": True, "backups": "partial"}, False),
+        ("ExportRequest", {"mode": "masked"}, True),
+        ("ExportRequest", {"mode": "original", "confirm_plaintext": True}, True),
+        ("ExportRequest", {"mode": "plain"}, False),
+        ("ExportRequest", {"mode": "masked", "path": "/tmp/x"}, False),
+        ("ErrorBody", {"code": "HISTORY_CONFIRMATION_REQUIRED"}, True),
+        (
+            "RetentionSettings",
+            {
+                "retention_days": None,
+                "revision": 0,
+                "last_sweep": {"status": "never", "at": None, "deleted": 0, "compacted": False},
+            },
+            True,
+        ),
+        (
+            "RetentionSettings",
+            {
+                "retention_days": 60,
+                "revision": 0,
+                "last_sweep": {"status": "ok", "at": None, "deleted": 0, "compacted": True},
+            },
+            False,
+        ),
+    ],
+)
+def test_data_controls_contract(schema, instance, ok):
+    assert valid(schema, instance) is ok
+
+
+def test_data_controls_paths_present():
+    assert DOC["info"]["version"] == "0.7.0"
+    for path in ("/v1/conversations/retention", "/v1/conversations/purge", "/v1/conversations/export"):
+        assert path in DOC["paths"]
+    assert set(DOC["paths"]["/v1/conversations/retention"]) == {"get", "put"}

@@ -10,8 +10,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from hybrid_gateway import __version__
-from hybrid_gateway.api.conversations import HistoryGuard
+from hybrid_gateway.api.conversations import HistoryGuard, store_for_app
 from hybrid_gateway.api.conversations import router as conversations_router
+from hybrid_gateway.api.data_controls import router as data_controls_router
 from hybrid_gateway.api.keys import KeyMediaGuard
 from hybrid_gateway.api.keys import router as keys_router
 from hybrid_gateway.api.rules import load_rules
@@ -20,6 +21,7 @@ from hybrid_gateway.api.settings import router as settings_router
 from hybrid_gateway.api_guard import OriginGuard, validation_no_echo
 from hybrid_gateway.config import Settings, get_settings
 from hybrid_gateway.egress import DispatchFailure, dispatch, provider_metadata
+from hybrid_gateway.history_controls import Sweeper
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_ops import prune_backups
 from hybrid_gateway.history_redis import RedisBackend
@@ -86,12 +88,22 @@ def create_app(
             except VaultUnavailable:
                 app.state.vault = None
         warmup = asyncio.create_task(ollama.warmup())
+        # 啟動即清掃並重寫一次，之後每小時；失敗只記狀態，不阻塞服務（D3、D5）。
+        sweeping = (
+            asyncio.create_task(app.state.sweeper.loop(lambda: store_for_app(app)))
+            if app.state.storage_available
+            else None
+        )
         # 先啟動 HTTP；預熱中 readyz 為 503，不阻塞行程存活端點。
         await asyncio.sleep(0)
         try:
             yield
         finally:
             warmup.cancel()
+            if sweeping is not None:
+                sweeping.cancel()
+                with suppress(asyncio.CancelledError):
+                    await sweeping
             with suppress(asyncio.CancelledError):
                 await warmup
             try:
@@ -108,6 +120,7 @@ def create_app(
     app.state.risk_action = RiskActionSetting(settings)
     app.state.vault = vault
     app.state.history = history
+    app.state.sweeper = Sweeper()
     app.state.history_backup_error = False
     app.state.storage_available = True
     app.state.history_backend = RedisBackend(settings.history_redis_port)
@@ -118,6 +131,8 @@ def create_app(
     app.include_router(keys_router)
     app.include_router(rules_router)
     app.include_router(settings_router)
+    # 資料控制的固定路徑須先於 /{conversation_id}，否則 GET /retention 會被當成會話 ID 驗證。
+    app.include_router(data_controls_router)
     app.include_router(conversations_router)
 
     @app.exception_handler(HistoryError)

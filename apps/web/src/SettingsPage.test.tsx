@@ -13,6 +13,8 @@ function stub(initial: object, patchReply?: Response) {
     if (url === "/v1/settings" && init?.method === "PATCH") return patchReply ?? response(settings(JSON.parse(String(init.body)).high_risk_action, "RUNTIME"));
     if (url === "/v1/settings") return response(initial);
     if (url === "/v1/rules") return response({ rules: [] });
+    // history-data-controls 的資料控制區塊；給合法回應，避免額外警示干擾本檔斷言。
+    if (url === "/v1/conversations/retention") return response({ retention_days: null, revision: 0, last_sweep: { status: "never", at: null, deleted: 0, compacted: false } });
     return response(keys);
   });
   vi.stubGlobal("fetch", fetchMock);
