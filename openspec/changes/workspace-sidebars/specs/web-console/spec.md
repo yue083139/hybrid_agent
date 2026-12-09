@@ -18,11 +18,15 @@
 
 ### Requirement: 風險編輯彈窗
 
-被擋訊息（含高危降級本地回答）的風險編輯 MUST 在彈窗內進行：會話卡片只顯示帶標示的原文、等級與「編輯風險」按鈕；彈窗 MUST 為 `role="dialog"`、`aria-modal="true"`，Esc 或取消 MUST 關閉並把焦點還給該按鈕；彈窗內依標記重送與三選一送出的請求本體 MUST 與改版前相同，送出後彈窗關閉。
+凡帶編修參數（對話頁每則結果、會話頁最後一輪已完成者，不論等級）的結果卡片，MUST 只顯示唯讀的標示原文、等級列與「編輯風險」按鈕，標記工具列、依標記重送、三選一與憑證確認片語 MUST 在彈窗內進行。外層彈窗 MUST 為 `role="dialog"`、`aria-modal="true"`；內層確認框 MUST NOT 帶 `aria-modal`。Esc MUST 先關內層，內層未開時才關外層；關外層後焦點 MUST 回到該按鈕，重開時未送出的標記與片語 MUST 保留。彈窗內送出的請求本體 MUST 與改版前相同，送出後彈窗關閉。無編修參數的歷史輪次維持現行呈現。
 
 #### Scenario: 閱讀時不出現編輯控制
-- **WHEN** 一則訊息被擋且未開彈窗
+- **WHEN** 一則帶編修參數的結果（含被擋與一般回答）未開彈窗
 - **THEN** 卡片 MUST NOT 出現三選一按鈕或標記工具列
+
+#### Scenario: Esc 先關內層
+- **WHEN** 彈窗內「確認送出」已開，使用者按 Esc
+- **THEN** 只關內層，外層 MUST 仍開著且片語保留
 
 #### Scenario: 彈窗內選本機處理
 - **WHEN** 使用者開彈窗並選「本機處理」
@@ -42,11 +46,15 @@
 
 ### Requirement: 本地回答預設模型跟隨分類模型
 
-對話頁與會話頁選 Ollama（本地）時，預設模型 MUST 取 `/v1/settings` 的 `classifier_model`；讀取失敗才回退 `qwen3:4b`；使用者已手動修改模型 ID 時 MUST NOT 覆蓋。
+本地預設模型 MUST 取 `/v1/settings` 的 `classifier_model`，只套用於對話頁初值、新建會話與任一頁切回 Ollama；已存會話的 target MUST 照伺服器值，MUST NOT 被改寫。兩頁 MUST 共用同一讀取點；設定回應前，本地送出與新增會話 MUST 停用；讀取失敗才回退 `qwen3:4b`。對話頁使用者已手動修改模型 ID 時 MUST NOT 覆蓋。
 
 #### Scenario: make dev 選定小模型
 - **WHEN** `/v1/settings` 回 `classifier_model` 為 `qwen3:1.7b`，使用者未改模型 ID 即以本地送出
 - **THEN** 請求的 `target.model` MUST 為 `qwen3:1.7b`
+
+#### Scenario: 已存會話不被改寫
+- **WHEN** 既有會話存的 target 為 Ollama `qwen3:4b`，`classifier_model` 為 `qwen3:1.7b`
+- **THEN** 在該會話送出的 `target.model` MUST 為 `qwen3:4b`
 
 #### Scenario: 設定讀取失敗
 - **WHEN** `/v1/settings` 回錯誤

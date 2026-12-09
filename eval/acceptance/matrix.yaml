@@ -676,7 +676,7 @@ rows:
     狀態: uncovered
     卡: workspace-sidebars
   - id: M-184
-    聲明: 被擋訊息的風險編輯在彈窗內進行，卡片只留標示原文、等級與編輯按鈕；Esc 關閉焦點回按鈕；彈窗內送出本體與改版前相同
+    聲明: 帶編修參數的結果卡片只留標示原文、等級與編輯按鈕，標記與三選一在彈窗內；Esc 先關內層、焦點回按鈕、重開保留；彈窗內送出本體與改版前相同
     守門: 計畫新增（apps/web/src/RiskDialog.test.tsx；apps/web/src/BlockReview.test.tsx）
     狀態: uncovered
     卡: workspace-sidebars

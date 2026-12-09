@@ -1,4 +1,4 @@
-# workspace-sidebars 任務 v0.1
+# workspace-sidebars 任務 v0.2
 
 ## 0 提案
 
@@ -7,11 +7,11 @@
 
 ## 1 驗收（先紅）
 
-- [ ] 1.1 `SettingsPage.test.tsx`：五類分類按鈕、預設第一類、切換後只顯示該類、既有 11 區塊各屬一類、切換分類後未儲存輸入保留（M-180）
+- [ ] 1.1 `SettingsPage.test.tsx`：五類分類按鈕、預設第一類、切換後只顯示該類、既有 9 個頂層區塊各屬一類、切換分類後未儲存輸入保留（M-180）
 - [ ] 1.2 `ConversationInspector.test.tsx`：對話頁與會話頁皆有 `aside aria-label="對話設定"`，含供應商／模型與四項偏好；側欄改送出鍵後設定頁同步、localStorage 只有既有鍵（M-181）
-- [ ] 1.3 `App.test.tsx`／`Conversations.test.tsx`：`classifier_model` 為 `qwen3:1.7b` 時本地預設送 `qwen3:1.7b`；讀取失敗回退 `qwen3:4b`；手改後不被覆蓋（M-182）
-- [ ] 1.4 `themeContrast.test.ts`：`--link`、`--link-visited` 對 `--panel`／`--group-bg`，`--text`、`--muted` 對 `--group-bg`，深淺兩套皆 ≥4.5；`App.css` 的 `a`／`a:visited` 取 `var(--link)`／`var(--link-visited)`（M-183）
-- [ ] 1.5 `RiskDialog.test.tsx`＋`BlockReview.test.tsx` 改為先開彈窗：未開時無三選一；Esc 關閉且焦點回按鈕；彈窗內送出本體不變、送出後關閉（M-184）
+- [ ] 1.3 `App.test.tsx`／`Conversations.test.tsx`：`classifier_model` 為 `qwen3:1.7b` 時本地預設送 `qwen3:1.7b`；新建會話與切回 Ollama 用它、已存會話照伺服器值、設定回應前本地送出與新增會話停用、讀取失敗回退 `qwen3:4b`、對話頁手改後不被覆蓋、整頁只請求一次（M-182）
+- [ ] 1.4 `themeContrast.test.ts`：`--link`、`--link-visited` 對 `--panel`／`--group-bg`，`--text`、`--muted`、`--alert-fg`、`--secondary-fg`、`--accent` 對 `--group-bg`，深淺兩套皆 ≥4.5；`App.css` 的 `a`／`a:visited` 取 `var(--link)`／`var(--link-visited)`（M-183）
+- [ ] 1.5 `RiskDialog.test.tsx`＋`BlockReview.test.tsx` 改為先開彈窗：一般回答與被擋皆未開時無標記工具列與三選一；Esc 先關內層再關外層、焦點回按鈕；重開保留標記與片語；彈窗內送出本體不變、送出後關閉（M-184）
 - [ ] 1.6 `themeContrast.test.ts`：`--switch-on`、`--switch-off` 對 `--group-bg` ≥3:1、`--switch-knob` 對兩態 ≥3:1；`App.css` 解析：`.switch input`、`.segmented input` 皆設 `appearance: none` 且有 `:focus-visible` 規則；`.switch`／`.segmented` 設 `align-items: center` 且其 input 覆寫 `width`、`margin-top`；全 web 原始碼每個勾選與單選的外層標籤皆帶 `.switch` 或位於 `.segmented` 內，且仍為 `<input type="checkbox|radio">`（M-185）
 
 ## 2 實作
