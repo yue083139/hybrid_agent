@@ -685,3 +685,8 @@ rows:
     守門: 計畫新增（apps/web/src/themeContrast.test.ts；apps/web/src/SettingsPage.test.tsx）
     狀態: uncovered
     卡: workspace-sidebars
+  - id: M-186
+    聲明: 寬螢幕下會話列表、對話設定欄、設定分類欄 sticky 隨視窗捲動並各自內捲
+    守門: 計畫新增（apps/web/src/themeContrast.test.ts 或新 layout 樣式解析測試）
+    狀態: uncovered
+    卡: workspace-sidebars

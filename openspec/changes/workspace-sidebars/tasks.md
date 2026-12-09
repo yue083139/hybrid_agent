@@ -13,6 +13,7 @@
 - [ ] 1.4 `themeContrast.test.ts`：`--link`、`--link-visited` 對 `--panel`／`--group-bg`，`--text`、`--muted`、`--alert-fg`、`--secondary-fg`、`--accent` 對 `--group-bg`，深淺兩套皆 ≥4.5；`App.css` 的 `a`／`a:visited` 取 `var(--link)`／`var(--link-visited)`（M-183）
 - [ ] 1.5 `RiskDialog.test.tsx`＋`BlockReview.test.tsx` 改為先開彈窗：一般回答與被擋皆未開時無標記工具列與三選一；Esc 先關內層再關外層、焦點回按鈕；重開保留標記與片語；彈窗內送出本體不變、送出後關閉（M-184）
 - [ ] 1.6 `themeContrast.test.ts`：`--switch-on`、`--switch-off` 對 `--group-bg` ≥3:1、`--switch-knob` 對兩態 ≥3:1；`App.css` 解析：`.switch input`、`.segmented input` 皆設 `appearance: none` 且有 `:focus-visible` 規則；`.switch`／`.segmented` 設 `align-items: center` 且其 input 覆寫 `width`、`margin-top`；全 web 原始碼每個勾選與單選的外層標籤皆帶 `.switch` 或位於 `.segmented` 內，且仍為 `<input type="checkbox|radio">`（M-185）
+- [ ] 1.7 `App.css` 解析：寬螢幕下 `.history-sidebar`、`.inspector`、`.settings-nav` 皆 `position: sticky` 且有 `max-height` 與 `overflow-y: auto`（M-186）
 
 ## 2 實作
 
@@ -22,6 +23,7 @@
 - [ ] 2.4 本地預設模型跟隨 `classifier_model`
 - [ ] 2.5 `RiskDialog` 與 `ChatResult` 卡片精簡
 - [ ] 2.6 開關、分段按鈕、滑桿外觀與間距三階
+- [ ] 2.7 三條側欄 sticky
 
 ## 3 驗證與合入
 
