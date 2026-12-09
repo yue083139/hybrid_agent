@@ -16,7 +16,7 @@
 
 ### Requirement: 設定讀取失敗或值不合法時必須以拒絕生效
 
-只有在資料根可用、設定目錄存在且本次啟動已通過目錄權限檢查、而設定檔不存在時，生效值才可為預設 `LOCAL`（來源 `DEFAULT`）。資料根不可用、設定目錄不在、啟動時未完成讀檔，或設定檔存在但無法讀取、不是合法 UTF-8 JSON、鍵集合不等於 `{"version","value"}`、`version` 不為 1、`value` 不為 `LOCAL` 或 `BLOCK`（大小寫敏感）或檔案超過 1 KiB 時，生效值 MUST 為 `BLOCK`、來源 `FALLBACK`。上述情況下 `/v1/chat` 與會話路徑 MUST 照常回應（`route=BLOCK`），MUST NOT 失敗為 500。設定值 MUST 在啟動時讀入，MUST NOT 於首次請求時才惰性讀取。取值點回傳列舉外的值時 MUST 改回 `BLOCK`，MUST NOT 讓請求失敗為 500。任何設定值與來源下，判定器故障且未附有效人工覆寫時雲端轉接器呼叫次數 MUST 為 0。
+只有在資料根可用、設定目錄存在且本次啟動已通過目錄權限檢查、而設定檔不存在時，生效值才可為預設 `LOCAL`（來源 `DEFAULT`）。資料根不可用、通過目錄權限檢查後設定目錄仍不在（競態）、啟動時未完成讀檔，或設定檔存在但無法讀取、不是合法 UTF-8 JSON、鍵集合不等於 `{"version","value"}`、`version` 不為 1、`value` 不為 `LOCAL` 或 `BLOCK`（大小寫敏感）或檔案超過 1 KiB 時，生效值 MUST 為 `BLOCK`、來源 `FALLBACK`。上述情況下 `/v1/chat` 與會話路徑 MUST 照常回應（`route=BLOCK`），MUST NOT 失敗為 500。設定值 MUST 在啟動時讀入，MUST NOT 於首次請求時才惰性讀取。取值點回傳列舉外的值時 MUST 改回 `BLOCK`，MUST NOT 讓請求失敗為 500。任何設定值與來源下，判定器故障且未附有效人工覆寫時雲端轉接器呼叫次數 MUST 為 0。
 
 #### Scenario: 設定檔損毀
 - **WHEN** 設定檔內容為 `{"version":1,"value":"ALLOW"}`，使用者以雲端目標送出高危內容
