@@ -15,6 +15,7 @@
 - [ ] 1.6 `themeContrast.test.ts`：`--switch-on`、`--switch-off` 對 `--group-bg` ≥3:1、`--switch-knob` 對兩態 ≥3:1；`App.css` 解析：`.switch input`、`.segmented input` 皆設 `appearance: none` 且有 `:focus-visible` 規則；`.switch`／`.segmented` 設 `align-items: center` 且其 input 覆寫 `width`、`margin-top`；全 web 原始碼每個勾選與單選的外層標籤皆帶 `.switch` 或位於 `.segmented` 內，且仍為 `<input type="checkbox|radio">`（M-185）
 - [ ] 1.7 `App.css` 解析：寬螢幕下 `.history-sidebar`、`.inspector`、`.settings-nav` 皆 `position: sticky` 且有 `max-height` 與 `overflow-y: auto`，且 sticky 只出現在寬螢幕 media query 內；`max-width: 700px` 規則中 `.history-sidebar` 仍為 `position: fixed`（M-186）；另驗主選單列（`nav` 外層）不在 media query 內即為 `position: sticky; top: 0` 且有 `z-index`，側欄 `top` 引用 `--nav-height`
 - [ ] 1.8 `App.test.tsx`：主選單依序會話、臨時對話、設定，進站預設會話；既有測試改以「臨時對話」切頁（M-187）
+- [ ] 1.9 `ConversationInspector.test.tsx`／`Conversations.test.tsx`／`uiPreferences.test.ts`：左右收合鈕 aria-expanded 切換、收合後展開鈕可見、內容隱藏；`inspectorOpen` 白名單與預設 true、設定頁勾選改初值；點鈕不寫 localStorage（M-188）
 
 ## 2 實作
 
@@ -26,6 +27,7 @@
 - [ ] 2.6 開關、分段按鈕、滑桿外觀與間距三階
 - [ ] 2.7 三條側欄 sticky
 - [ ] 2.8 主選單順序、更名與預設頁
+- [ ] 2.9 左右側欄收合窄軌與 `inspectorOpen` 偏好
 
 ## 3 驗證與合入
 

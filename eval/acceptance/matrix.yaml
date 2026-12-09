@@ -695,3 +695,8 @@ rows:
     守門: 計畫新增（apps/web/src/App.test.tsx）
     狀態: uncovered
     卡: workspace-sidebars
+  - id: M-188
+    聲明: 會話列表與對話設定欄各可收合成窄軌並保留展開鈕；初值依 sidebarOpen／inspectorOpen 偏好；點鈕不寫偏好
+    守門: 計畫新增（apps/web/src/ConversationInspector.test.tsx；apps/web/src/Conversations.test.tsx；apps/web/src/uiPreferences.test.ts）
+    狀態: uncovered
+    卡: workspace-sidebars

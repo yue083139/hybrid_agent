@@ -14,6 +14,12 @@
 - **WHEN** 使用者開啟頁面
 - **THEN** 主選單 MUST 依序為會話、臨時對話、設定，且「會話」為目前頁
 
+會話列表與對話設定欄 MUST 各有收合鈕（`aria-expanded`、`aria-controls`），收合後 MUST 保留可視的展開鈕且內容區變寬；初值依介面偏好 `sidebarOpen`／`inspectorOpen`（同一偏好鍵、逐欄白名單、預設 true），點鈕 MUST NOT 寫入偏好。
+
+#### Scenario: 收合右欄
+- **WHEN** 使用者在臨時對話頁點「收合對話設定欄」
+- **THEN** 對話設定內容 MUST 隱藏、展開鈕 MUST 仍可見且 `aria-expanded="false"`，localStorage MUST 未被寫入
+
 #### Scenario: 長會話捲到底仍可切換會話
 - **WHEN** 會話內容捲到最底
 - **THEN** 左側會話列表 MUST 仍在可視範圍，可直接切換或編輯會話

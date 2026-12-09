@@ -10,7 +10,8 @@
 6. 選「勾選框改滑動開關、單選改分段按鈕列、滑桿改主題色軌道；一律保留原生 `<input type="checkbox|radio|range">`，只以 `appearance: none` 與相鄰元素重畫外觀；表單元件間距統一以 `--space-1`／`--space-2`／`--space-3`（0.5／0.75／1.25rem）三階；所有勾選與單選標籤一律 `.switch`／`.segmented` 橫列、`align-items: center`，修正現況全域 `input { width: 100%; margin-top: .35rem }`（`App.css`「input, textarea, select { width: 100%;」）使 DataControls、CustomInstructions 的勾選框與文字錯位」（負責人追加原話：「勾選框和左側的敘述文字沒對齊」）（負責人追加原話：「設定的勾選把圓點或方框改掉 去找好看的CHECKBLOCK 每個東西元件之間留一點排版空間」）／代價是自繪外觀要自己處理 focus 與停用狀態／可被「任一勾選或單選改成非 input 元素（失去鍵盤與讀屏語意、既有 `getByRole("checkbox"|"radio")` 測試轉紅）」或「開關開／關兩態與軌道底色對比 <3:1」證偽。
 7. 選「主選單列（會話、臨時對話、設定）在所有寬度一律 `position: sticky; top: 0`、底色 `--bg` 並以 `z-index` 壓在內容之上（負責人追加原話：「會話、臨時對話、設定 也要永遠都在視窗內 不能因為對話變長就按不到」）；會話頁左側會話列表、兩頁右側『對話設定』欄、設定頁分類欄一律 `position: sticky; top: calc(var(--nav-height) + var(--space-2))`（`--nav-height` 為選單列高度變數），高度上限 `calc(100vh - var(--nav-height) - 2 × var(--space-2))`、內部各自捲動；sticky 規則只寫在寬螢幕 media query 內（會話列表 `min-width: 701px`、對話設定欄 `min-width: 1001px`、分類欄 `min-width: 761px`），窄螢幕維持現行覆蓋式會話欄、疊放的對話設定欄（不黏）與橫列分類」（負責人追加原話：「會話那邊如果對話滾到底就沒辦法切換\編輯會話 一樣用SIDEBAR隨著視窗滾」；現況 `App.css`「.history-sidebar { align-self: start; max-height: 70vh; overflow-y: auto; }」不黏）／代價是側欄高度受視窗限制／可被「`App.css` 中 `.history-sidebar`、`.inspector`、`.settings-nav` 任一非 sticky 或無 `max-height`」證偽。
 8. 選「主選單順序改為『會話、臨時對話、設定』，『對話』更名『臨時對話』，進站預設頁改為第一個『會話』；頁面識別字 `chat` 不改」（負責人追加原話：「對話移到會話後面 然後改成臨時對話」；現況 `App.tsx`「{ id: "chat", label: "對話" }」在首、`useState<Page>("chat")`）／代價是既有以「對話」為名找選單的測試要改名、進站即讀會話列表／可被「主選單順序或名稱不符」或「進站預設頁不是會話」證偽。
-矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-180～M-187（計畫新增）。
+9. 選「會話列表（左）與對話設定欄（右）各有收合鈕：收合後縮成約 2.75rem 窄軌、只留展開鈕，內容區隨之變寬；鈕在欄頂、以 ‹／› 箭頭加文字標籤（`aria-label` 收合／展開會話欄、對話設定欄），`aria-expanded`＋`aria-controls`；初始狀態沿用既有『會話欄預設展開』（`sidebarOpen`），右欄在同一偏好鍵新增欄位 `inspectorOpen`（預設 true，設定頁『介面』加『對話設定欄預設展開』）；點鈕只改本分頁狀態不寫偏好（與現行會話欄一致）；窄螢幕左欄維持覆蓋式、右欄收合時只留鈕列」（負責人追加原話：「參考各個HARNESS的側邊欄設計 並給一個展開或收縮的按鈕」）。對標（訓練知識，2026-12-09 未另查）：ChatGPT／Claude.ai 左欄可收合且保留展開鈕；Gemini 展開欄與窄軌切換；VS Code 左右兩欄各自收合；LM Studio 右側設定面板獨立開關；取「收合成窄軌、左右各自獨立」，不取快捷鍵（Ctrl+B 與瀏覽器及輸入框衝突，followup）／代價是偏好多一欄、會話欄現有『會話欄』文字鈕改位置／可被「收合後展開鈕不在可視範圍」「收合時內容區寬度不變」「localStorage 出現新鍵」證偽。
+矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-180～M-188（計畫新增）。
 
 ## Why
 
@@ -42,7 +43,7 @@
 
 ## Impact
 
-`apps/web/src/{SettingsPage.tsx,App.tsx,Conversations.tsx,ConversationInspector.tsx,ChatResult.tsx,RiskDialog.tsx,BlockReview.tsx,localModel.ts,App.css}`（`BlockReview.tsx` 只改內層確認框的 `aria-modal` 與 Esc 傳遞）、對應測試與 `themeContrast.test.ts`、`eval/acceptance/matrix.yaml`。gateway、契約、出境路徑、風險口徑零改動；不新增 localStorage 鍵；無新依賴。
+`apps/web/src/{SettingsPage.tsx,App.tsx,Conversations.tsx,ConversationInspector.tsx,ChatResult.tsx,RiskDialog.tsx,BlockReview.tsx,localModel.ts,App.css}`（`BlockReview.tsx` 只改內層確認框的 `aria-modal` 與 Esc 傳遞）、對應測試與 `themeContrast.test.ts`、`eval/acceptance/matrix.yaml`。gateway、契約、出境路徑、風險口徑零改動；不新增 localStorage 鍵（`inspectorOpen` 為既有介面偏好鍵內新欄位，沿用逐欄白名單）；無新依賴。
 
 ## 有意不改
 
@@ -51,6 +52,7 @@
 - 會話頁既有左側會話列表與 `sidebarOpen` 偏好不改；右側欄不提供收合。
 - 已完成歷史輪次的懸停卡片改色（override-three-choices UI4）不移入彈窗：它是單一片段的小卡，不占閱讀版面。
 - 高危預設處置（LOCAL→BLOCK）不在本卡，見上。
+- 側欄收合快捷鍵不做（followup，主人 @yue083139）；收合狀態不跨重新整理記憶，以「預設展開」偏好決定初值。
 
 ## v0.2 返修對照（提案輪架構 0B/3M/3m）
 
