@@ -180,7 +180,8 @@ export function ReviewActions({ message, result, review }: { message: string; re
       <button type="button" className="secondary" disabled={!changed || review.disabled || Boolean(review.cloudBlocked)} title={review.cloudBlocked} onClick={() => void review.onResend(marks)}>依標記重新送出</button>
     </div>
     {review.cloudBlocked && <p role="alert">{review.cloudBlocked}</p>}
-    {open && <div role="dialog" aria-modal="true" aria-label="確認送出" className="panel review-dialog">
+    {/* 外層「編輯風險」彈窗才是模態；Esc 先關這層並停止冒泡，片語保留（workspace-sidebars 決策 5）。 */}
+    {open && <div role="dialog" aria-label="確認送出" className="panel review-dialog" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(null); } }}>
       <h3>{open === "RAW" ? "原文照送（憑證仍遮罩）" : "自動替換為占位符後送出"}</h3>
       <p>判定原因：{REASONS[result.reason_code]}</p>
       <p>命中類別：{result.categories.filter((c) => c !== "NONE").map((c) => CATEGORIES[c]).join("、") || "無"}</p>

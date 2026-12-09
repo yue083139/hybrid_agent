@@ -83,6 +83,7 @@ test("會話目標為停用者：送出與歷史輪重送皆停用、提示，�
   expect((await screen.findAllByText("此供應商已停用，請改選或到設定頁啟用")).length).toBeGreaterThan(0);
   await userEvent.type(screen.getByLabelText("會話訊息"), "合成新問題");
   expect(screen.getByRole("button", { name: "送出會話訊息" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "編輯風險" }));
   expect(screen.getByRole("button", { name: "自動替換為占位符後送出" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "原文照送（憑證仍遮罩）" })).toBeDisabled();
   expect(screen.getByRole("option", { name: "Gemini（已停用）" })).toBeDisabled();

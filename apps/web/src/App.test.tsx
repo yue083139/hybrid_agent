@@ -70,7 +70,8 @@ test("只送當則訊息、保留切頁紀錄，重新掛載清空", async () =>
   await screen.findByText(local.answer);
   await openSettings();
   await userEvent.click(screen.getByRole("button", { name: "臨時對話" }));
-  expect(screen.getByText("第一則")).toBeInTheDocument();
+  // 卡片上的唯讀原文可見；「編輯風險」彈窗（hidden 保留掛載）內另有一份。
+  expect(screen.getAllByText("第一則")[0]).toBeVisible();
   await send("第二則");
   const calls = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/v1/chat");
   expect(calls).toHaveLength(2);

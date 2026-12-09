@@ -42,7 +42,9 @@ async function sendCloud(message = MESSAGE) {
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "OpenAI 模型" }), "m1");
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), message);
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
-  return screen.findByLabelText("標記原文");
+  // 編修控制在「編輯風險」彈窗內（workspace-sidebars 決策 5）；卡片上另有一份唯讀原文。
+  await userEvent.click(await screen.findByRole("button", { name: "編輯風險" }));
+  return within(screen.getByRole("dialog", { name: "編輯風險" })).getByLabelText("標記原文");
 }
 
 function select(editor: HTMLElement, start: number, end: number) {
@@ -241,7 +243,8 @@ test("本地模型的結果不提供覆寫按鈕", async () => {
   await renderChat();
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), MESSAGE);
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
-  await screen.findByLabelText("標記原文");
+  await userEvent.click(await screen.findByRole("button", { name: "編輯風險" }));
+  expect(screen.getByRole("dialog", { name: "編輯風險" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "原文照送（憑證仍遮罩）" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "自動替換為占位符後送出" })).not.toBeInTheDocument();
 });
@@ -305,7 +308,8 @@ test("會話最後一輪可覆寫，使用新請求識別碼並帶 override", as
     return undefined;
   });
   render(<Conversations />);
-  await userEvent.click(await screen.findByRole("button", { name: "原文照送（憑證仍遮罩）" }));
+  await userEvent.click(await screen.findByRole("button", { name: "編輯風險" }));
+  await userEvent.click(screen.getByRole("button", { name: "原文照送（憑證仍遮罩）" }));
   const dialog = screen.getByRole("dialog", { name: "確認送出" });
   expect(dialog).toHaveTextContent("先前未出境的 1 輪不會一起送出");
   await userEvent.click(within(dialog).getByRole("button", { name: "確認送出" }));
@@ -376,7 +380,8 @@ test("會話本機處理後把會話目標改回原雲端目標", async () => {
     return undefined;
   });
   render(<Conversations />);
-  await userEvent.click(await screen.findByRole("button", { name: "本機處理" }));
+  await userEvent.click(await screen.findByRole("button", { name: "編輯風險" }));
+  await userEvent.click(screen.getByRole("button", { name: "本機處理" }));
   await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
   const sent = calls.find((c) => c.url.endsWith("/chat"))!.body!;
   expect(sent.target).toEqual({ provider: "ollama", model: "qwen3:14b" });
