@@ -690,3 +690,8 @@ rows:
     守門: 計畫新增（apps/web/src/themeContrast.test.ts 或新 layout 樣式解析測試）
     狀態: uncovered
     卡: workspace-sidebars
+  - id: M-187
+    聲明: 主選單依序會話、臨時對話、設定，進站預設會話
+    守門: 計畫新增（apps/web/src/App.test.tsx）
+    狀態: uncovered
+    卡: workspace-sidebars
