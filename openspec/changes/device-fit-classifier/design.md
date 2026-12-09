@@ -55,12 +55,15 @@ ZH28 4b: HIGH_RISK 1.7b: SAFE
 
 ## Decisions
 
-### D1 分類上下文 8192、塊長 1500
+### D1 分類上下文 8192、塊以位元組成本封頂
 
-`ollama_client.py` 新增 `CLASSIFIER_NUM_CTX = 8192`，`structured()` 的 `num_ctx` 與截斷線 `CLASSIFIER_NUM_CTX - 1024` 皆由它推導；`risk.py` 新增 `CHUNK = 1500`、`OVERLAP = 200`，`chunks()`／`chunk_ranges()` 改用 `range(0, max(1, len(text) - OVERLAP), CHUNK - OVERLAP)`。總長上限 12000（`risk.py:115`）不變。上界：1500×4＋571＝6571＜7168（提示詞開銷含隨機標記，4b／1.7b 實測 555～571，取最大）。偵測器開銷 ≤273，同上界成立。
+`ollama_client.py` 新增 `CLASSIFIER_NUM_CTX = 8192`，`structured()` 的 `num_ctx` 與截斷線 `CLASSIFIER_NUM_CTX - 1024` 皆由它推導；`risk.py` 的 `chunk_ranges()` 改為貪婪切塊：每塊 ≤`CHUNK`＝3000 碼位，且各碼位 `char_cost()`（原樣與 NFC 後 UTF-8 位元組數取大）之和 ≤`CHUNK_BYTES`＝6000，相鄰塊重疊 `OVERLAP`＝200 碼位；`chunks()` 由它導出。總長上限 12000 不變。上界：位元組級 BPE 每 token 至少 1 位元組，6000＋571＝6571＜7168（提示詞開銷含隨機標記，4b／1.7b 實測 555～571，取最大）；偵測器開銷 ≤273，同上界成立。3000 碼位時 ASCII 1 塊、中文 2 塊、4 位元組碼位 3 塊。
+
+**實作輪改稿（負責人 2026-12-09 裁「按位元組切塊」）**：v0.2 定稿為固定 1500 碼位。實作輪 `make gate-eval` 實測長文單塊延遲 p95 4b 11.27 秒、1.7b 11.43 秒，超過 10 秒門檻（dev 基線 3.88 秒），因 3000 碼位由 1 塊變 3 塊、每次熱機呼叫約 1.7 秒（提案期 0.4～0.8 秒是短樣本）。改回固定 3000 碼位則被真棧推翻：超出 `num_ctx` 時 Ollama 靜默截斷、計數反低於守門線（`probes/results/2026-12-09-ollama-silent-truncation.txt`：3000 個補充私用區碼位在 8192 回報 4098、在 16384 回報 12515），守門線偵測不到，屬 fail-open。故以位元組成本封頂：一般文字塊數同 dev，只有罕見編碼才多切。
 
 - 不採 4096：塊長須降到約 600（(4096−1024−565)/4≈626），12000 碼位變 20 塊×2 次呼叫，長訊息延遲翻四倍。
-- 證偽欄｜可證偽：單元測試以 fake transport 回 `prompt_eval_count=7168` ⇒ `CLASSIFIER_TRUNCATED`、`7167` ⇒ 正常判定；`git grep -n "16384" -- services/gateway/src ops/dev.py` 只剩本機回答長上下文一處。真棧：實作輪以 1500 個分詞器無合併的 4 位元組碼位（補充私用區 U+10FFFD 起、tag 字元 U+E0001 起各一組）量 `prompt_eval_count`，各跑 3 次記最大值（紅隊 m4：提案期的 U+1F600 在 Qwen 分詞器約 1 碼位 1 token，2064 不是最壞值）。
+- 不採「固定 3000 碼位＋8192」：如上，最壞編碼被靜默截斷而守門線不觸發。
+- 證偽欄｜可證偽：單元測試以 fake transport 回 `prompt_eval_count=7168` ⇒ `CLASSIFIER_TRUNCATED`、`7167` ⇒ 正常判定；`test_chunks_cover_every_length_within_byte_budget` 對 ASCII／中文／emoji／補充私用區／NFC 展開／混合六組驗每塊成本 ≤6000、覆蓋與重疊；真棧 `probes/ollama_worst_chunk_probe.py`（結果 `probes/results/2026-12-09-ollama-worst-chunk.txt`）：每組第一塊各送分類與偵測 3 次，最大 `prompt_eval_count` 4b 6546、1.7b 6548，皆 ＜7168；`git grep -n "16384" -- services/gateway/src ops/dev.py` 只剩本機回答長上下文一處。最壞編碼取分詞器無合併的 4 位元組碼位（補充私用區 U+10FFFD 起、tag 字元 U+E0001 起）與 NFC 展開碼位（U+FB2C、U+1D160）（紅隊 m4：提案期的 U+1F600 在 Qwen 分詞器約 1 碼位 1 token，2064 不是最壞值）。
 
 ### D2 `keep_alive` 改 `"10m"`
 
@@ -94,7 +97,7 @@ ZH28 4b: HIGH_RISK 1.7b: SAFE
 `Bootstrap.prepare()` 的順序（v0.2 依評審架構 M1、紅隊 M2 寫死）：
 1. `/api/version`（必要時起隔離 Ollama）→ `/api/status` 確認雲端停用（既有）。
 2. 讀顯卡：`nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits`；不可用時 `name="cpu"`、`total=None`，「放得下」條件略過、只看延遲。
-3. 候選＝偏好序 `("qwen3:8b", "qwen3:4b", "qwen3:1.7b")` 與 `/api/tags` 的交集；每個候選先過既有本地 GGUF 檢查（抽成 `local_gguf(metadata)` 與既有預載前檢查共用），不過即剔除。
+3. 候選＝偏好序 `("qwen3:8b", "qwen3:4b", "qwen3:1.7b")` 與 `/api/tags` 的交集；`/api/tags` 的模型檔大小已大於「顯卡總量×比例」者量測前即排除、不載入顯卡（載入後只會更大；明示模型除外，以便照用並提示；實作輪架構 m1）；每個候選先過既有本地 GGUF 檢查（抽成 `local_gguf(metadata)` 與既有預載前檢查共用），不過即剔除。
 4. 量測（快取未命中時）：`/api/generate` 空 prompt 載入（`keep_alive: "10m"`、`num_ctx: 8192`，逾時 180 秒）→ `/api/ps` 取該模型 `size`、`size_vram` → 以 `build_request()` 對 3 則固定合成樣本各分類一次取熱機中位數 → `keep_alive: 0` 卸載。任一步失敗、逾時或 `/api/ps` 查無 ⇒ 剔除該候選。
 5. 推薦：比例 `r` 讀 `<data_dir>/settings/device-fit.json`（D6），缺檔或不合法為 0.4。「放得下」＝`size_vram == size` 且 `size ≤ total_mib × r`。推薦偏好序中第一個「放得下且熱機中位數 ≤ 2.0 秒」者；皆不符 ⇒ `size` 最小者並印「此裝置可能偏慢」；全部剔除 ⇒ 不推薦。
 6. 選定：`"ollama_classifier_model" in settings.model_fields_set`（環境變數或 `.env` 明示）⇒ 照用，不放得下時印提示；否則以推薦值；無推薦且設定模型未安裝 ⇒ 停止起棧並提示「沒有可用的本機分類模型，請以 ollama pull 安裝或明示 HYBRID_OLLAMA_CLASSIFIER_MODEL」，不自動下載（v0.2 回驗紅隊 followup 2）；無推薦而設定模型已安裝 ⇒ 沿用。`settings = settings.model_copy(update={"ollama_classifier_model": 選定})`，之後的模型存在性檢查、`pull()`（只在明示模型未安裝時可能發生）、預載、`verify_classifier`、`GatewayReloader`、`development_env` 一律讀這份；`development_env` 明寫 `HYBRID_OLLAMA_CLASSIFIER_MODEL`，重啟沿用。
@@ -139,7 +142,8 @@ gateway 只讀設定；裝置量測、`nvidia-smi` 呼叫與快取只在 `ops/`�
 
 ## 有意不改
 
-- `ops/gate_eval.py:56`「single_chunk_latency … len(c["text"]) == 3000」：案例名仍叫單塊延遲，現切 3 塊；門檻 `chunk_p95_seconds ≤ 10` 不改，實測熱機每次 0.4～0.8 秒，3 塊×2 次呼叫仍在門檻內。改名屬評估集口徑，另案。
+- `ops/gate_eval.py:56`「single_chunk_latency … len(c["text"]) == 3000」：位元組封頂後中文 3000 碼位切 2 塊；門檻 `chunk_p95_seconds ≤ 10` 不改（v0.2 原以 1500 塊長估「3 塊仍在門檻內」，實作輪實測被推翻，見 D1 實作輪改稿）。改名屬評估集口徑，另案。
+- 本機回答 `LOCAL_SHORT_LIMIT` 仍以碼位數（≤3000 用 8192）估長：罕見編碼的長輸入可能被 Ollama 靜默截斷且不附溢出提示。只影響本機回答品質、不涉出境與判定；followup，主人 @yue083139。
 - `probes/*` 既有探針中的 16384（歷史實錄，不隨程式改）。
 - `openspec/changes/risk-gate-mvp/**`、`classifier-model-size/**` 中的 16384（歷史提案）。
 - `docs/cards/dev-ollama-startup.md` 中的 16384（已合入卡的歷史文件）。

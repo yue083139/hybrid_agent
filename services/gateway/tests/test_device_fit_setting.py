@@ -89,6 +89,9 @@ CORRUPT = {
     "版本": json.dumps({"version": 2, "value": 0.5}).encode(),
     "多鍵": json.dumps({"version": 1, "value": 0.5, "x": 1}).encode(),
     "過大": b" " * 2048 + saved(0.5),
+    "無限大": b'{"version": 1, "value": Infinity}',
+    "NaN": b'{"version": 1, "value": NaN}',
+    "溢位": b'{"version": 1, "value": 1e308}',
 }
 
 
@@ -173,3 +176,22 @@ def test_log_has_no_path_or_content(stack, caplog):
     assert lines
     for line in lines:
         assert str(stack.data_dir) not in line and "{" not in line
+
+
+NON_FINITE = [
+    b'{"vram_budget_ratio": Infinity}',
+    b'{"vram_budget_ratio": -Infinity}',
+    b'{"vram_budget_ratio": NaN}',
+    b'{"vram_budget_ratio": 1e308}',
+]
+
+
+@pytest.mark.parametrize("raw", NON_FINITE)
+def test_non_finite_ratio_422_file_unchanged(stack, raw):
+    """實作輪紅隊 m1：非有限值與極大值須回 422，不得拋 OverflowError 成 500。"""
+    with stack.client() as c:
+        assert put(c, {"vram_budget_ratio": 0.6}).status_code == 200
+        r = c.put("/v1/device-fit", content=raw, headers=JSON)
+        assert r.status_code == 422
+        assert current(c) == {"vram_budget_ratio": 0.6, "source": "RUNTIME"}
+    assert (stack.folder / FILE).read_bytes() == saved(0.6)

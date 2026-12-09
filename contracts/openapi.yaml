@@ -1,4 +1,4 @@
-# device-fit-classifier：新增 /v1/device-fit（GET／PUT）、DeviceFit／DeviceFitUpdate schema（v0.10.0），負責人 2026-12-09 原話『契約批准，上限照你傾向的做』。
+# device-fit-classifier：新增 /v1/device-fit（GET／PUT）、DeviceFit／DeviceFitUpdate schema（v0.10.0），負責人 2026-12-09 原話『契約批准，上限照你傾向的做』；vram_budget_ratio 步距改以 description 表達、不用 multipleOf，負責人 2026-12-09 原話『契約照你建議改』。
 # custom-instructions：新增 /v1/custom-instructions（GET／PUT／DELETE）、CustomInstructions／CustomInstructionsWrite／InstructionsVerdict／InstructionsStatus schema、ChatResponse 選填 instructions_status 與 BLOCK ⇒ NONE 不變量、ErrorBody 加 INSTRUCTIONS_NOT_SET（v0.9.0）；升版備份不經任何 HTTP 端點揭露（協調者裁），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # provider-controls：新增 /v1/provider-controls（GET／PUT）、ProviderControls schema、ProviderControlsUnavailable response，ErrorBody 與 ConversationTurn.error_code 三處列舉加 PROVIDER_DISABLED／PROVIDER_CONTROLS_UNAVAILABLE（v0.8.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # history-data-controls：新增 /v1/conversations/retention（GET／PUT）、/purge、/export 與 Retention*、Purge*、Export*、HistoryExport schema，ErrorBody 加 HISTORY_CONFIRMATION_REQUIRED（v0.7.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
@@ -1494,14 +1494,14 @@ components:
       additionalProperties: false
       required: [vram_budget_ratio, source]
       properties:
-        vram_budget_ratio: { type: number, minimum: 0.1, maximum: 0.9, multipleOf: 0.05 }
+        vram_budget_ratio: { type: number, minimum: 0.1, maximum: 0.9, description: 須為 0.05 的倍數；gateway 以整數步數（乘 20 取整須落在 2～18 且無餘數）驗證，不合法回 422。不用 multipleOf：浮點 JSON Schema 驗證器會把 0.15／0.3／0.6 等合法值判為不合法 }
         source: { type: string, enum: [DEFAULT, RUNTIME, FALLBACK], description: DEFAULT＝無設定檔（0.4）；RUNTIME＝設定頁寫入；FALLBACK＝設定檔讀不出或不合法，以 0.4 生效 }
     DeviceFitUpdate:
       type: object
       additionalProperties: false
       required: [vram_budget_ratio]
       properties:
-        vram_budget_ratio: { type: number, minimum: 0.1, maximum: 0.9, multipleOf: 0.05 }
+        vram_budget_ratio: { type: number, minimum: 0.1, maximum: 0.9, description: 須為 0.05 的倍數；gateway 以整數步數（乘 20 取整須落在 2～18 且無餘數）驗證，不合法回 422。不用 multipleOf：浮點 JSON Schema 驗證器會把 0.15／0.3／0.6 等合法值判為不合法 }
     CustomInstructionsWrite:
       type: object
       additionalProperties: false

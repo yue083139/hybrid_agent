@@ -1,4 +1,4 @@
-"""device-fit-classifier 驗收：分類上下文 8192、塊長 1500、閒置卸載與本機回答上下文（M-170～M-173）。
+"""device-fit-classifier 驗收：分類上下文 8192、塊以位元組成本封頂、閒置卸載與本機回答上下文（M-170～M-173）。
 
 全部合成資料；fake transport 取代本機 Ollama，雲端轉接器以計數替身取代。
 """
@@ -96,19 +96,63 @@ def test_truncated_count_routes_high_risk():
 
 
 def test_chunk_constants():
-    assert (risk.CHUNK, risk.OVERLAP) == (1500, 200)
+    assert (risk.CHUNK, risk.CHUNK_BYTES, risk.OVERLAP) == (3000, 6000, 200)
+    # 位元組級 BPE 每 token 至少 1 位元組：最壞 6000＋提示詞開銷 571＜守門線（實作輪真棧改稿）。
+    assert risk.CHUNK_BYTES + 571 < ollama_client.TRUNCATION_LINE
 
 
-def test_chunks_cover_every_length_up_to_limit():
-    for length in range(1, 12001):
-        text = "x" * length
+@pytest.mark.parametrize(
+    ("char", "cost"),
+    [
+        ("a", 1),
+        ("é", 2),
+        ("甲", 3),
+        ("😀", 4),
+        (chr(0x10FFFD), 4),
+        (chr(0xE0001), 4),
+        (chr(0xD800), 3),
+        (chr(0xFB2C), 6),
+        (chr(0x0958), 6),
+        (chr(0x1D160), 12),
+    ],
+)
+def test_char_cost_is_worst_of_raw_and_nfc(char, cost):
+    """NFC 會把部分字元展開成多個碼位（U+FB2C、U+0958），成本取原樣與 NFC 兩者的 UTF-8 位元組數較大者。"""
+    assert risk.char_cost(char) == cost
+
+
+ALPHABETS = {
+    "ascii": "x",
+    "zh": "甲",
+    "emoji": "😀",
+    "pua": chr(0x10FFFD),
+    "nfc": chr(0xFB2C),
+    "mix": "a甲😀é",
+}
+EDGES = {1, 2, 199, 200, 201, 1499, 1500, 1501, 1999, 2000, 2001, 2999, 3000, 3001, 5999, 6000, 11999, 12000}
+LENGTHS = sorted(EDGES | set(range(1, 12001, 997)))
+
+
+@pytest.mark.parametrize("alphabet", list(ALPHABETS))
+def test_chunks_cover_every_length_within_byte_budget(alphabet):
+    unit = ALPHABETS[alphabet]
+    for length in LENGTHS:
+        text = (unit * length)[:length]
         ranges = chunk_ranges(text)
         parts = chunks(text)
-        assert len(parts) == len(ranges)
-        assert all(end - start <= 1500 for start, end in ranges), length
-        assert [start for start, _ in ranges] == list(range(0, len(ranges) * 1300, 1300)), length
-        assert ranges[-1][1] == length, length
-        assert all(b[0] == a[1] - 200 for a, b in zip(ranges, ranges[1:], strict=False)), length
+        assert parts == [text[a:b] for a, b in ranges], length
+        assert ranges[0][0] == 0 and ranges[-1][1] == length, length
+        assert all(b - a <= risk.CHUNK for a, b in ranges), length
+        assert all(sum(map(risk.char_cost, text[a:b])) <= risk.CHUNK_BYTES for a, b in ranges), length
+        assert all(y[0] == x[1] - risk.OVERLAP for x, y in zip(ranges, ranges[1:], strict=False)), length
+
+
+def test_chunk_counts_by_script():
+    """3000 碼位：ASCII 1 塊、中文 2 塊（每塊 2000）、4 位元組碼位 3 塊（每塊 1500）。"""
+    assert chunk_ranges("x" * 3000) == [(0, 3000)]
+    assert chunk_ranges("甲" * 3000) == [(0, 2000), (1800, 3000)]
+    assert chunk_ranges("😀" * 3000) == [(0, 1500), (1300, 2800), (2600, 3000)]
+    assert chunk_ranges("") == [(0, 0)] and chunks("") == [""]
 
 
 class ClauseLocal:
@@ -128,14 +172,14 @@ class ClauseLocal:
 
 
 def test_clause_in_overlap_read_whole():
-    filler = "甲" * 1300
-    text = filler + CLAUSE + "乙" * (3000 - 1300 - len(CLAUSE))
-    assert len(text) == 3000 and 1300 + len(CLAUSE) <= 1500
+    filler = "甲" * 1800
+    text = filler + CLAUSE + "乙" * (3000 - 1800 - len(CLAUSE))
+    assert len(text) == 3000 and 1800 + len(CLAUSE) <= 2000
+    assert chunk_ranges(text) == [(0, 2000), (1800, 3000)]
     local = ClauseLocal()
     result = asyncio.run(classify(text, local, "BLOCK")).result
     assert result.level == "HIGH_RISK"
-    assert any(CLAUSE in chunk for chunk in chunks(text))
-    assert len(chunks(text)) == 3
+    assert all(CLAUSE in chunk for chunk in chunks(text))
 
 
 def test_clause_after_first_chunk():

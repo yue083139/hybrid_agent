@@ -621,8 +621,8 @@ rows:
     狀態: covered
     卡: device-fit-classifier
   - id: M-172
-    聲明: 塊長 1500、步距 1300、重疊 200；跨塊邊界的合約條款至少被一塊完整讀入並判 HIGH_RISK；最壞編碼單塊不觸發截斷
-    守門: services/gateway/tests/test_classifier_context.py；真棧探針實錄（tasks 3.2，主會話另跑）
+    聲明: 每塊 ≤3000 碼位且 UTF-8 位元組成本（原樣與 NFC 取大）≤6000、重疊 200；跨塊邊界的合約條款至少被一塊完整讀入並判 HIGH_RISK；最壞編碼單塊不觸發截斷也不被靜默截斷
+    守門: services/gateway/tests/test_classifier_context.py；probes/results/2026-12-09-ollama-worst-chunk.txt
     狀態: covered
     卡: device-fit-classifier
   - id: M-173
@@ -646,7 +646,7 @@ rows:
     狀態: covered
     卡: device-fit-classifier
   - id: M-177
-    聲明: GET／PUT /v1/device-fit 讀寫顯卡預算比例（0.1～0.9、0.05 倍數），寫入耐久後才回 200、重啟仍生效；非法值 422 不改檔；損毀檔回 0.4／FALLBACK；只收本機同源 JSON；不影響判定與路由
+    聲明: GET／PUT /v1/device-fit 讀寫顯卡預算比例（0.1～0.9、0.05 倍數；契約不用 multipleOf，格點由 gateway 以整數步數驗證、test_device_fit_setting 守門），寫入耐久後才回 200、重啟仍生效；非法值 422 不改檔；損毀檔回 0.4／FALLBACK；只收本機同源 JSON；不影響判定與路由
     守門: services/gateway/tests/test_device_fit_setting.py；services/gateway/tests/test_architecture.py；ops/tests/test_contract_schema.py
     狀態: covered
     卡: device-fit-classifier

@@ -585,8 +585,8 @@ def test_custom_instructions_paths_present():
 
 
 # device-fit-classifier（v0.10.0）：顯卡預算比例端點；只影響下次 make dev 的推薦。
-# 契約以 multipleOf: 0.05 表達步距；浮點驗證器對 0.15／0.3／0.6 等值會誤判（見 PR followup），
-# 此處正例只取浮點下可精確判定的格點，避免把驗證器誤差當成契約語意。
+# 步距 0.05 以 description 表達、不用 multipleOf（浮點驗證器會誤判 0.15／0.3／0.6；負責人 2026-12-09 裁）。
+# 契約層只守範圍與型別；非格點值（0.33）由 gateway 以整數步數回 422，守門在 test_device_fit_setting.py。
 @pytest.mark.parametrize(
     ("schema", "instance", "ok"),
     [
@@ -596,7 +596,11 @@ def test_custom_instructions_paths_present():
         ("DeviceFit", {"vram_budget_ratio": 0.9, "source": "RUNTIME"}, True),
         ("DeviceFit", {"vram_budget_ratio": 0.95, "source": "RUNTIME"}, False),
         ("DeviceFit", {"vram_budget_ratio": 0.05, "source": "RUNTIME"}, False),
-        ("DeviceFit", {"vram_budget_ratio": 0.33, "source": "RUNTIME"}, False),
+        ("DeviceFit", {"vram_budget_ratio": 0.33, "source": "RUNTIME"}, True),
+        ("DeviceFitUpdate", {"vram_budget_ratio": 0.15}, True),
+        ("DeviceFitUpdate", {"vram_budget_ratio": 0.3}, True),
+        ("DeviceFitUpdate", {"vram_budget_ratio": 0.6}, True),
+        ("DeviceFitUpdate", {"vram_budget_ratio": 0.7}, True),
         ("DeviceFit", {"vram_budget_ratio": "0.5", "source": "RUNTIME"}, False),
         ("DeviceFit", {"vram_budget_ratio": 0.5, "source": "ENV"}, False),
         ("DeviceFit", {"vram_budget_ratio": 0.5}, False),

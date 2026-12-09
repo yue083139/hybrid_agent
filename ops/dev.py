@@ -203,10 +203,14 @@ class Bootstrap:
         gpu = device_fit.read_gpu()
         ratio = device_fit.read_ratio(self.settings.data_dir)
         cache = self.cache_path or device_fit.CACHE_PATH
-        measurements = device_fit.survey(self.request, tags, gpu, cache)
-        recommended, slow = device_fit.recommend(measurements, gpu[1], ratio)
         configured = self.settings.ollama_classifier_model
-        if "ollama_classifier_model" in self.settings.model_fields_set:
+        explicit = "ollama_classifier_model" in self.settings.model_fields_set
+        budget = gpu[1] * device_fit.MIB * ratio if gpu[1] is not None else None
+        measurements = device_fit.survey(
+            self.request, tags, gpu, cache, budget_bytes=budget, keep=configured if explicit else None
+        )
+        recommended, slow = device_fit.recommend(measurements, gpu[1], ratio)
+        if explicit:
             chosen = measurements.get(configured)
             if chosen is not None and not device_fit.fits(chosen, gpu[1], ratio):
                 print(

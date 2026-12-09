@@ -52,7 +52,12 @@ class FakeOllama:
         if path == "/api/tags":
             return httpx.Response(
                 200,
-                json={"models": [{"name": name, "digest": m["digest"]} for name, m in self.models.items()]},
+                json={
+                    "models": [
+                        {"name": name, "digest": m["digest"], "size": m.get("file", 0) * MIB}
+                        for name, m in self.models.items()
+                    ]
+                },
             )
         if path == "/api/pull":
             return httpx.Response(200, text=json.dumps({"status": "success"}) + "\n")
@@ -338,6 +343,9 @@ def test_main_uses_selected_settings(monkeypatch, tmp_path):
         (json.dumps({"version": 1, "value": 0.6, "extra": 1}), 0.4),
         ("{", 0.4),
         (None, 0.4),
+        ('{"version": 1, "value": Infinity}', 0.4),
+        ('{"version": 1, "value": NaN}', 0.4),
+        ('{"version": 1, "value": 1e308}', 0.4),
     ],
 )
 def test_ratio_file(tmp_path, raw, expected):
@@ -400,3 +408,29 @@ def test_recommend_rules():
 def test_local_gguf_rejects(metadata):
     assert not device_fit.local_gguf(metadata)
     assert device_fit.local_gguf({"details": {"format": "gguf"}, "model_info": {"a": 1}})
+
+
+def test_oversized_file_candidate_never_loaded(stack):
+    """實作輪架構 m1：模型檔已超出預算的候選（8 GB 卡上的 8b）量測前即排除，不載入顯卡。"""
+    big = {"digest": "d8", "size": 5600, "vram": 5600, "warm": 1.5, "file": 5200}
+    fake, selected, _ = stack({"qwen3:8b": big, "qwen3:4b": dict(FOUR), "qwen3:1.7b": dict(SMALL)})
+    assert selected.ollama_classifier_model == "qwen3:1.7b"
+    assert "qwen3:8b" not in {body["model"] for body in fake.paths("/api/generate")}
+    assert "qwen3:8b" not in {body["model"] for body in fake.paths("/api/chat")}
+
+
+def test_explicit_oversized_model_still_measured_and_warned(stack):
+    """明示模型即使模型檔超出預算也照用並提示（不因預篩而漏掉提示）。"""
+    big = {"digest": "d8", "size": 5600, "vram": 5600, "warm": 1.5, "file": 5200}
+    fake, selected, out = stack({"qwen3:8b": big, "qwen3:1.7b": dict(SMALL)}, explicit="qwen3:8b")
+    assert selected.ollama_classifier_model == "qwen3:8b"
+    assert "超出顯卡預算" in out
+
+
+def test_failed_measurement_not_cached_and_retried(stack):
+    """實作輪雙通道外包檢查：量測失敗不寫入快取，下次同鍵起棧重量。"""
+    stack({"qwen3:4b": {**FOUR, "load_fail": 1}, "qwen3:1.7b": dict(SMALL)}, ratio=0.9)
+    fake, selected, _ = stack({"qwen3:4b": dict(FOUR), "qwen3:1.7b": dict(SMALL)}, ratio=0.9)
+    measured = [body["model"] for body in fake.paths("/api/chat")]
+    assert "qwen3:4b" in measured and "qwen3:1.7b" not in measured
+    assert selected.ollama_classifier_model == "qwen3:4b"

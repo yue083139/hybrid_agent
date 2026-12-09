@@ -5,7 +5,7 @@
 評審閉環否：提案輪紅隊 NOT CLEARED（0B/3M/3m）、架構 NOT CLEARED（0B/2M/1m），v0.2 已逐條落藥方或呈裁（design「v0.2 返修對照」）；開方 agent 回驗紅隊 CLEARED、架構 CLEARED，followup 三條已併入稿內。測試與門禁綠否：提案前探針四支已跑（原樣輸出見 design「探針實錄」）；`make gate-docs` 於本批提交前跑。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-170～M-178，皆 uncovered，守門皆「計畫新增」；不改既有行。
 
-1. 選「分類與注入偵測 `num_ctx` 16384→8192、塊長 3000→1500（步距 1300、重疊 200），截斷線由同一常數推導」／代價：長訊息塊數約翻倍，單次變快／可被「1500 個無合併的 4 位元組碼位使 `prompt_eval_count ≥ 7168` 而未判 `CLASSIFIER_TRUNCATED`」證偽。
+1. 選「分類與注入偵測 `num_ctx` 16384→8192，截斷線由同一常數推導；塊以 3000 碼位且 UTF-8 位元組成本 6000 雙重封頂、重疊 200」（實作輪改稿，負責人 2026-12-09 裁「按位元組切塊」，見 design D1）／代價：中文 3000 碼位由 1 塊變 2 塊、4 位元組碼位變 3 塊／可被「任一塊使 `prompt_eval_count ≥ 7168`」或「超出 `num_ctx` 被靜默截斷而未判 `CLASSIFIER_TRUNCATED`」證偽。
 2. 選「`keep_alive` 由常駐改 `"10m"`，重新載入失敗或逾時沿用 fail-closed」／代價：閒置後首則慢 3～6 秒；首次自硬碟冷讀可能逾 30 秒而判高危（可覆寫）／可被「卸載後重新載入失敗時任一路徑出境」證偽。
 3. 選「本機回答與分類同用 8192、不設生成上限；偵測生成溢出（`prompt_eval_count＋eval_count ≥ num_ctx`）時在回答後附固定提示；輸入超過 3000 碼位才改 16384」／代價：長思考可能溢出（4b 實測 7266 token 僅餘 869）而答非所問，只能事後提示／可被「溢出案未附提示」或「≤3000 碼位的請求帶 16384」證偽。
 4. 選「`make dev` 依序：雲端停用檢查→裝置適配（候選先過本地 GGUF 檢查、量 `size`／`size_vram`／熱機延遲）→以選定模型取代單一設定物件→既有存在性檢查、預載、驗證、gateway（含重啟）；未明示模型時採推薦、明示照用；不下載候選」／代價：首次起棧多約 30 秒量測／可被「只裝 1.7b 卻呼叫 `/api/pull`」「預載模型與 gateway 所用不同」「`size_vram<size` 的候選被推薦」證偽。
@@ -33,7 +33,7 @@
 
 ## What Changes
 
-- `services/gateway`：分類／偵測 `num_ctx` 常數 8192、截斷線推導、塊長 1500；`keep_alive` `"10m"`；本機回答上下文選擇與溢出提示；新增 `/v1/device-fit` 與 `device_fit_setting.py`（待契約批准）。
+- `services/gateway`：分類／偵測 `num_ctx` 常數 8192、截斷線推導、塊以位元組成本封頂；`keep_alive` `"10m"`；本機回答上下文選擇與溢出提示；新增 `/v1/device-fit` 與 `device_fit_setting.py`（待契約批准）。
 - `ops/dev.py`＋新檔 `ops/device_fit.py`：裝置適配、單一設定物件、`OLLAMA_CONTEXT_LENGTH` 8192、預載 `"10m"`／8192。
 - `apps/web`：設定頁「本機模型」區（待契約批准）。
 - 文件：`docs/workflow.md:63`、`README.md` 起棧段。

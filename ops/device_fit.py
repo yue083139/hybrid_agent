@@ -4,6 +4,7 @@
 """
 
 import json
+import math
 import statistics
 import subprocess
 import time
@@ -83,6 +84,8 @@ def read_ratio(data_dir) -> float:
         return DEFAULT_RATIO
     version, value = data["version"], data["value"]
     if type(version) is not int or version != 1 or type(value) not in (int, float):
+        return DEFAULT_RATIO
+    if not math.isfinite(value) or abs(value) > 1:
         return DEFAULT_RATIO
     steps = round(value * 20)
     if abs(value * 20 - steps) > 1e-9 or not 2 <= steps <= 18:
@@ -197,17 +200,27 @@ def shown_local(request, model: str) -> bool:
         return False
 
 
-def survey(request, tags, gpu, cache_path):
-    """回 {模型: Measurement}；快取以（顯卡名稱、總量、digest）為鍵，只存量測值（D4 第 8 步）。"""
+def survey(request, tags, gpu, cache_path, budget_bytes=None, keep=None):
+    """回 {模型: Measurement}；快取以（顯卡名稱、總量、digest）為鍵，只存量測值（D4 第 8 步）。
+
+    模型檔已大於預算者量測前即排除、不載入顯卡（載入後只會更大）；明示模型 keep 例外。
+    """
     installed = {
         item["name"]: item.get("digest")
         for item in tags
         if isinstance(item, dict) and isinstance(item.get("name"), str)
     }
+    file_size = {
+        item["name"]: item["size"]
+        for item in tags
+        if isinstance(item, dict) and isinstance(item.get("name"), str) and type(item.get("size")) is int
+    }
     cached = load_cache(cache_path, gpu)
     entries = {}
     for model in PREFERENCE:
         if model not in installed:
+            continue
+        if budget_bytes is not None and model != keep and file_size.get(model, 0) > budget_bytes:
             continue
         digest = installed[model]
         if not shown_local(request, model):

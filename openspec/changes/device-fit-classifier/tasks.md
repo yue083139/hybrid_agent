@@ -10,7 +10,7 @@
 
 ## 1. 驗收先行（先紅後綠）
 
-- [x] 1.1 `services/gateway/tests/test_classifier_context.py`：分類 `num_ctx` 8192、截斷線 7168／7167、塊長 1500 步距 1300 覆蓋 1～12000、重疊區合約條款案、`keep_alive` `"10m"`（M-170、M-172）
+- [x] 1.1 `services/gateway/tests/test_classifier_context.py`：分類 `num_ctx` 8192、截斷線 7168／7167、塊以 3000 碼位／6000 位元組成本封頂（六組字元覆蓋與重疊；實作輪改稿）、重疊區合約條款案、`keep_alive` `"10m"`（M-170、M-172）
 - [x] 1.2 同檔：重新載入逾時 ⇒ `HIGH_RISK`／`CLASSIFIER_UNAVAILABLE`、`/v1/chat` 與會話路徑雲端 0 次（M-171）
 - [x] 1.3 同檔：本機回答 2999／3001 碼位的 `num_ctx`；溢出（＝`num_ctx`）附提示、`num_ctx−1` 不附、`route` 仍 LOCAL；請求不含 `num_predict`（M-173）
 - [x] 1.4 `ops/tests/test_device_fit.py`：design D4 證偽欄 (a)～(i)（M-174、M-175）
@@ -32,7 +32,7 @@
 ## 3. 驗證
 
 - [ ] 3.1 `make gate-pr && git commit`（每段）
-- [ ] 3.2 真棧探針：1500 個無合併 4 位元組碼位（兩組各 3 次）的 `prompt_eval_count` 最大值原樣輸出
+- [x] 3.2 真棧探針：無合併 4 位元組碼位與 NFC 展開碼位各組第一塊（各 3 次）的 `prompt_eval_count` 最大值原樣輸出（`probes/results/2026-12-09-ollama-worst-chunk.txt`；固定 3000 碼位被靜默截斷的反例見 `2026-12-09-ollama-silent-truncation.txt`）
 - [ ] 3.3 `make gate-eval` 全量：`qwen3:4b` 與 `qwen3:1.7b` 各一次（隔離 11435），與 dev 基線並表
 - [ ] 3.4 `make dev` 真起棧實錄：裝置適配輸出、`/v1/settings` 的 `classifier_model`、`ollama ps` 只一份模型
 - [ ] 3.5 實作輪雙通道評審、藥方回驗；合併態全量 `make gate`；PR 首屏都綠否

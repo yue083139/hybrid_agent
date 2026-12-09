@@ -6,6 +6,7 @@
 
 import json
 import logging
+import math
 import os
 import tempfile
 import threading
@@ -30,7 +31,8 @@ class InvalidRatio(Exception):
 
 def checked_ratio(value) -> float:
     """0.1～0.9、0.05 的倍數；以整數步數比對，避開浮點 multipleOf 的誤差。"""
-    if type(value) not in (int, float):
+    # 非有限值與極大值先擋：round() 對 inf 拋 OverflowError，不屬驗證錯誤會變 500。
+    if type(value) not in (int, float) or not math.isfinite(value) or abs(value) > 1:
         raise InvalidRatio()
     steps = round(value * 20)
     if abs(value * 20 - steps) > 1e-9 or not 2 <= steps <= 18:
