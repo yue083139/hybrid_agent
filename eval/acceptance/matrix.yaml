@@ -641,7 +641,7 @@ rows:
     狀態: uncovered
     卡: device-fit-classifier
   - id: M-176
-    聲明: 裝置量測與模型推薦只在 ops/，gateway 原碼不含 nvidia-smi 與 device_fit
+    聲明: 裝置量測與模型推薦只在 ops/，gateway 原碼不含量測特徵 nvidia-smi、size_vram、/api/ps
     守門: 計畫新增 services/gateway/tests/test_architecture.py
     狀態: uncovered
     卡: device-fit-classifier

@@ -2,7 +2,7 @@
 
 ### Requirement: 起棧順序與單一分類模型設定
 
-`make dev` MUST 依序：確認 Ollama 已停用雲端 → 裝置適配 → 以選定模型取代設定中的分類模型（單一設定物件）→ 以選定模型執行既有的模型存在性、本地 GGUF 檢查、預載與分類器驗證 → 起 gateway；gateway 每次重啟 MUST 沿用同一選定模型。未明示 `HYBRID_OLLAMA_CLASSIFIER_MODEL` 時 MUST 採推薦模型並印出所用模型、VRAM、熱機延遲與「準確度可能低於較大模型」；明示時 MUST 照用，不放得下時 MUST 印出提示；無推薦時 MUST 沿用設定中的模型。
+`make dev` MUST 依序：確認 Ollama 已停用雲端 → 裝置適配 → 以選定模型取代設定中的分類模型（單一設定物件）→ 以選定模型執行既有的模型存在性、本地 GGUF 檢查、預載與分類器驗證 → 起 gateway；gateway 每次重啟 MUST 沿用同一選定模型。未明示 `HYBRID_OLLAMA_CLASSIFIER_MODEL` 時 MUST 採推薦模型並印出所用模型、VRAM、熱機延遲與「準確度可能低於較大模型」；明示時 MUST 照用，不放得下時 MUST 印出提示；無推薦時：設定模型已安裝 MUST 沿用；未安裝且未明示 MUST 停止起棧並提示，MUST NOT 自動下載。
 
 #### Scenario: 未明示模型時以推薦模型起棧
 - **WHEN** 未設定 `HYBRID_OLLAMA_CLASSIFIER_MODEL`，顯卡 8151 MiB、比例 0.4，量得 `qwen3:4b` size 3697 MiB、`qwen3:1.7b` size 2140 MiB，皆完全在顯卡上、熱機 ≤ 2 秒

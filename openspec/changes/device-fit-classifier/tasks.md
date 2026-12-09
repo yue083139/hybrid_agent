@@ -5,7 +5,7 @@
 - [x] 0.1 探針：`probes/ollama_footprint_probe.py`（4b、1.7b）、`probes/ollama_ctx_switch_probe.py`、`probes/ollama_answer_budget_probe.py`，結果入 `probes/results/2026-12-09-*`
 - [x] 0.2 負責人 2026-12-09 原話入 proposal（四句）
 - [x] 0.3 提案輪雙通道評審：紅隊 NOT CLEARED（0B/3M/3m）、架構 NOT CLEARED（0B/2M/1m），v0.2 落藥方
-- [ ] 0.4 開方 agent 回驗 v0.2
+- [x] 0.4 開方 agent 回驗 v0.2：紅隊 CLEARED、架構 CLEARED；followup 三條併入稿內
 - [ ] 0.5 負責人批准 `contract-delta.md`（阻塞 2.6～2.8；其餘可先做）
 
 ## 1. 驗收先行（先紅後綠）
@@ -15,7 +15,7 @@
 - [ ] 1.3 同檔：本機回答 2999／3001 碼位的 `num_ctx`；溢出（＝`num_ctx`）附提示、`num_ctx−1` 不附、`route` 仍 LOCAL；請求不含 `num_predict`（M-173）
 - [ ] 1.4 `ops/tests/test_device_fit.py`：design D4 證偽欄 (a)～(i)（M-174、M-175）
 - [ ] 1.5 `ops/tests/test_dev.py:63` 預載斷言改 `"10m"`／8192；`OLLAMA_CONTEXT_LENGTH` 8192（M-171）
-- [ ] 1.6 `services/gateway/tests/test_architecture.py`：`src/` 不含 `nvidia-smi`、`device_fit` 量測；路由路徑不讀 `device-fit.json`（M-176）
+- [ ] 1.6 `services/gateway/tests/test_architecture.py`：`src/` 不含 `nvidia-smi`、`size_vram`、`"/api/ps"`；路由路徑不讀 `device-fit.json`（M-176）
 - [ ] 1.7 `services/gateway/tests/test_device_fit_setting.py`（M-177）；`apps/web/src/SettingsPage.test.tsx` 本機模型區（M-178）——契約批准後
 
 ## 2. 實作

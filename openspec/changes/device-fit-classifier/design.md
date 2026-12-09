@@ -1,6 +1,6 @@
 # 設計：本機分類模型貼合裝置 v0.2
 
-版本：v0.2（與 proposal、specs、tasks、contract-delta 同版）　知識時點：2026-12-09
+版本：v0.2 定稿（與 proposal、specs、tasks、contract-delta 同版；回驗 followup 三條已併入 D4、D5、Migration Plan）　知識時點：2026-12-09
 
 ## Context
 
@@ -97,18 +97,18 @@ ZH28 4b: HIGH_RISK 1.7b: SAFE
 3. 候選＝偏好序 `("qwen3:8b", "qwen3:4b", "qwen3:1.7b")` 與 `/api/tags` 的交集；每個候選先過既有本地 GGUF 檢查（抽成 `local_gguf(metadata)` 與既有預載前檢查共用），不過即剔除。
 4. 量測（快取未命中時）：`/api/generate` 空 prompt 載入（`keep_alive: "10m"`、`num_ctx: 8192`，逾時 180 秒）→ `/api/ps` 取該模型 `size`、`size_vram` → 以 `build_request()` 對 3 則固定合成樣本各分類一次取熱機中位數 → `keep_alive: 0` 卸載。任一步失敗、逾時或 `/api/ps` 查無 ⇒ 剔除該候選。
 5. 推薦：比例 `r` 讀 `<data_dir>/settings/device-fit.json`（D6），缺檔或不合法為 0.4。「放得下」＝`size_vram == size` 且 `size ≤ total_mib × r`。推薦偏好序中第一個「放得下且熱機中位數 ≤ 2.0 秒」者；皆不符 ⇒ `size` 最小者並印「此裝置可能偏慢」；全部剔除 ⇒ 不推薦。
-6. 選定：`"ollama_classifier_model" in settings.model_fields_set`（環境變數或 `.env` 明示）⇒ 照用，不放得下時印提示；否則以推薦值（無推薦則沿用設定）。`settings = settings.model_copy(update={"ollama_classifier_model": 選定})`，之後的模型存在性檢查、`pull()`（只在明示模型未安裝時可能發生）、預載、`verify_classifier`、`GatewayReloader`、`development_env` 一律讀這份；`development_env` 明寫 `HYBRID_OLLAMA_CLASSIFIER_MODEL`，重啟沿用。
+6. 選定：`"ollama_classifier_model" in settings.model_fields_set`（環境變數或 `.env` 明示）⇒ 照用，不放得下時印提示；否則以推薦值；無推薦且設定模型未安裝 ⇒ 停止起棧並提示「沒有可用的本機分類模型，請以 ollama pull 安裝或明示 HYBRID_OLLAMA_CLASSIFIER_MODEL」，不自動下載（v0.2 回驗紅隊 followup 2）；無推薦而設定模型已安裝 ⇒ 沿用。`settings = settings.model_copy(update={"ollama_classifier_model": 選定})`，之後的模型存在性檢查、`pull()`（只在明示模型未安裝時可能發生）、預載、`verify_classifier`、`GatewayReloader`、`development_env` 一律讀這份；`development_env` 明寫 `HYBRID_OLLAMA_CLASSIFIER_MODEL`，重啟沿用。
 7. 印出：「依裝置推薦使用 X（VRAM a GiB／熱機 b 秒，預算比例 r）；準確度可能低於較大模型，被擋下的訊息仍可由你決定處置」。
 8. 快取：`.tmp/device-fit.json` 只存量測值，鍵＝`{gpu_name, total_mib, {model: digest}}`；推薦每次以當下比例重算（紅隊 m5）。
 
-- 證偽欄｜可證偽：`ops/tests/test_device_fit.py` 以 fake transport＋假 `nvidia-smi` 斷言：(a) 8151 MiB、r=0.4、4b size 3697／1.7b 2140 ⇒ 推薦 1.7b；(b) 明示 4b ⇒ 預載與子程序環境皆 4b、印提示；(c) 只裝 1.7b、未明示 ⇒ 全程零次 `/api/pull`，預載與子程序環境皆 1.7b；(d) 快取鍵相同 ⇒ 零次量測載入，r 改 0.6 ⇒ 推薦隨之重算；(e) digest 變 ⇒ 重量；(f) `size_vram < size` ⇒ 不算放得下；(g) `remote_host` 候選 ⇒ 不載入、不推薦；(h) 單一候選載入逾時 ⇒ 剔除、其餘照常；全部失敗 ⇒ 沿用設定；(i) `GatewayReloader` 重啟後環境仍為選定模型。
+- 證偽欄｜可證偽：`ops/tests/test_device_fit.py` 以 fake transport＋假 `nvidia-smi` 斷言：(a) 8151 MiB、r=0.4、4b size 3697／1.7b 2140 ⇒ 推薦 1.7b；(b) 明示 4b ⇒ 預載與子程序環境皆 4b、印提示；(c) 只裝 1.7b、未明示 ⇒ 全程零次 `/api/pull`，預載與子程序環境皆 1.7b；(d) 快取鍵相同 ⇒ 零次量測載入，r 改 0.6 ⇒ 推薦隨之重算；(e) digest 變 ⇒ 重量；(f) `size_vram < size` ⇒ 不算放得下；(g) `remote_host` 候選 ⇒ 不載入、不推薦；(h) 單一候選載入逾時 ⇒ 剔除、其餘照常；全部失敗且設定模型已安裝 ⇒ 沿用，未安裝且未明示 ⇒ 停止起棧、零次 `/api/pull`；(i) `GatewayReloader` 重啟後環境仍為選定模型。
 - 40% 與 2 秒：屬取捨，理由＝筆電顯卡同時供桌面、瀏覽器、編輯器；負責人回報卡頓時為 4b＠16384（4.75 GiB），4b＠8192（3.61 GiB）是否仍卡未實測（架構外包檢查），比例改由設定頁調整（D6），使用者覺得不卡可調高改用 4b。`qwen3:8b` 未量測，其模型檔即 5.2 GB（`ollama list`）＞ 8151×0.4＝3260 MiB，於 8 GB 卡必不入選。
 
 ### D5 推薦不進 gateway
 
 gateway 只讀設定；裝置量測、`nvidia-smi` 呼叫與快取只在 `ops/`。
 
-- 證偽欄｜可證偽：`git grep -n "nvidia-smi\|device_fit" -- services/gateway/src` 零命中；架構測試 `services/gateway/tests/test_architecture.py` 加一條。
+- 證偽欄｜可證偽：架構測試 `services/gateway/tests/test_architecture.py` 斷言 `services/gateway/src` 不含量測特徵 `nvidia-smi`、`size_vram`、`"/api/ps"`（v0.2 回驗架構 followup：不以模組名 `device_fit` 判，因 D6 的設定模組合法存在於 gateway）。
 
 ### D6 顯卡預算比例進設定頁（負責人 2026-12-09 裁）
 
@@ -147,4 +147,4 @@ gateway 只讀設定；裝置量測、`nvidia-smi` 呼叫與快取只在 `ops/`�
 
 ## Migration Plan
 
-純程式與起棧流程；無資料、契約變更。回滾＝revert；`.tmp/device-fit.json` 可直接刪除。
+契約新增 `/v1/device-fit`（`contract-delta.md`，待批）；資料目錄新增非安全設定檔 `<data_dir>/settings/device-fit.json`。回滾＝revert，並刪除 `<data_dir>/settings/device-fit.json` 與 `.tmp/device-fit.json`；舊版 gateway 不讀該檔，留著也無害。
