@@ -32,6 +32,10 @@
 
 勾選 MUST 以滑動開關呈現、單選組 MUST 以分段按鈕列呈現，兩者 MUST 仍為原生 `input[type=checkbox]`／`input[type=radio]`，可用鍵盤切換且有可見焦點框；開關開、關兩態與軌道底色對比 MUST ≥3:1（非文字元件）；表單元件之間 MUST 以三階間距變數排版。
 
+#### Scenario: 開關與說明文字對齊
+- **WHEN** 任一勾選或單選與其說明文字並列
+- **THEN** 兩者 MUST 垂直置中對齊；`App.css` 中 `.switch`、`.segmented` 內的 input MUST 覆寫全域的 `width: 100%` 與上外距
+
 #### Scenario: 開關保留語意
 - **WHEN** 讀屏或測試以 `getByRole("checkbox")` 查詢設定頁的「本地思考預設展開」
 - **THEN** MUST 取得該 input，切換後偏好隨之改變

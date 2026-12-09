@@ -12,7 +12,7 @@
 - [ ] 1.3 `App.test.tsx`／`Conversations.test.tsx`：`classifier_model` 為 `qwen3:1.7b` 時本地預設送 `qwen3:1.7b`；讀取失敗回退 `qwen3:4b`；手改後不被覆蓋（M-182）
 - [ ] 1.4 `themeContrast.test.ts`：`--link`、`--link-visited` 對 `--panel`／`--group-bg`，`--text`、`--muted` 對 `--group-bg`，深淺兩套皆 ≥4.5；`App.css` 的 `a`／`a:visited` 取 `var(--link)`／`var(--link-visited)`（M-183）
 - [ ] 1.5 `RiskDialog.test.tsx`＋`BlockReview.test.tsx` 改為先開彈窗：未開時無三選一；Esc 關閉且焦點回按鈕；彈窗內送出本體不變、送出後關閉（M-184）
-- [ ] 1.6 `themeContrast.test.ts`：`--switch-on`、`--switch-off` 對 `--group-bg` ≥3:1、`--switch-knob` 對兩態 ≥3:1；`App.css` 解析：`.switch input`、`.segmented input` 皆設 `appearance: none` 且有 `:focus-visible` 規則；全 web 原始碼勾選與單選仍為 `<input type="checkbox|radio">`（M-185）
+- [ ] 1.6 `themeContrast.test.ts`：`--switch-on`、`--switch-off` 對 `--group-bg` ≥3:1、`--switch-knob` 對兩態 ≥3:1；`App.css` 解析：`.switch input`、`.segmented input` 皆設 `appearance: none` 且有 `:focus-visible` 規則；`.switch`／`.segmented` 設 `align-items: center` 且其 input 覆寫 `width`、`margin-top`；全 web 原始碼每個勾選與單選的外層標籤皆帶 `.switch` 或位於 `.segmented` 內，且仍為 `<input type="checkbox|radio">`（M-185）
 
 ## 2 實作
 
