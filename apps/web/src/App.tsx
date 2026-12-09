@@ -11,14 +11,15 @@ import "./App.css";
 
 type Page = "chat" | "settings" | "conversations";
 
+// 進站預設第一頁；頁面識別字 chat 不隨顯示名稱改（workspace-sidebars 決策 8）。
 const PAGES: { id: Page; label: string }[] = [
-  { id: "chat", label: "對話" },
   { id: "conversations", label: "會話" },
+  { id: "chat", label: "臨時對話" },
   { id: "settings", label: "設定" },
 ];
 
 export default function App() {
-  const [page, setPage] = useState<Page>("chat");
+  const [page, setPage] = useState<Page>(PAGES[0].id);
   const [message, setMessage] = useState("");
   const [model, setModel] = useState("qwen3:4b");
   const [provider, setProvider] = useState<"ollama" | CloudProvider>("ollama");

@@ -2,10 +2,17 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import App from "./App";
+import { renderChat } from "./renderChat";
 
-test("預設顯示對話頁，可切換到設定頁", async () => {
+test("主選單依序為會話、臨時對話、設定，進站預設會話，可切換到設定頁（M-187）", async () => {
   render(<App />);
-  expect(screen.getByRole("heading", { name: "對話" })).toBeInTheDocument();
+  const menu = screen.getByRole("navigation", { name: "主選單" });
+  expect(within(menu).getAllByRole("button").map((b) => b.textContent)).toEqual(["會話", "臨時對話", "設定"]);
+  expect(screen.getByRole("heading", { level: 1, name: "會話" })).toBeInTheDocument();
+  expect(within(menu).getByRole("button", { name: "會話" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByRole("button", { name: "對話" })).not.toBeInTheDocument();
+  await userEvent.click(within(menu).getByRole("button", { name: "臨時對話" }));
+  expect(screen.getByRole("heading", { level: 1, name: "臨時對話" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "設定" }));
   expect(screen.getByRole("heading", { name: "設定" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "設定" })).toHaveAttribute("aria-pressed", "true");
@@ -18,7 +25,7 @@ const response = (body: unknown, status = 200) => new Response(JSON.stringify(bo
 const local = { answer: "本地回答內容", level: "SAFE", categories: ["NONE"], spans: [], reason_code: "CLEAN", route: "LOCAL", requested_provider: "ollama", sources: [] };
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => response(url === "/v1/settings" ? settings : keys)));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => response(url === "/v1/settings" ? settings : url === "/v1/conversations" ? { conversations: [] } : keys)));
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -44,8 +51,9 @@ test.each([
   ["HIGH_RISK", ["CONTRACT"], "LOCAL", "openai", "高危", "高危降級・本地回答"],
   ["HIGH_RISK", [], "BLOCK", "ollama", "高危", "已拒絕"],
 ])("呈現 gateway 的 %s 與路由 %s", async (level, categories, route, requested_provider, badge, label) => {
-  vi.mocked(fetch).mockResolvedValue(response({ ...local, level, categories, route, requested_provider, answer: route === "BLOCK" ? null : "回答", reason_code: route === "BLOCK" ? "PROMPT_INJECTION" : "CLEAN" }));
-  render(<App />);
+  // 同一個 Response 本體只能讀一次；進站的會話列表讀取另回，依路徑回應。
+  vi.mocked(fetch).mockImplementation(async (url) => url === "/v1/chat" ? response({ ...local, level, categories, route, requested_provider, answer: route === "BLOCK" ? null : "回答", reason_code: route === "BLOCK" ? "PROMPT_INJECTION" : "CLEAN" }) : response({ conversations: [] }));
+  await renderChat();
   await send();
   expect(await screen.findByText(label, { exact: true })).toBeInTheDocument();
   expect(screen.getByText(badge, { exact: true })).toBeInTheDocument();
@@ -55,11 +63,11 @@ test.each([
 
 test("只送當則訊息、保留切頁紀錄，重新掛載清空", async () => {
   vi.mocked(fetch).mockImplementation(async (url) => response(url === "/v1/chat" ? local : url === "/v1/settings" ? settings : keys));
-  const view = render(<App />);
+  const view = await renderChat();
   await send("第一則");
   await screen.findByText(local.answer);
   await openSettings();
-  await userEvent.click(screen.getByRole("button", { name: "對話" }));
+  await userEvent.click(screen.getByRole("button", { name: "臨時對話" }));
   expect(screen.getByText("第一則")).toBeInTheDocument();
   await send("第二則");
   const calls = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/v1/chat");
@@ -68,13 +76,13 @@ test("只送當則訊息、保留切頁紀錄，重新掛載清空", async () =>
   expect(localStorage.length).toBe(0);
   expect(sessionStorage.length).toBe(0);
   view.unmount();
-  render(<App />);
+  await renderChat();
   expect(screen.queryByText("第一則")).not.toBeInTheDocument();
 });
 
 test("片段使用 Unicode 碼位並合併重疊位置，回答當純文字呈現", async () => {
-  vi.mocked(fetch).mockResolvedValue(response({ ...local, answer: "<img src=x onerror=alert(1)>", spans: [{ start: 1, end: 4, type: "EMAIL" }, { start: 2, end: 3, type: "PASSWORD" }] }));
-  const { container } = render(<App />);
+  vi.mocked(fetch).mockImplementation(async (url) => url === "/v1/chat" ? response({ ...local, answer: "<img src=x onerror=alert(1)>", spans: [{ start: 1, end: 4, type: "EMAIL" }, { start: 2, end: 3, type: "PASSWORD" }] }) : response({ conversations: [] }));
+  const { container } = await renderChat();
   await send("😀abc尾");
   await screen.findByText("<img src=x onerror=alert(1)>");
   expect(container.querySelector(".hl-mask")).toHaveTextContent("abc");
@@ -84,10 +92,11 @@ test("片段使用 Unicode 碼位並合併重疊位置，回答當純文字呈�
 test("送出中不可連點重送", async () => {
   let resolve!: (r: Response) => void;
   vi.mocked(fetch).mockImplementation(() => new Promise((r) => { resolve = r; }));
-  render(<App />);
+  await renderChat();
   await send();
   expect(screen.getByRole("button", { name: "處理中…" })).toBeDisabled();
-  expect(fetch).toHaveBeenCalledTimes(1);
+  // 進站多一次會話列表讀取；只數 /v1/chat。
+  expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === "/v1/chat")).toHaveLength(1);
   await act(async () => resolve(response(local)));
 });
 
@@ -124,8 +133,8 @@ test("畸形末四碼不得回顯金鑰；可刪除已設定金鑰", async () =>
 });
 
 test("非 JSON 與連線失敗顯示固定錯誤，不假裝已判定", async () => {
+  await renderChat();
   vi.mocked(fetch).mockResolvedValueOnce(new Response("私密錯誤", { status: 404 }));
-  render(<App />);
   await send();
   expect(await screen.findByRole("alert")).toHaveTextContent("此功能尚未在 gateway 啟用");
   expect(screen.queryByText("安全", { exact: true })).not.toBeInTheDocument();
@@ -137,8 +146,8 @@ test("非 JSON 與連線失敗顯示固定錯誤，不假裝已判定", async ()
 });
 
 test("拒絕違反契約的路由，保留訊息但不顯示安全徽章", async () => {
+  await renderChat();
   vi.mocked(fetch).mockResolvedValueOnce(response({ ...local, level: "HIGH_RISK", route: "CLOUD", requested_provider: "openai" }));
-  render(<App />);
   await send();
   expect(await screen.findByRole("alert")).toHaveTextContent("回應格式不符契約");
   expect(screen.queryByText("送雲端", { exact: true })).not.toBeInTheDocument();
@@ -149,7 +158,7 @@ test("金鑰欄位切頁即清空，未知回應欄位不進 DOM", async () => {
   render(<App />);
   const group = await openSettings();
   await userEvent.type(within(group).getByLabelText("OpenAI API 金鑰"), key);
-  await userEvent.click(screen.getByRole("button", { name: "對話" }));
+  await userEvent.click(screen.getByRole("button", { name: "臨時對話" }));
   await openSettings();
   expect(screen.getByLabelText("OpenAI API 金鑰")).toHaveValue("");
   expect(document.body.innerHTML).not.toContain(key);

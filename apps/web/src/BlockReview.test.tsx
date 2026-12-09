@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import App from "./App";
+import { renderChat } from "./renderChat";
 import Conversations from "./Conversations";
 import { contentDigest } from "./BlockReview";
 import SettingsPage from "./SettingsPage";
@@ -36,7 +36,7 @@ function install(extra: (url: string, init?: RequestInit) => Response | undefine
 afterEach(() => vi.unstubAllGlobals());
 
 async function sendCloud(message = MESSAGE) {
-  render(<App />);
+  await renderChat();
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "供應商" }), "openai");
   await screen.findByRole("option", { name: "m1" });
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "OpenAI 模型" }), "m1");
@@ -93,7 +93,7 @@ test("選取後改標記並依標記重新送出", async () => {
 
 test("送出前可在預覽標記", async () => {
   install();
-  render(<App />);
+  await renderChat();
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), "王小明請假");
   await userEvent.click(screen.getByRole("button", { name: "標記後送出" }));
   select(screen.getByLabelText("標記原文"), 0, 3);
@@ -238,7 +238,7 @@ test("名單無法讀取與整則紅色的固定文案", async () => {
 test("本地模型的結果不提供覆寫按鈕", async () => {
   chatReplies = [{ ...blocked, route: "LOCAL", answer: "本地回答", requested_provider: "ollama" }];
   install();
-  render(<App />);
+  await renderChat();
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), MESSAGE);
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   await screen.findByLabelText("標記原文");

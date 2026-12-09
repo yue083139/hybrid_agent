@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import App from "./App";
+import { renderChat } from "./renderChat";
 import ChatResult from "./ChatResult";
 import Conversations from "./Conversations";
 import { parseChat } from "./api";
@@ -105,7 +106,7 @@ test.each([[true, 1], [false, 0]])("自動捲動 %s 時收到回答後捲動", a
   const scroll = vi.fn();
   Element.prototype.scrollIntoView = scroll;
   savePreferences({ ...DEFAULT_PREFERENCES, autoScroll });
-  render(<App />);
+  await renderChat();
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), "你好");
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   await screen.findByText("合成正文");
