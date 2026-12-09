@@ -7,7 +7,7 @@
 - [x] 0.3 提案輪雙通道評審（紅隊 NOT CLEARED 0B/3M/1m、架構 NOT CLEARED 0B/1M/3m）；v0.2 依 R1～R4、A1～A4 改稿
 - [x] 0.3.1 開方 agent 回驗 v0.2：架構 CLEARED（次要淨回歸 N2）、紅隊 NOT CLEARED 0B/1M（N1）；v0.3 改稿
 - [x] 0.3.2 回驗 v0.3 的 N1、N2 落點：兩通道皆 CLEARED（紅隊 N1：`risk.py` 10 個返回點差集為空；架構 N2：MODIFIED 完整保留 4 個原情境），提案定稿
-- [x] 0.4 負責人 2026-12-09「一次全部做完 全部批准」：三項未決照傾向、`contract-delta.md` 第 1～9 項批准（原話已入 contract-delta 狀態行與 proposal 首屏）
+- [x] 0.4 負責人 2026-12-09「一次全部做完 全部批准」：三項未決照傾向、`contract-delta.md` 第 1～8 項批准、第 9 項呈報後負責人 2026-12-09 原話「第9項接受，分類器另立卡 終審通過合入」（原話已入 contract-delta 狀態行與 proposal 首屏）
 
 ## 1. 契約與治理文件（先於實作）
 

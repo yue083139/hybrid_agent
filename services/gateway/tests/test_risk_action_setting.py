@@ -273,7 +273,7 @@ def test_corrupt_file_falls_back_to_block(stack, monkeypatch, case):
             assert current(c) == ("LOCAL", "RUNTIME")
             assert chat_route(c)[0] == "LOCAL"
             assert conversation_route(c) == "LOCAL"
-        elif case in {"已存 BLOCK 後資料根不可用", "已存 BLOCK 後設定目錄不在"}:
+        elif case in {"已存 BLOCK 後資料根不可用", "競態防線：通過檢查後設定目錄不在"}:
             # 設定目錄不可用時 provider-controls 亦為不可用態，雲端目標以 503 拒絕（仍零出境）。
             assert current(c) == ("BLOCK", "FALLBACK")
             assert controls_refused(c) == "BLOCK"
