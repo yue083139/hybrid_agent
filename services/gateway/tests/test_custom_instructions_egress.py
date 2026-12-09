@@ -388,3 +388,37 @@ def test_request_log_has_status_not_text(tmp_path, monkeypatch, caplog):
     joined = "\n".join(lines)
     for i in range(len(SECRET_PROJECT) - 2):
         assert SECRET_PROJECT[i : i + 3] not in joined
+
+
+@pytest.mark.parametrize("path", ["chat", "conversation"])
+def test_override_recompute_avoids_instruction_literal_placeholder(tmp_path, monkeypatch, path):
+    # 覆寫重算（MASK_ALL）的訊息遮罩也必須避開指示原文的占位符字樣（實作輪紅隊發現 1）。
+    client, _, cloud, _ = build(tmp_path, monkeypatch)
+    literal = "〔遮罩_1〕"
+    cloud.reply = literal
+    message = f"{CODE_WORD} 的信請寄給 bob@example.com"
+    marks = [mark(message, CODE_WORD, "BLOCK")]
+    with client:
+        put_instructions(client, f"合成指示：保留字樣{literal}不要改。")
+        if path == "chat":
+            first = chat(client, message, marks=marks)
+        else:
+            cid = new_conversation(client)
+            first = converse(client, cid, message, marks=marks)
+        assert first["level"] == "HIGH_RISK"
+        override = {
+            "mode": "MASK_ALL",
+            "content_sha256": digest(message, marks),
+            "acknowledged_reason": first["reason_code"],
+            "acknowledged_categories": first["categories"],
+        }
+        if path == "chat":
+            result = chat(client, message, marks=marks, override=override)
+        else:
+            result = converse(client, cid, message, marks=marks, override=override)
+    assert result["reason_code"] == "USER_OVERRIDE" and len(cloud.calls) == 1
+    sent = cloud.calls[0]["message"]
+    assert "〔遮罩_" in sent and literal not in sent
+    assert CODE_WORD not in sent and "bob@example.com" not in sent
+    assert cloud.calls[0]["system"] is not None and literal in cloud.calls[0]["system"]
+    assert result["answer"] == literal
