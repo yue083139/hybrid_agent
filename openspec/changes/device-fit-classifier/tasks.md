@@ -10,21 +10,21 @@
 
 ## 1. 驗收先行（先紅後綠）
 
-- [ ] 1.1 `services/gateway/tests/test_classifier_context.py`：分類 `num_ctx` 8192、截斷線 7168／7167、塊長 1500 步距 1300 覆蓋 1～12000、重疊區合約條款案、`keep_alive` `"10m"`（M-170、M-172）
-- [ ] 1.2 同檔：重新載入逾時 ⇒ `HIGH_RISK`／`CLASSIFIER_UNAVAILABLE`、`/v1/chat` 與會話路徑雲端 0 次（M-171）
-- [ ] 1.3 同檔：本機回答 2999／3001 碼位的 `num_ctx`；溢出（＝`num_ctx`）附提示、`num_ctx−1` 不附、`route` 仍 LOCAL；請求不含 `num_predict`（M-173）
-- [ ] 1.4 `ops/tests/test_device_fit.py`：design D4 證偽欄 (a)～(i)（M-174、M-175）
-- [ ] 1.5 `ops/tests/test_dev.py:63` 預載斷言改 `"10m"`／8192；`OLLAMA_CONTEXT_LENGTH` 8192（M-171）
-- [ ] 1.6 `services/gateway/tests/test_architecture.py`：`src/` 不含 `nvidia-smi`、`size_vram`、`"/api/ps"`；路由路徑不讀 `device-fit.json`（M-176）
+- [x] 1.1 `services/gateway/tests/test_classifier_context.py`：分類 `num_ctx` 8192、截斷線 7168／7167、塊長 1500 步距 1300 覆蓋 1～12000、重疊區合約條款案、`keep_alive` `"10m"`（M-170、M-172）
+- [x] 1.2 同檔：重新載入逾時 ⇒ `HIGH_RISK`／`CLASSIFIER_UNAVAILABLE`、`/v1/chat` 與會話路徑雲端 0 次（M-171）
+- [x] 1.3 同檔：本機回答 2999／3001 碼位的 `num_ctx`；溢出（＝`num_ctx`）附提示、`num_ctx−1` 不附、`route` 仍 LOCAL；請求不含 `num_predict`（M-173）
+- [x] 1.4 `ops/tests/test_device_fit.py`：design D4 證偽欄 (a)～(i)（M-174、M-175）
+- [x] 1.5 `ops/tests/test_dev.py:63` 預載斷言改 `"10m"`／8192；`OLLAMA_CONTEXT_LENGTH` 8192（M-171）
+- [x] 1.6 `services/gateway/tests/test_architecture.py`：`src/` 不含 `nvidia-smi`、`size_vram`、`"/api/ps"`；路由路徑不讀 `device-fit.json`（M-176）
 - [ ] 1.7 `services/gateway/tests/test_device_fit_setting.py`（M-177）；`apps/web/src/SettingsPage.test.tsx` 本機模型區（M-178）——契約批准後
 
 ## 2. 實作
 
-- [ ] 2.1 `ollama_client.py`：`CLASSIFIER_NUM_CTX`、`LOCAL_LONG_NUM_CTX`、`KEEP_ALIVE`，截斷線推導，本機回答選上下文與溢出提示
-- [ ] 2.2 `risk.py`：`CHUNK`／`OVERLAP`
-- [ ] 2.3 `ops/device_fit.py`：顯卡讀取、候選 GGUF 檢查、量測、快取（只存量測值）、推薦
-- [ ] 2.4 `ops/dev.py`：順序重排、`local_gguf()` 抽出共用、`model_copy` 單一設定、`development_env` 帶模型、`OLLAMA_CONTEXT_LENGTH` 8192、預載 `"10m"`／8192、讀比例檔
-- [ ] 2.5 文件：`docs/workflow.md:63`、`README.md` 起棧段
+- [x] 2.1 `ollama_client.py`：`CLASSIFIER_NUM_CTX`、`LOCAL_LONG_NUM_CTX`、`KEEP_ALIVE`，截斷線推導，本機回答選上下文與溢出提示
+- [x] 2.2 `risk.py`：`CHUNK`／`OVERLAP`
+- [x] 2.3 `ops/device_fit.py`：顯卡讀取、候選 GGUF 檢查、量測、快取（只存量測值）、推薦
+- [x] 2.4 `ops/dev.py`：順序重排、`local_gguf()` 抽出共用、`model_copy` 單一設定、`development_env` 帶模型、`OLLAMA_CONTEXT_LENGTH` 8192、預載 `"10m"`／8192、讀比例檔
+- [x] 2.5 文件：`docs/workflow.md:63`、`README.md` 起棧段
 - [ ] 2.6 `contracts/openapi.yaml`：依 `contract-delta.md`（批准後）
 - [ ] 2.7 gateway `device_fit_setting.py`＋`/v1/device-fit` 路由（批准後）
 - [ ] 2.8 `apps/web`：`api.ts` 解析、`SettingsPage.tsx` 本機模型區（批准後）

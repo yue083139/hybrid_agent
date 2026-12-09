@@ -19,7 +19,9 @@ SPEC.loader.exec_module(dev)
 
 
 def config():
-    return SimpleNamespace(gateway_port=18425, history_redis_port=16379, allowed_origins="")
+    return SimpleNamespace(
+        gateway_port=18425, history_redis_port=16379, allowed_origins="", ollama_classifier_model="qwen3:4b"
+    )
 
 
 def test_build_failure_stops_before_gateway_and_closes_builder(monkeypatch):
@@ -89,6 +91,7 @@ def test_foreign_origin_stays_rejected_by_gateway():
 
 def test_main_cleans_gateway_if_frontend_spawn_fails(monkeypatch):
     boot, gateway = Mock(), Mock()
+    boot.prepare.return_value = config()
     monkeypatch.setattr(dev, "get_settings", config)
     monkeypatch.setattr(dev, "Bootstrap", Mock(return_value=boot))
     for name in ("check_ports", "build_web", "ensure_history", "wait_http"):

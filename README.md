@@ -40,7 +40,7 @@ API 金鑰以 Fernet 密文存於 OS 使用者本機資料根下的 `hybrid_agen
 
 會話（標題、模型、訊息、風險與請求狀態）以獨立主密鑰整份加密後存於本機 Redis（預設 127.0.0.1:16379），重開頁面後可在「會話」頁續聊（送出前會重新判定最近完整輪次）。首次初始化、移轉與備份見 [安全儲存維運](docs/secure-storage-operations.md) 與 [持久會話維運](docs/history-operations.md)。
 
-make dev 會在服務未啟動時以 OLLAMA_NO_CLOUD=1 啟動本機 Ollama；缺少設定模型時下載並預載，再驗證分類器。首次下載及預載較久；失敗不啟動 gateway。沿用的 Ollama 若雲端功能未停用，先退出 Ollama 應用程式再重試，詳見 [啟動任務卡](docs/cards/dev-ollama-startup.md)。
+make dev 會在服務未啟動時以 OLLAMA_NO_CLOUD=1 啟動本機 Ollama，接著依本機裝置量測已安裝的候選分類模型（`qwen3:8b`、`qwen3:4b`、`qwen3:1.7b`；量 VRAM 占用與熱機延遲，結果快取於 `.tmp/device-fit.json`），推薦「完全放進顯卡且不超過顯卡總量 × 預算比例（預設 40%）、熱機 ≤ 2 秒」者中最大的一個並印出；未明示 `HYBRID_OLLAMA_CLASSIFIER_MODEL` 時以推薦模型起棧，明示時照用（超出預算時提示）。不會為推薦而下載模型；沒有可用候選且設定模型未安裝時停止起棧，只有明示的模型未安裝時才下載。之後以選定模型預載（上下文 8192、閒置 10 分鐘卸載）並驗證分類器，gateway 與其重啟沿用同一模型。小模型準確度可能較低，被擋下的訊息仍可由你決定處置。首次下載及預載較久；失敗不啟動 gateway。沿用的 Ollama 若雲端功能未停用，先退出 Ollama 應用程式再重試，詳見 [啟動任務卡](docs/cards/dev-ollama-startup.md)。
 
 make dev 也會重建目前前端、確認持久會話 Redis（預設 16379 未啟動時透過 Docker Compose 啟動），並一起管理 gateway 與 Vite。開啟 http://127.0.0.1:5173，前端修改自動熱更新、後端 Python 修改自動重載；8000 的靜態入口只提供本次啟動重建的快照。首次安全儲存初始化仍依 [維運文件](docs/secure-storage-operations.md) 執行，啟動不自動生成或移轉主密鑰。任一服務故障即停止本次開發程序；Redis 與既有 Ollama 保留。若 8000／5173 已占用，先停止原服務；不用另外 make dev-web。
 

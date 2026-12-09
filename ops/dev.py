@@ -16,10 +16,11 @@ from uuid import uuid4
 import httpx
 from hybrid_gateway.config import get_settings
 from hybrid_gateway.history_redis import RedisBackend
-from hybrid_gateway.ollama_client import OllamaClient
+from hybrid_gateway.ollama_client import CLASSIFIER_NUM_CTX, KEEP_ALIVE, OllamaClient
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ops"))
+import device_fit  # noqa: E402
 from doctor import preflight  # noqa: E402
 from process_group import spawn_owned  # noqa: E402
 
@@ -52,8 +53,9 @@ def verify_classifier(settings):
 
 
 class Bootstrap:
-    def __init__(self, settings, *, client=None):
+    def __init__(self, settings, *, client=None, cache_path=None):
         self.settings = settings
+        self.cache_path = cache_path
         url = urlsplit(settings.ollama_base_url)
         if (
             url.scheme != "http"
@@ -102,7 +104,7 @@ class Bootstrap:
             **os.environ,
             "OLLAMA_NO_CLOUD": "1",
             "OLLAMA_HOST": self.host,
-            "OLLAMA_CONTEXT_LENGTH": "16384",
+            "OLLAMA_CONTEXT_LENGTH": str(CLASSIFIER_NUM_CTX),
             "OLLAMA_KV_CACHE_TYPE": "f16",
         }
         self.process = spawn_owned(
@@ -169,19 +171,14 @@ class Bootstrap:
         tags = self.request("/api/tags").get("models")
         if not isinstance(tags, list):
             raise DevFailure("無法確認本機模型清單。")
+        # 此後預載、驗證、下載、gateway 與重啟一律讀同一份設定物件（D4 第 6 步）。
+        self.settings = self.settings.model_copy(
+            update={"ollama_classifier_model": self.select(tags)}
+        )
         model = self.settings.ollama_classifier_model
-        normalized = model if ":" in model else model + ":latest"
-        if not any(isinstance(item, dict) and item.get("name") in {model, normalized} for item in tags):
+        if not installed(tags, model):
             self.pull()
-        metadata = self.request("/api/show", {"model": model})
-        if (
-            metadata.get("remote_host")
-            or metadata.get("remote_model")
-            or not isinstance(metadata.get("details"), dict)
-            or metadata["details"].get("format") != "gguf"
-            or not isinstance(metadata.get("model_info"), dict)
-            or not metadata["model_info"]
-        ):
+        if not device_fit.local_gguf(self.request("/api/show", {"model": model})):
             raise DevFailure("分類模型不是可驗證的本地 GGUF 模型。")
         print("預載分類模型並驗證分類器，首次載入可能需要數分鐘…", flush=True)
         loaded = self.request(
@@ -190,19 +187,61 @@ class Bootstrap:
                 "model": model,
                 "prompt": "",
                 "stream": False,
-                "keep_alive": -1,
-                "options": {"num_ctx": 16384},
+                "keep_alive": KEEP_ALIVE,
+                "options": {"num_ctx": CLASSIFIER_NUM_CTX},
             },
             timeout=180,
         )
         if loaded.get("done") is not True or not verify_classifier(self.settings):
             raise DevFailure("分類器預熱未通過，gateway 尚未啟動。")
         print("本機分類器已就緒，啟動 gateway。", flush=True)
+        return self.settings
+
+    def select(self, tags):
+        """明示照用；否則採推薦；無推薦時已安裝的設定模型沿用，未安裝則停止、不下載。"""
+        print("依本機裝置量測候選分類模型（已量過者讀快取）…", flush=True)
+        gpu = device_fit.read_gpu()
+        ratio = device_fit.read_ratio(self.settings.data_dir)
+        cache = self.cache_path or device_fit.CACHE_PATH
+        measurements = device_fit.survey(self.request, tags, gpu, cache)
+        recommended, slow = device_fit.recommend(measurements, gpu[1], ratio)
+        configured = self.settings.ollama_classifier_model
+        if "ollama_classifier_model" in self.settings.model_fields_set:
+            chosen = measurements.get(configured)
+            if chosen is not None and not device_fit.fits(chosen, gpu[1], ratio):
+                print(
+                    f"明示的分類模型 {configured} 超出顯卡預算（預算比例 {ratio}），"
+                    "可能使電腦卡頓；可改用推薦模型或在設定頁調高比例。",
+                    flush=True,
+                )
+            return configured
+        if recommended is not None:
+            m = measurements[recommended]
+            print(
+                f"依裝置推薦使用 {recommended}（VRAM {m.size_vram / device_fit.GIB:.2f} GiB／"
+                f"熱機 {m.warm:.2f} 秒，預算比例 {ratio}）；準確度可能低於較大模型，"
+                "被擋下的訊息仍可由你決定處置。",
+                flush=True,
+            )
+            if slow:
+                print("此裝置可能偏慢。", flush=True)
+            return recommended
+        if installed(tags, configured):
+            print(f"未能量得可推薦的候選，沿用設定的分類模型 {configured}。", flush=True)
+            return configured
+        raise DevFailure(
+            "沒有可用的本機分類模型，請以 ollama pull 安裝或明示 HYBRID_OLLAMA_CLASSIFIER_MODEL。"
+        )
 
     def close(self):
         self.client.close()
         if self.process is not None:
             stop_owned_process(self.process)
+
+
+def installed(tags, model):
+    normalized = model if ":" in model else model + ":latest"
+    return any(isinstance(item, dict) and item.get("name") in {model, normalized} for item in tags)
 
 
 def stop_owned_process(process):
@@ -298,6 +337,8 @@ def development_env(settings):
         "HYBRID_ALLOWED_ORIGINS": ",".join(value for value in origins if value),
         "HYBRID_GATEWAY_PORT": str(settings.gateway_port),
         "HYBRID_DEV_GATEWAY_PORT": str(settings.gateway_port),
+        # 起棧選定的分類模型；重啟沿用，不回落到 .env 或預設值。
+        "HYBRID_OLLAMA_CLASSIFIER_MODEL": settings.ollama_classifier_model,
     }
 
 
@@ -402,7 +443,7 @@ def main():
         build_web()
         ensure_history(settings)
         boot = Bootstrap(settings)
-        boot.prepare()
+        settings = boot.prepare()
         gateway = GatewayReloader(settings)
         wait_http(gateway, f"http://127.0.0.1:{settings.gateway_port}/readyz")
         frontend = spawn_owned(frontend_command(), cwd=ROOT / "apps/web", env=development_env(settings))

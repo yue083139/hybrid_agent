@@ -75,7 +75,7 @@ ollama list                # 應看到 qwen3:4b
 
 make dev 新建的 Ollama 服務會自動停用雲端；既有服務不合格時須先退出 Ollama 應用程式再重試。Ctrl+C 關閉本次建立的服務，沿用的 Ollama 不關閉；首次模型下載會保留，下次略過下載。
 
-Ollama 服務必須停用雲端功能。若使用 Git Bash 啟動獨立服務，先設定 `OLLAMA_NO_CLOUD=1` 再執行 `ollama serve`；已啟動的服務不會因另一個 shell 設定而改變。`/api/status` 的 `cloud.disabled` 必須為 `true`，否則 gateway 會阻擋分類及本地生成。保持 `num_ctx=16384`，使用 f16 快取；不以縮小上下文換速度。
+Ollama 服務必須停用雲端功能。若使用 Git Bash 啟動獨立服務，先設定 `OLLAMA_NO_CLOUD=1` 再執行 `ollama serve`；已啟動的服務不會因另一個 shell 設定而改變。`/api/status` 的 `cloud.disabled` 必須為 `true`，否則 gateway 會阻擋分類及本地生成。分類與偵測固定 `num_ctx=8192`（每塊 ≤1500 字，最壞編碼仍在截斷線內），使用 f16 快取；不要再自行縮小上下文。模型閒置 10 分鐘後卸載，下一則請求重新載入。
 
 歷史 14B 實錄有意保留：第一次載入約 90 秒，之後判定 4–9 秒（`probes/results/2026-10-03-ollama-qwen3-14b.txt`）。此為舊環境讀數，不能套用到新模型。
 
