@@ -15,7 +15,7 @@ from pydantic import Field, model_validator
 
 from hybrid_gateway.conversation_models import ContextUsage, Conversation, ConversationChat, ConversationTurn
 from hybrid_gateway.history_errors import HistoryError
-from hybrid_gateway.models import ChatResponse, StrictModel, Target
+from hybrid_gateway.models import ChatResponse, StrictModel, Target, check_marks
 
 LEASE_RENEW_INTERVAL = 60
 
@@ -189,6 +189,23 @@ class ConversationStore:
             e.conversation.title = title
         if target is not None:
             e.conversation.target = target
+        await self.save(e, old)
+        return e.conversation
+
+    async def update_marks(self, cid, request_id, revision, marks):
+        """只改已完成輪次的 revised_marks；不動 result、不觸發判定或出境。標記不合法時拋 ValueError。"""
+        e, old = await self.load(cid)
+        if e.conversation.revision != revision:
+            raise HistoryError("REVISION_CONFLICT")
+        if e.reservation:
+            raise HistoryError("CONVERSATION_BUSY")
+        turn = next((t for t in e.conversation.turns if t.request_id == request_id), None)
+        if turn is None:
+            raise HistoryError("TURN_NOT_FOUND")
+        if turn.status != "completed":
+            raise HistoryError("TURN_NOT_COMPLETED")
+        check_marks(turn.message, marks)
+        turn.revised_marks = list(marks)
         await self.save(e, old)
         return e.conversation
 

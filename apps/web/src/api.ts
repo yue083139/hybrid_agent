@@ -10,17 +10,18 @@ export const REASONS = {
   CLASSIFIER_TRUNCATED: "分類結果不完整", MODEL_INCONSISTENT: "分類結果不一致",
   MODEL_FLAGGED: "模型標記為高危", SEMANTIC_RULE: "本地語意規則判定高危", MASKED: "敏感片段已遮罩", CLEAN: "判定完成",
   UNMATCHED: "敏感內容無法完整遮罩", INPUT_TOO_LONG: "訊息過長", LOCAL_UNAVAILABLE: "本地模型無法使用",
-  USER_BLOCK: "命中你的不出境名單或標記", RULES_UNAVAILABLE: "出境名單無法讀取", USER_OVERRIDE: "已由你確認送出",
+  USER_BLOCK: "命中你的黑名單或標為高危的片段", RULES_UNAVAILABLE: "出境名單無法讀取", USER_OVERRIDE: "已由你確認送出",
 } as const;
-const SPAN_TYPES = ["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD", "USER_MASK", "USER_BLOCK"];
+const SPAN_TYPES = ["TW_NATIONAL_ID", "MOBILE_PHONE", "EMAIL", "CREDIT_CARD", "TAX_ID", "API_KEY", "PASSWORD", "USER_MASK", "USER_BLOCK", "BLOCK_MASKED"];
 const HIGHLIGHT_KINDS = ["BLOCK", "MASK", "ALLOW"] as const;
-const HIGHLIGHT_SOURCES = ["RULE", "SEMANTIC", "INJECTION", "DENY_LIST", "MASK_LIST", "ALLOW_LIST", "USER_MARK", "MODEL_CHUNK", "RULES", "HISTORY"] as const;
+const HIGHLIGHT_SOURCES = ["RULE", "SEMANTIC", "INJECTION", "DENY_LIST", "MASK_LIST", "ALLOW_LIST", "USER_MARK", "MODEL_CHUNK", "RULES", "HISTORY", "CREDENTIAL", "UNJUDGED"] as const;
 export const MARK_ACTIONS = ["MASK", "BLOCK", "ALLOW"] as const;
 export type MarkAction = typeof MARK_ACTIONS[number];
 export interface Span { start: number; end: number; type: string }
 export interface Highlight { start: number; end: number; kind: typeof HIGHLIGHT_KINDS[number]; source: typeof HIGHLIGHT_SOURCES[number] }
 export interface Mark { start: number; end: number; action: MarkAction }
-export interface Override { content_sha256: string; acknowledged_reason: keyof typeof REASONS; acknowledged_categories: (keyof typeof CATEGORIES)[]; credential_phrase?: string }
+export type OverrideMode = "RAW" | "MASK_ALL";
+export interface Override { mode: OverrideMode; content_sha256: string; acknowledged_reason: keyof typeof REASONS; acknowledged_categories: (keyof typeof CATEGORIES)[]; credential_phrase?: string }
 export const RULE_LISTS = ["allow", "mask", "deny"] as const;
 export interface Rule { id: string; list: typeof RULE_LISTS[number]; text: string; created_at: string }
 export interface Source { url: string; title: string }

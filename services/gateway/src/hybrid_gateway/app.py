@@ -177,8 +177,9 @@ def create_app(
             # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
             # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
             log.info(
-                "id=%s override=true original_reason=%s categories=%s route=%s",
+                "id=%s override=true mode=%s original_reason=%s categories=%s route=%s",
                 request_id,
+                body.override.mode,
                 original_reason,
                 ",".join(decision.result.categories),
                 decision.result.route,

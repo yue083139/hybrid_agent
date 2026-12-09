@@ -77,7 +77,7 @@ test("片段使用 Unicode 碼位並合併重疊位置，回答當純文字呈�
   const { container } = render(<App />);
   await send("😀abc尾");
   await screen.findByText("<img src=x onerror=alert(1)>");
-  expect(container.querySelector("mark")).toHaveTextContent("abc");
+  expect(container.querySelector(".hl-mask")).toHaveTextContent("abc");
   expect(container.querySelector("img")).toBeNull();
 });
 

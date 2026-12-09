@@ -97,34 +97,123 @@ test("送出前可在預覽標記", async () => {
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), "王小明請假");
   await userEvent.click(screen.getByRole("button", { name: "標記後送出" }));
   select(screen.getByLabelText("標記原文"), 0, 3);
-  await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "不出境" }));
+  await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "標為高危" }));
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   await waitFor(() => expect(calls.some((c) => c.url === "/v1/chat")).toBe(true));
   expect(calls.find((c) => c.url === "/v1/chat")!.body!.marks).toEqual([{ start: 0, end: 3, action: "BLOCK" }]);
 });
 
-test("仍要送出帶正確 override", async () => {
+test("被擋輪三按鈕依序且主按鈕在前", async () => {
+  chatReplies = [blocked];
+  install();
+  await sendCloud();
+  const names = screen.getAllByRole("button").map((b) => b.textContent).filter((t) => ["自動替換為占位符後送出", "本機處理", "原文照送（憑證仍遮罩）", "依標記重新送出"].includes(t ?? ""));
+  expect(names).toEqual(["自動替換為占位符後送出", "本機處理", "原文照送（憑證仍遮罩）", "依標記重新送出"]);
+  expect(screen.getByRole("button", { name: "自動替換為占位符後送出" })).toHaveClass("primary");
+  expect(document.body).not.toHaveTextContent("紅色片段會以遮罩送出");
+});
+
+test("確定性層擋下時自動替換先開框並明示未標示的部分以原文送出", async () => {
   chatReplies = [blocked, ok];
   install();
   await sendCloud();
-  await userEvent.click(screen.getByRole("button", { name: "仍要送出" }));
+  await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
   const dialog = screen.getByRole("dialog", { name: "確認送出" });
-  expect(dialog).toHaveTextContent("本地語意規則判定高危");
-  expect(dialog).toHaveTextContent("合約");
+  expect(dialog).toHaveTextContent("本地模型沒有判定其餘文字，未標示的部分以原文送出");
+  expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(1);
   await userEvent.click(within(dialog).getByRole("button", { name: "確認送出" }));
   await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
   const body = calls.filter((c) => c.url === "/v1/chat")[1].body!;
   expect(body.override).toEqual({
-    content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"],
+    mode: "MASK_ALL", content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"],
   });
   expect(await screen.findByText("雲端回答")).toBeInTheDocument();
+});
+
+test.each(["USER_BLOCK", "PROMPT_INJECTION", "INPUT_TOO_LONG", "CLASSIFIER_UNAVAILABLE", "CLASSIFIER_INVALID_OUTPUT", "CLASSIFIER_TRUNCATED", "UNMATCHED", "LOCAL_UNAVAILABLE"])("原因碼 %s 自動替換先開框", async (reason) => {
+  chatReplies = [{ ...blocked, reason_code: reason }];
+  install();
+  await sendCloud();
+  await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
+  expect(screen.getByRole("dialog", { name: "確認送出" })).toBeInTheDocument();
+  expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(1);
+});
+
+test("反例：模型完整判過的 MODEL_FLAGGED 自動替換直接以 MASK_ALL 送出", async () => {
+  chatReplies = [{ ...blocked, reason_code: "MODEL_FLAGGED", categories: ["COMPANY_CONFIDENTIAL"] }, ok];
+  install();
+  await sendCloud();
+  await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
+  expect(screen.queryByRole("dialog", { name: "確認送出" })).not.toBeInTheDocument();
+  expect((calls.filter((c) => c.url === "/v1/chat")[1].body!.override as Record<string, unknown>).mode).toBe("MASK_ALL");
+});
+
+test("原文照送開對話框列出原文項目並以 RAW 送出", async () => {
+  const unjudged = { ...blocked, reason_code: "MODEL_FLAGGED", highlights: [...blocked.highlights, { start: 10, end: 13, kind: "BLOCK", source: "UNJUDGED" }, { start: 0, end: 13, kind: "BLOCK", source: "HISTORY" }] };
+  chatReplies = [unjudged, ok];
+  install();
+  await sendCloud();
+  await userEvent.click(screen.getByRole("button", { name: "原文照送（憑證仍遮罩）" }));
+  const dialog = screen.getByRole("dialog", { name: "確認送出" });
+  expect(dialog).toHaveTextContent("以下標示會以原文送出：語意規則 1 處、規則（個資） 1 處、模型未判定 1 處");
+  expect(dialog).toHaveTextContent("會遮罩的只有系統認得的憑證");
+  expect(dialog).toHaveTextContent("先前輪次的高危內容也會以原文送出");
+  await userEvent.click(within(dialog).getByRole("button", { name: "確認送出" }));
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
+  expect((calls.filter((c) => c.url === "/v1/chat")[1].body!.override as Record<string, unknown>).mode).toBe("RAW");
+});
+
+test("標記改了未送時三按鈕停用", async () => {
+  chatReplies = [blocked];
+  install();
+  const editor = await sendCloud();
+  select(editor, 5, 8);
+  await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "遮罩" }));
+  for (const name of ["自動替換為占位符後送出", "本機處理", "原文照送（憑證仍遮罩）"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+});
+
+test("本機處理以分類模型重送且不帶覆寫", async () => {
+  chatReplies = [blocked, { ...blocked, route: "LOCAL", answer: "本地回答", requested_provider: "ollama" }];
+  install((url) => url === "/v1/settings" ? response({ high_risk_action: "BLOCK", classifier_model: "qwen3:14b" }) : undefined);
+  await sendCloud();
+  await userEvent.click(screen.getByRole("button", { name: "本機處理" }));
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
+  const body = calls.filter((c) => c.url === "/v1/chat")[1].body!;
+  expect(body.target).toEqual({ provider: "ollama", model: "qwen3:14b" });
+  expect(body.override).toBeUndefined();
+});
+
+test("已由本機回答或本機無法回答時停用本機處理", async () => {
+  chatReplies = [{ ...blocked, route: "LOCAL", answer: "本地回答" }];
+  install();
+  await sendCloud();
+  expect(screen.getByRole("button", { name: "本機處理" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "本機處理" })).toHaveAttribute("title", "已由本機回答");
+});
+
+test("本機無法回答時停用本機處理", async () => {
+  chatReplies = [{ ...blocked, reason_code: "LOCAL_UNAVAILABLE" }];
+  install();
+  await sendCloud();
+  expect(screen.getByRole("button", { name: "本機處理" })).toHaveAttribute("title", "本機模型目前無法回答");
+});
+
+test("紅黃綠的標註文字與線型 class", async () => {
+  chatReplies = [blocked];
+  install();
+  const editor = await sendCloud();
+  expect(editor.querySelector(".hl-block")).toHaveAttribute("title", "高危：可選替換後送出、本機處理或原文照送");
+  expect(editor.querySelector(".hl-mask")).toHaveAttribute("title", "送出時以占位符遮罩");
+  expect(editor.querySelector(".hl-allow")).toHaveAttribute("title", "放行");
+  expect(screen.getByText(/紅色＝高危（被擋，可選擇怎麼送）、黃色＝遮罩後送出、綠色＝放行/)).toBeInTheDocument();
 });
 
 test("憑證類未輸入確認詞時停用", async () => {
   chatReplies = [{ ...blocked, reason_code: "CREDENTIAL", categories: ["CREDENTIAL"] }, ok];
   install();
   await sendCloud();
-  await userEvent.click(screen.getByRole("button", { name: "仍要送出" }));
+  await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
   const dialog = screen.getByRole("dialog", { name: "確認送出" });
   expect(dialog).toHaveTextContent("系統只能遮住它認得的憑證格式");
   const confirm = within(dialog).getByRole("button", { name: "確認送出" });
@@ -140,20 +229,21 @@ test("名單無法讀取與整則紅色的固定文案", async () => {
   chatReplies = [{ ...blocked, reason_code: "RULES_UNAVAILABLE", categories: [], highlights: [{ start: 0, end: Array.from(MESSAGE).length, kind: "BLOCK", source: "RULES" }] }];
   install();
   await sendCloud();
-  await userEvent.click(screen.getByRole("button", { name: "仍要送出" }));
+  await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
   const dialog = screen.getByRole("dialog", { name: "確認送出" });
-  expect(dialog).toHaveTextContent("名單無法讀取，這次不會套用你的遮罩與不出境名單");
-  expect(dialog).toHaveTextContent("整則將以遮罩送出");
+  expect(dialog).toHaveTextContent("名單無法讀取，這次不會套用你的遮罩名單與黑名單");
+  expect(dialog).toHaveTextContent("整則將以占位符送出");
 });
 
-test("本地模型的結果不提供仍要送出", async () => {
+test("本地模型的結果不提供覆寫按鈕", async () => {
   chatReplies = [{ ...blocked, route: "LOCAL", answer: "本地回答", requested_provider: "ollama" }];
   install();
   render(<App />);
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), MESSAGE);
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   await screen.findByLabelText("標記原文");
-  expect(screen.queryByRole("button", { name: "仍要送出" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "原文照送（憑證仍遮罩）" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "自動替換為占位符後送出" })).not.toBeInTheDocument();
 });
 
 test("存成規則呼叫 /v1/rules", async () => {
@@ -161,8 +251,8 @@ test("存成規則呼叫 /v1/rules", async () => {
   install();
   const editor = await sendCloud();
   select(editor, 5, 8);
-  await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "不出境" }));
-  await userEvent.click(screen.getByRole("button", { name: "將「王小明」存成不出境規則" }));
+  await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "標為高危" }));
+  await userEvent.click(screen.getByRole("button", { name: "將「王小明」存成黑名單（紅，高危）" }));
   await waitFor(() => expect(calls.some((c) => c.url === "/v1/rules" && c.method === "POST")).toBe(true));
   expect(calls.find((c) => c.url === "/v1/rules")!.body).toEqual({ list: "deny", text: "王小明" });
   expect(await screen.findByText("已存成規則")).toBeInTheDocument();
@@ -215,7 +305,7 @@ test("會話最後一輪可覆寫，使用新請求識別碼並帶 override", as
     return undefined;
   });
   render(<Conversations />);
-  await userEvent.click(await screen.findByRole("button", { name: "仍要送出" }));
+  await userEvent.click(await screen.findByRole("button", { name: "原文照送（憑證仍遮罩）" }));
   const dialog = screen.getByRole("dialog", { name: "確認送出" });
   expect(dialog).toHaveTextContent("先前未出境的 1 輪不會一起送出");
   await userEvent.click(within(dialog).getByRole("button", { name: "確認送出" }));
@@ -223,7 +313,7 @@ test("會話最後一輪可覆寫，使用新請求識別碼並帶 override", as
   const body = calls.find((c) => c.url.endsWith("/chat"))!.body!;
   expect(body.request_id).not.toBe(blockedId);
   expect(body.message).toBe(MESSAGE);
-  expect(body.override).toEqual({ content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"] });
+  expect(body.override).toEqual({ mode: "RAW", content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"] });
 });
 
 test("會話送出前可標記，請求帶 marks", async () => {
@@ -254,6 +344,76 @@ test("原因碼被改寫為本地無法使用時，仍依 RULES 標示顯示名�
   chatReplies = [{ ...blocked, reason_code: "LOCAL_UNAVAILABLE", categories: [], highlights: [{ start: 0, end: Array.from(MESSAGE).length, kind: "BLOCK", source: "RULES" }] }];
   install();
   await sendCloud();
-  await userEvent.click(screen.getByRole("button", { name: "仍要送出" }));
-  expect(screen.getByRole("dialog", { name: "確認送出" })).toHaveTextContent("名單無法讀取，這次不會套用你的遮罩與不出境名單");
+  await userEvent.click(screen.getByRole("button", { name: "原文照送（憑證仍遮罩）" }));
+  expect(screen.getByRole("dialog", { name: "確認送出" })).toHaveTextContent("名單無法讀取，這次不會套用你的遮罩名單與黑名單");
+});
+
+test("會話本機處理後把會話目標改回原雲端目標", async () => {
+  const cid = "00000000-0000-4000-8000-000000000003";
+  const cloud = { provider: "openai", model: "m1", reasoning_effort: null };
+  const local = { provider: "ollama", model: "qwen3:14b", reasoning_effort: null };
+  const turn = (id: string, message: string, result: unknown, target: unknown) => ({
+    request_id: id, message, target, marks: [], status: "completed", result, error_code: null,
+    context: { included_turns: 0, omitted_turns: 0, input_characters: 20 }, created_at: "2026-12-05T00:00:00Z",
+  });
+  const row = { id: cid, title: "會話", target: cloud as unknown, revision: 1, created_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", pending_request_id: null,
+    turns: [turn("00000000-0000-4000-8000-0000000000b0", MESSAGE, blocked, cloud)] as unknown[] };
+  install((url, init) => {
+    if (url === "/v1/settings") return response({ high_risk_action: "BLOCK", classifier_model: "qwen3:14b" });
+    if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: row.title, target: row.target, revision: row.revision, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
+    if (url === `/v1/conversations/${cid}/chat`) {
+      const body = JSON.parse(init!.body as string);
+      const done = turn(body.request_id, body.message, { ...blocked, route: "LOCAL", answer: "本地回答", requested_provider: "ollama" }, local);
+      Object.assign(row, { target: local, revision: 2, turns: [...row.turns, done] });
+      return response({ conversation_id: cid, revision: 2, turn: done });
+    }
+    if (url === `/v1/conversations/${cid}` && init?.method === "PATCH") {
+      const body = JSON.parse(init.body as string);
+      Object.assign(row, { target: body.target, revision: row.revision + 1 });
+      return response(row);
+    }
+    if (url === `/v1/conversations/${cid}`) return response(row);
+    return undefined;
+  });
+  render(<Conversations />);
+  await userEvent.click(await screen.findByRole("button", { name: "本機處理" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+  const sent = calls.find((c) => c.url.endsWith("/chat"))!.body!;
+  expect(sent.target).toEqual({ provider: "ollama", model: "qwen3:14b" });
+  expect(sent.override).toBeUndefined();
+  expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ expected_revision: 2, target: cloud });
+});
+
+test("歷史輪改色呼叫標記端點並顯示修改後的標記", async () => {
+  const cid = "00000000-0000-4000-8000-000000000004";
+  const rid = "00000000-0000-4000-8000-0000000000c0";
+  const cloud = { provider: "openai", model: "m1", reasoning_effort: null };
+  const sent = { ...ok, level: "SENSITIVE", route: "CLOUD_MASKED", answer: "答", highlights: [{ start: 5, end: 7, kind: "MASK", source: "RULE" }] };
+  const turn = (id: string, extra: object = {}) => ({
+    request_id: id, message: MESSAGE, target: cloud, marks: [], status: "completed", result: sent, error_code: null,
+    context: { included_turns: 0, omitted_turns: 0, input_characters: 20 }, created_at: "2026-12-05T00:00:00Z", ...extra,
+  });
+  const row = { id: cid, title: "會話", target: cloud, revision: 2, created_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", pending_request_id: null,
+    turns: [turn(rid), turn("00000000-0000-4000-8000-0000000000c1")] };
+  install((url, init) => {
+    if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: row.title, target: cloud, revision: row.revision, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
+    if (url === `/v1/conversations/${cid}/turns/${rid}/marks`) {
+      const body = JSON.parse(init!.body as string);
+      Object.assign(row, { revision: 3, turns: [turn(rid, { revised_marks: body.marks }), row.turns[1]] });
+      return response(row);
+    }
+    if (url === `/v1/conversations/${cid}`) return response(row);
+    return undefined;
+  });
+  render(<Conversations />);
+  const [first] = await screen.findAllByRole("button", { name: "王小" });
+  await userEvent.click(first);
+  const card = screen.getByRole("dialog", { name: "「王小」標示詳情" });
+  expect(card).toHaveTextContent("只影響之後送出的上下文，已送出的內容不會收回");
+  await userEvent.click(within(card).getByRole("button", { name: "標為高危" }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/marks"))).toBe(true));
+  const patch = calls.find((c) => c.url.endsWith("/marks"))!;
+  expect(patch.method).toBe("PATCH");
+  expect(patch.body).toEqual({ expected_revision: 2, marks: [{ start: 5, end: 7, action: "BLOCK" }] });
+  await waitFor(() => expect(screen.getAllByLabelText("標記原文")[0].querySelector(".hl-block")).toHaveTextContent("王小"));
 });

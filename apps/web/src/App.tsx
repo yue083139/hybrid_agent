@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { errorText, jsonBody, parseChat, parseModels, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider, type Mark, type Override, type ProviderModel } from "./api";
-import { MarkEditor } from "./BlockReview";
+import { errorText, jsonBody, parseChat, parseModels, parseSettings, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider, type Mark, type Override, type ProviderModel } from "./api";
+import { MARK_HINT, MarkEditor } from "./BlockReview";
 import ChatResult from "./ChatResult";
 import Conversations from "./Conversations";
 import SettingsPage from "./SettingsPage";
@@ -92,6 +92,15 @@ export default function App() {
       setEntries((previous) => previous.map((entry, i) => i === index ? { ...entry, error: errorText(e) } : entry));
     } finally { setBusy(false); }
   }
+  // 本機處理＝改以分類用的本地模型重送同一則，不帶覆寫；gateway 對本地目標一律本地回答（override-three-choices D4）。
+  async function processLocally(text: string, marks: Mark[]) {
+    try {
+      const settings = parseSettings(await request("/v1/settings"));
+      await dispatch(text, marks, { provider: "ollama", model: settings.classifier_model });
+    } catch (e) {
+      setEntries((previous) => [...previous, { message: text, marks, target: { provider: "ollama", model: "" }, error: errorText(e) }]);
+    }
+  }
   return (
     <div className="app-shell">
       <header><div className="brand">hybrid_agent <span>本機優先</span></div><p>每則訊息的風險與去向，都看得見。</p></header>
@@ -110,7 +119,7 @@ export default function App() {
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}
             {entries.map((entry, i) => <article className="panel" key={i} aria-label={`第 ${i + 1} 則訊息`}>
               <h2>你</h2>
-              {entry.result ? <ChatResult message={entry.message} result={entry.result} review={{ judgedMarks: entry.marks, disabled: busy, onResend: (marks, override) => dispatch(entry.message, marks, entry.target, override) }} /> : <><p className="message">{entry.message}</p>{entry.error ? <p role="alert">{entry.error}</p> : <p role="status">正在等待 gateway…</p>}</>}
+              {entry.result ? <ChatResult message={entry.message} result={entry.result} review={{ judgedMarks: entry.marks, disabled: busy, onResend: (marks, override) => dispatch(entry.message, marks, entry.target, override), onLocal: () => processLocally(entry.message, entry.marks) }} /> : <><p className="message">{entry.message}</p>{entry.error ? <p role="alert">{entry.error}</p> : <p role="status">正在等待 gateway…</p>}</>}
             </article>)}
           </div>
           <form className="composer panel" onSubmit={(e) => { e.preventDefault(); void send(); }}>
@@ -136,7 +145,7 @@ export default function App() {
             </div>}
             <label htmlFor="message">訊息</label>
             <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
-            {marking && message && <div className="mark-preview"><p className="muted">選取文字標記：黃色遮罩後出境、紅色整則不出境、綠色放行。</p><MarkEditor text={message} highlights={[]} spans={[]} marks={draftMarks} onChange={setDraftMarks} /></div>}
+            {marking && message && <div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={message} highlights={[]} spans={[]} marks={draftMarks} onChange={setDraftMarks} /></div>}
             <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={busy || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
           </form>
         </>}
