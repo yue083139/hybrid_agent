@@ -610,3 +610,38 @@ rows:
     守門: apps/web/src/CustomInstructions.test.tsx
     狀態: covered
     卡: custom-instructions
+  - id: M-170
+    聲明: 分類與注入偵測請求 num_ctx 為 8192，疑似截斷線由同一常數推導為 7168（7168 判 CLASSIFIER_TRUNCATED、7167 正常判定）
+    守門: 計畫新增 services/gateway/tests/test_classifier_context.py
+    狀態: uncovered
+    卡: device-fit-classifier
+  - id: M-171
+    聲明: 分類、偵測、預載與本機回答的 keep_alive 為 "10m"；卸載後重新載入逾時判 HIGH_RISK／CLASSIFIER_UNAVAILABLE，兩條路徑雲端 0 次
+    守門: 計畫新增 services/gateway/tests/test_classifier_context.py；ops/tests/test_dev.py
+    狀態: uncovered
+    卡: device-fit-classifier
+  - id: M-172
+    聲明: 塊長 1500、步距 1300、重疊 200；跨塊邊界的合約條款至少被一塊完整讀入並判 HIGH_RISK；最壞編碼單塊不觸發截斷
+    守門: 計畫新增 services/gateway/tests/test_classifier_context.py；真棧探針實錄
+    狀態: uncovered
+    卡: device-fit-classifier
+  - id: M-173
+    聲明: 本機回答系統指示與訊息合計 ≤3000 碼位用 num_ctx 8192，超過用 16384
+    守門: 計畫新增 services/gateway/tests/test_classifier_context.py
+    狀態: uncovered
+    卡: device-fit-classifier
+  - id: M-174
+    聲明: make dev 起棧前量測已安裝候選模型的 VRAM 與熱機延遲並推薦；未明示模型時以推薦值起 gateway，明示時照用並在超出預算時提示；不下載候選
+    守門: 計畫新增 ops/tests/test_device_fit.py；ops/tests/test_dev.py
+    狀態: uncovered
+    卡: device-fit-classifier
+  - id: M-175
+    聲明: 裝置適配結果依顯卡名稱、總量與候選 digest 快取於 .tmp/device-fit.json，鍵相同不重量、任一變更即重量
+    守門: 計畫新增 ops/tests/test_device_fit.py
+    狀態: uncovered
+    卡: device-fit-classifier
+  - id: M-176
+    聲明: 裝置量測與模型推薦只在 ops/，gateway 原碼不含 nvidia-smi 與 device_fit
+    守門: 計畫新增 services/gateway/tests/test_architecture.py
+    狀態: uncovered
+    卡: device-fit-classifier
