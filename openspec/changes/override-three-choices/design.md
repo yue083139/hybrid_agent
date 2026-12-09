@@ -223,7 +223,7 @@ v0.2：依提案輪雙通道評審（紅隊 R1～R4、架構 A1～A4）改稿；
 
 ## Migration Plan
 
-- 契約差異（`contract-delta.md`）負責人 2026-12-09 已批准（「一次全部做完 全部批准」），實作輪 tasks 1.1 照差異改 `contracts/openapi.yaml`，info.version 0.4.0→0.5.0。
+- 契約差異（`contract-delta.md`）負責人 2026-12-09 已批准第 1～8 項（「一次全部做完 全部批准」）；第 9 項 `revised_marks` 經呈報後負責人 2026-12-09 原話「第9項接受，分類器另立卡 終審通過合入」，實作輪 tasks 1.1 照差異改 `contracts/openapi.yaml`，info.version 0.4.0→0.5.0。
 - 舊會話輪次的憑證標示是 `source=RULE`、`kind=BLOCK`（#36 只有憑證會產生這個組合，`exposure.py` `deterministic_highlights`）。由 gateway 讀出歷史時（`conversation_models` 的載入驗證）把這個組合對應成 `source=CREDENTIAL` 再回給前端；前端不做任何推斷（D10、ADR-0001 決策 2）。對應只改回應，不回寫儲存。驗收 `test_legacy_credential_highlight_mapped`：以 #36 形狀的輪次資料讀出，斷言該標示 `source=CREDENTIAL`、個資標示仍為 `RULE`。
 - 舊輪次沒有 `revised_marks`，讀取時預設 null。
 - 回滾：前後端一起退版即回到 #36 語意；若只退 gateway 不退前端，舊 gateway 以 `StrictModel` 拒收 `mode` 欄位（422，零出境），歷史輪標記端點 404。localStorage 的濃淡鍵退版後無人讀取，無害。
