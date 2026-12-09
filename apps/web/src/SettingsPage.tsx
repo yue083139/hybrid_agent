@@ -144,8 +144,9 @@ function RulesSection() {
 const THEMES: [UiPreferences["theme"], string][] = [["system", "跟隨系統"], ["light", "淺色"], ["dark", "深色"]];
 const FONT_SIZES: [UiPreferences["fontSize"], string][] = [["small", "小"], ["medium", "中"], ["large", "大"]];
 const SEND_KEYS: [UiPreferences["sendKey"], string][] = [["enter", "Enter 送出"], ["ctrl-enter", "Ctrl＋Enter 送出"]];
-const TOGGLES: [keyof Pick<UiPreferences, "thinkingOpen" | "autoScroll" | "codeWrap" | "sidebarOpen">, string][] = [
+const TOGGLES: [keyof Pick<UiPreferences, "thinkingOpen" | "autoScroll" | "codeWrap" | "sidebarOpen" | "inspectorOpen">, string][] = [
   ["thinkingOpen", "本地思考預設展開"], ["autoScroll", "收到回答自動捲到底"], ["codeWrap", "程式碼區塊自動換行"], ["sidebarOpen", "會話欄預設展開"],
+  ["inspectorOpen", "對話設定欄預設展開"],
 ];
 
 function InterfaceSection() {

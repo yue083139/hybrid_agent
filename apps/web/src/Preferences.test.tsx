@@ -34,7 +34,7 @@ test("未保存偏好時 <html> 屬性等於現況且不寫儲存", () => {
   expect(spy).not.toHaveBeenCalled();
 });
 
-test("設定頁「介面」區塊七項即時生效並保存", async () => {
+test("設定頁「介面」區塊八項即時生效並保存", async () => {
   render(<App />);
   const section = within(await interfaceSection());
   await userEvent.selectOptions(section.getByLabelText("主題"), "淺色");
@@ -46,9 +46,10 @@ test("設定頁「介面」區塊七項即時生效並保存", async () => {
   await userEvent.click(section.getByLabelText("本地思考預設展開"));
   await userEvent.click(section.getByLabelText("收到回答自動捲到底"));
   await userEvent.click(section.getByLabelText("會話欄預設展開"));
+  await userEvent.click(section.getByLabelText("對話設定欄預設展開"));
   await userEvent.selectOptions(section.getByLabelText("送出鍵"), "Enter 送出");
   expect(JSON.parse(localStorage.getItem(UI_PREFERENCES_KEY)!)).toEqual({
-    thinkingOpen: true, theme: "light", fontSize: "large", sendKey: "enter", autoScroll: true, codeWrap: false, sidebarOpen: false,
+    thinkingOpen: true, theme: "light", fontSize: "large", sendKey: "enter", autoScroll: true, codeWrap: false, sidebarOpen: false, inspectorOpen: false,
   });
   await userEvent.click(section.getByRole("button", { name: "還原預設" }));
   expect(root().dataset.theme).toBe("dark");

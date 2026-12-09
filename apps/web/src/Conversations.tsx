@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError,errorText,jsonBody,parseModels,parseSettings,PROVIDERS,PROVIDER_NAMES,request,type Mark,type Override,type ProviderModel } from './api';
 import { parseConversation,parseConversationReply,parseConversations,type Conversation,type Summary,type Target } from './conversationApi';
 import ChatResult from './ChatResult';
+import ConversationInspector from './ConversationInspector';
 import { MARK_HINT, MarkEditor } from './BlockReview';
 import { loadPreferences,submitOnKey,useUiPreferences } from './uiPreferences';
 import { DISABLED_HINT, UNAVAILABLE_HINT, useProviderControls } from './providerControls';
@@ -109,15 +110,19 @@ export default function Conversations(){
  const selectionReady=target&&(target.provider==='ollama'?Boolean(target.model):Boolean(options?.some(item=>item.id===target.model)));
  return <section className="history-page">
   <p className="muted">會話加密保存在本機。重開可續聊；最近完整輪次會在每次送出前重新判定。</p>
-  <button type="button" className="secondary" aria-expanded={open} aria-controls="history-sidebar" onClick={()=>setOpen(value=>!value)}>會話欄</button>
   {globalError&&<p role="alert">{globalError}<button type="button" onClick={()=>{setGlobalError('');void refresh().catch(e=>setGlobalError(errorText(e)));}}>重新載入會話</button></p>}
-  <div className="history-layout" data-sidebar={open}>
-   <aside id="history-sidebar" className="history-sidebar panel" hidden={!open} aria-label="會話列表">
-    <button type="button" onClick={()=>void create()}>新增會話</button>
-    {rows.map(row=><button className="history-item secondary" type="button" aria-pressed={selected===row.id} key={row.id} onClick={()=>{setSelected(row.id);setRename(false);setDeleting(false);}}>{row.title}</button>)}
-    {rows.length===0&&<p>尚無保存的會話。</p>}
+  <div className="history-layout">
+   {/* 收合只改本分頁狀態不寫偏好；初值依 sidebarOpen（workspace-sidebars 決策 9）。 */}
+   <aside className="history-sidebar panel" aria-label="會話列表" data-collapsed={!open}>
+    <div className="rail-head"><button type="button" className="secondary rail-toggle" aria-expanded={open} aria-controls="history-sidebar" aria-label={open?'收合會話欄':'展開會話欄'} onClick={()=>setOpen(value=>!value)}>{open?'‹':'›'}</button></div>
+    <div id="history-sidebar" hidden={!open}>
+     <button type="button" onClick={()=>void create()}>新增會話</button>
+     {rows.map(row=><button className="history-item secondary" type="button" aria-pressed={selected===row.id} key={row.id} onClick={()=>{setSelected(row.id);setRename(false);setDeleting(false);}}>{row.title}</button>)}
+     {rows.length===0&&<p>尚無保存的會話。</p>}
+    </div>
    </aside>
-   <div className="history-content">
+   <div className="history-content workspace">
+    <div className="workspace-body">
     {!selected&&<p>新增或選取會話開始。</p>}
     {selected&&!current&&<p role="status">正在讀取會話…</p>}
     {errors[selected]&&<p role="alert">{errors[selected]}</p>}
@@ -135,17 +140,24 @@ export default function Conversations(){
      </div>
      {current.pending_request_id&&(()=>{const pendingTarget=current.turns.find(turn=>turn.request_id===current.pending_request_id)?.target;const blocked=Boolean(pendingTarget&&pendingTarget.provider!=='ollama'&&!controls.enabled(pendingTarget.provider));return <button type="button" disabled={busy[selected]||blocked} title={blocked?DISABLED_HINT:undefined} onClick={()=>void send(true)}>重新確認請求</button>;})()}
      {!current.pending_request_id&&current.turns.some(turn=>turn.status==='failed'||turn.status==='unknown')&&<button type="button" className="secondary" disabled={busy[selected]||!selectionReady} onClick={()=>void send(false,true)}>以新請求重試</button>}
-     <form className="composer panel" onSubmit={e=>{e.preventDefault();void send();}}>
-      <div className="model-controls"><label>會話供應商<select value={target.provider} disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{provider:e.target.value as Target['provider'],model:e.target.value==='ollama'?'qwen3:4b':''}}))}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map(provider=><option key={provider} value={provider} disabled={controls.shownDisabled(provider)}>{PROVIDER_NAMES[provider]}{controls.shownDisabled(provider)?'（已停用）':''}</option>)}</select></label>
-      {target.provider==='ollama'?<label>會話模型 ID<input value={target.model} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{...target,model:e.target.value}}))}/></label>:<label>會話雲端模型<select value={target.model} disabled={!options?.length||busy[selected]||Boolean(current.pending_request_id)} required onChange={e=>{const model=options?.find(item=>item.id===e.target.value);if(model)setTargets(previous=>({...previous,[selected]:{provider:target.provider,model:model.id,reasoning_effort:model.default_reasoning_effort}}));}}><option value="">選擇模型</option>{options?.map(model=><option value={model.id} key={model.id}>{model.id}{model.tier==='primary'?'（主力）':''}</option>)}</select></label>}
-      <button type="button" className="secondary" disabled={!selectionReady||busy[selected]||Boolean(current.pending_request_id)} onClick={()=>void update({target})}>儲存模型</button></div>
+    </>}
+    </div>
+    {/* 模型區移入右側欄；輸入元件以 form 屬性綁回表單（workspace-sidebars 決策 2）。 */}
+    <ConversationInspector id="conversation-inspector">
+     {current&&target&&<>
+       <div className="model-controls"><label>會話供應商<select form="conversation-composer" value={target.provider} disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{provider:e.target.value as Target['provider'],model:e.target.value==='ollama'?'qwen3:4b':''}}))}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map(provider=><option key={provider} value={provider} disabled={controls.shownDisabled(provider)}>{PROVIDER_NAMES[provider]}{controls.shownDisabled(provider)?'（已停用）':''}</option>)}</select></label>
+       {target.provider==='ollama'?<label>會話模型 ID<input form="conversation-composer" value={target.model} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{...target,model:e.target.value}}))}/></label>:<label>會話雲端模型<select form="conversation-composer" value={target.model} disabled={!options?.length||busy[selected]||Boolean(current.pending_request_id)} required onChange={e=>{const model=options?.find(item=>item.id===e.target.value);if(model)setTargets(previous=>({...previous,[selected]:{provider:target.provider,model:model.id,reasoning_effort:model.default_reasoning_effort}}));}}><option value="">選擇模型</option>{options?.map(model=><option value={model.id} key={model.id}>{model.id}{model.tier==='primary'?'（主力）':''}</option>)}</select></label>}
+       <button type="button" className="secondary" disabled={!selectionReady||busy[selected]||Boolean(current.pending_request_id)} onClick={()=>void update({target})}>儲存模型</button></div>
+     </>}
+    </ConversationInspector>
+    {current&&target&&<form id="conversation-composer" className="composer panel" onSubmit={e=>{e.preventDefault();void send();}}>
       <label>會話訊息<textarea rows={4} value={drafts[selected]??''} maxLength={22000} required disabled={busy[selected]||Boolean(current.pending_request_id)} onKeyDown={e=>submitOnKey(e,preferences.sendKey)} onChange={e=>{setDrafts(previous=>({...previous,[selected]:e.target.value}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}/></label>
       {marking[selected]&&drafts[selected]&&<div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={drafts[selected]} highlights={[]} spans={[]} marks={draftMarks[selected]??[]} onChange={marks=>setDraftMarks(previous=>({...previous,[selected]:marks}))}/></div>}
       <button type="button" className="secondary" aria-pressed={Boolean(marking[selected])} disabled={busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'')} onClick={()=>{setMarking(previous=>({...previous,[selected]:!previous[selected]}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}>標記後送出</button>
       {Array.from(drafts[selected]??'').length>11000&&<p role="alert">訊息超過 11,000 碼位，請縮短後送出。</p>}
       <button type="submit" disabled={!selectionReady||targetBlocked||busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'').trim()||Array.from(drafts[selected]??'').length>11000}>送出會話訊息</button>
-     </form>
-    </>}
+      <p className="muted target-summary">目前目標：{target.provider==='ollama'?`Ollama（本地）・${target.model}`:`${PROVIDER_NAMES[target.provider]}・${target.model||'尚未選擇模型'}`}</p>
+     </form>}
    </div>
   </div>
  </section>;
