@@ -71,7 +71,7 @@ ZH28 4b: HIGH_RISK 1.7b: SAFE
 
 ### D3 本機回答：8192＋溢出提示，長輸入才 16384
 
-`answer()`：`len(system or "") + len(message) ≤ 3000` ⇒ `num_ctx` 8192（與分類同，不重載），否則 16384（`LOCAL_LONG_NUM_CTX`）。不設 `num_predict`（維持負責人先前裁定，見 proposal 未決 1）。回應的 `prompt_eval_count + eval_count ≥ num_ctx` 視為生成溢出（Ollama 會擠掉前文續寫），回答尾端附固定一行「（本機回答超過上下文長度，後段可能偏離原題；請縮短問題後重試）」；不改等級、路由，不出境。
+`answer()`：`len(system or "") + len(message) ≤ 3000` ⇒ `num_ctx` 8192（與分類同，不重載），否則 16384（`LOCAL_LONG_NUM_CTX`）。不設 `num_predict`（維持負責人先前裁定，負責人 2026-12-09 再裁「契約批准，上限照你傾向的做」，見 proposal「已裁」）。回應的 `prompt_eval_count + eval_count ≥ num_ctx` 視為生成溢出（Ollama 會擠掉前文續寫），回答尾端附固定一行「（本機回答超過上下文長度，後段可能偏離原題；請縮短問題後重試）」；不改等級、路由，不出境。
 
 - 探針（`probes/ollama_answer_budget_probe.py`，結果 `probes/results/2026-12-09-ollama-answer-budget.txt`；以下為原樣節錄，`...` 處省略欄位，全文見結果檔）：
 
@@ -112,7 +112,7 @@ gateway 只讀設定；裝置量測、`nvidia-smi` 呼叫與快取只在 `ops/`�
 
 ### D6 顯卡預算比例進設定頁（負責人 2026-12-09 裁）
 
-新增 `GET`／`PUT /v1/device-fit`（契約差異見 `contract-delta.md`，待批）；gateway 新模組 `device_fit_setting.py` 照 `runtime_settings.py` 的原子置換與同源守衛寫 `<data_dir>/settings/device-fit.json`（`{"version":1,"value":0.4}`）；`ops/device_fit.py` 只讀此檔，不 import gateway 的寫入路徑。不設環境變數覆寫（v0.1 的 `HYBRID_DEVICE_FIT_VRAM_RATIO` 撤回）。此值不屬安全設定：讀不出時以 0.4 生效並標 `FALLBACK`，不改判定與路由。前端設定頁新增「本機模型」區：目前分類模型、比例滑桿（10%～90%，每格 5%）、儲存後提示「下次 make dev 起服務時生效」。
+新增 `GET`／`PUT /v1/device-fit`（契約差異見 `contract-delta.md`，已批准）；gateway 新模組 `device_fit_setting.py` 照 `runtime_settings.py` 的原子置換與同源守衛寫 `<data_dir>/settings/device-fit.json`（`{"version":1,"value":0.4}`）；`ops/device_fit.py` 只讀此檔，不 import gateway 的寫入路徑。不設環境變數覆寫（v0.1 的 `HYBRID_DEVICE_FIT_VRAM_RATIO` 撤回）。此值不屬安全設定：讀不出時以 0.4 生效並標 `FALLBACK`，不改判定與路由。前端設定頁新增「本機模型」區：目前分類模型、比例滑桿（10%～90%，每格 5%）、儲存後提示「下次 make dev 起服務時生效」。
 
 - 證偽欄｜可證偽：`services/gateway/tests/test_device_fit_setting.py`（寫入後重啟仍生效、0.95／0.33 回 422 且檔不變、損毀檔回 0.4／FALLBACK、外來 Origin 與非 JSON 拒絕）；`apps/web/src/SettingsPage.test.tsx`（儲存成功顯示生效提示、失敗回伺服器值）；架構測試：`risk.py`、`egress.py`、`app.py` 的路由路徑不讀 `device-fit.json`。
 
@@ -121,14 +121,14 @@ gateway 只讀設定；裝置量測、`nvidia-smi` 呼叫與快取只在 `ops/`�
 | 發現 | 通道 | 處置 | 落點 |
 |---|---|---|---|
 | 推薦值只進子程序環境，預載、驗證、下載、重啟仍讀原設定 | 架構 M1、紅隊 M2 | 寫死順序與單一設定物件 | D4 第 1、3、6 步；dev-fullstack spec 首段與「只裝小模型不下載」 |
-| 本機回答 8192 等於隱性生成上限，未探針；推薦模型也成本機回答模型 | 架構 M2 | 補探針；溢出偵測與提示；本機回答品質揭露 | D3；proposal「已裁」第 2 條、未決 1 |
+| 本機回答 8192 等於隱性生成上限，未探針；推薦模型也成本機回答模型 | 架構 M2 | 補探針；溢出偵測與提示；本機回答品質揭露 | D3；proposal「已裁」第 2、3 條 |
 | spec 與現行「超長輸入不得繞過判定」重疊 | 架構 m1 | 改 MODIFIED；proposal 能力清單改正 | specs/risk-classification；proposal Capabilities |
 | 1.7b 已踩 `original_sensitive_safe` 零容忍線，負責人不知情 | 紅隊 M1 | 告知後負責人裁「接受漏判(不能用就沒用)」 | proposal「已裁」第 1 條 |
 | 只比 `size_vram`，部分退 CPU 會誤判放得下；量測失敗未定義；8b 無證據 | 紅隊 M3 | 比 `size` 且要求 `size_vram==size`；失敗剔除、全失敗沿用設定；8b 以模型檔大小排除 | D4 第 4、5 步與取捨段 |
 | emoji 非最壞編碼；開銷浮動 | 紅隊 m4 | 換無合併碼位、記最大值；上界改 6571 | D1 |
 | 快取鍵不含比例 | 紅隊 m5 | 快取只存量測值，推薦每次重算 | D4 第 8 步 |
 | 3000 門檻依典型編碼 | 紅隊 m6 | 明記取捨＋溢出提示兜底 | D3 |
-| （負責人追加）比例放進設定頁 | — | 新端點，契約差異待批 | D6、contract-delta.md、specs/device-fit-setting |
+| （負責人追加）比例放進設定頁 | — | 新端點，契約差異已批准 | D6、contract-delta.md、specs/device-fit-setting |
 
 ## Risks / Trade-offs
 
@@ -147,4 +147,4 @@ gateway 只讀設定；裝置量測、`nvidia-smi` 呼叫與快取只在 `ops/`�
 
 ## Migration Plan
 
-契約新增 `/v1/device-fit`（`contract-delta.md`，待批）；資料目錄新增非安全設定檔 `<data_dir>/settings/device-fit.json`。回滾＝revert，並刪除 `<data_dir>/settings/device-fit.json` 與 `.tmp/device-fit.json`；舊版 gateway 不讀該檔，留著也無害。
+契約新增 `/v1/device-fit`（`contract-delta.md`，已批准）；資料目錄新增非安全設定檔 `<data_dir>/settings/device-fit.json`。回滾＝revert，並刪除 `<data_dir>/settings/device-fit.json` 與 `.tmp/device-fit.json`；舊版 gateway 不讀該檔，留著也無害。

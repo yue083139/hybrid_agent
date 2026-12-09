@@ -6,7 +6,7 @@
 - [x] 0.2 負責人 2026-12-09 原話入 proposal（四句）
 - [x] 0.3 提案輪雙通道評審：紅隊 NOT CLEARED（0B/3M/3m）、架構 NOT CLEARED（0B/2M/1m），v0.2 落藥方
 - [x] 0.4 開方 agent 回驗 v0.2：紅隊 CLEARED、架構 CLEARED；followup 三條併入稿內
-- [ ] 0.5 負責人批准 `contract-delta.md`（阻塞 2.6～2.8；其餘可先做）
+- [x] 0.5 負責人批准 `contract-delta.md`（阻塞 2.6～2.8；其餘可先做）
 
 ## 1. 驗收先行（先紅後綠）
 
