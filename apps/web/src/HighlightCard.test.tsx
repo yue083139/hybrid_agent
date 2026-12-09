@@ -78,6 +78,30 @@ test("懸停計時中按下左鍵即取消；已開未固定的卡片按下左�
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
+test("懸停打開未固定的卡片，按卡內按鈕仍生效（實作輪評審 B1 淨回歸負例）", () => {
+  vi.useFakeTimers();
+  const changed = vi.fn();
+  editor(HIGHLIGHTS, changed);
+  const red = screen.getByRole("button", { name: "甲乙" });
+  fireEvent.mouseEnter(red.parentElement!, { buttons: 0 });
+  act(() => { vi.advanceTimersByTime(300); });
+  const allow = within(screen.getByRole("dialog", { name: "「甲乙」標示詳情" })).getByRole("button", { name: "改綠（放行）" });
+  fireEvent.mouseDown(allow, { button: 0, buttons: 1 });
+  fireEvent.mouseUp(allow, { button: 0 });
+  fireEvent.click(allow);
+  expect(changed).toHaveBeenCalled();
+});
+
+test("左鍵放開未送達（視窗外放開）後，無按鍵的懸停仍會開卡片", () => {
+  vi.useFakeTimers();
+  editor();
+  const red = screen.getByRole("button", { name: "甲乙" });
+  fireEvent.mouseDown(document.body, { button: 0, buttons: 1 });
+  fireEvent.mouseEnter(red.parentElement!, { buttons: 0 });
+  act(() => { vi.advanceTimersByTime(300); });
+  expect(screen.getByRole("dialog", { name: "「甲乙」標示詳情" })).toBeInTheDocument();
+});
+
 test("在標示字詞上拖曳選出文字後放開，不固定卡片", () => {
   editor();
   const red = screen.getByRole("button", { name: "甲乙" });

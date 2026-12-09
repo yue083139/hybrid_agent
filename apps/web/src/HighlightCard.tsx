@@ -51,7 +51,14 @@ export function HighlightButton({ start, end, kind, source, children, onRecolor,
   const pinnedRef = useRef(false);
   useEffect(() => { pinnedRef.current = pinned; }, [pinned]);
   useEffect(() => {
-    const down = (event: MouseEvent) => { if (event.button !== 0) return; pressed.current = true; clear(); setOpen((value) => value && pinnedRef.current); };
+    const down = (event: MouseEvent) => {
+      if (event.button !== 0) return;
+      pressed.current = true; clear();
+      // 按在卡片本身（改色、存規則、關閉）不能收起，否則按鈕在 click 前就被卸載。
+      const target = event.target as Node;
+      if (wrapper.current?.contains(target) && !button.current?.contains(target)) return;
+      setOpen((value) => value && pinnedRef.current);
+    };
     const up = (event: MouseEvent) => { if (event.button === 0) pressed.current = false; };
     document.addEventListener("mousedown", down, true);
     document.addEventListener("mouseup", up, true);
@@ -61,7 +68,7 @@ export function HighlightButton({ start, end, kind, source, children, onRecolor,
     if (event.key === "Escape" && open) { event.stopPropagation(); close(true); }
   }
   return <span ref={wrapper} className="hl-wrap" onKeyDown={keydown}
-    onMouseEnter={(event) => { if (drawer || open || pressed.current || (event.buttons & 1)) return; clear(); timer.current = setTimeout(() => { if (!pressed.current) setOpen(true); }, HOVER_DELAY); }}
+    onMouseEnter={(event) => { if (drawer || open || (event.buttons & 1)) return; pressed.current = false; clear(); timer.current = setTimeout(() => { if (!pressed.current) setOpen(true); }, HOVER_DELAY); }}
     onMouseLeave={() => { clear(); if (!pinned) setOpen(false); }}>
     <button ref={button} type="button" className={`hl hl-${kind}`} data-start={start} data-end={end} title={COLOR_NAMES[kind]}
       aria-expanded={open} onClick={() => { clear(); if (pinned) close(); else if (!window.getSelection()?.isCollapsed && window.getSelection()?.toString()) setOpen(false); else { setOpen(true); setPinned(true); } }}>{children}</button>

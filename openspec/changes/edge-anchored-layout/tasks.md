@@ -5,7 +5,7 @@
 
 ## 1. 先寫驗收
 - [x] 1.2 `themeContrast.test.ts`：按鈕內距、行高、七處按鈕列 `gap: var(--button-gap)`、`.history-item` 間距（M-190）
-- [x] 1.3 `HighlightCard.test.tsx`：按住左鍵經過不開、計時中按下取消且收起未固定卡片、選出文字後放開不固定；標題無引號；`themeContrast.test.ts` 標題大字粗體（M-191）
+- [x] 1.3 `HighlightCard.test.tsx`：按住左鍵經過不開、計時中按下取消且收起未固定卡片、選出文字後放開不固定；懸停開卡後卡內按鈕仍生效、放開未送達後懸停仍開卡（實作輪評審 B1、m2）；標題無引號；`themeContrast.test.ts` 標題大字粗體（M-191）
 - [x] 1.1 `themeContrast.test.ts`（樣式表解析）：`.app-shell` 無 `max-width`、無 `margin: 0 auto`，含 `--shell-gutter` 邊距；`.settings-layout` 內容欄有 `max-width`；中間對話區與輸入框 60rem 上限並置中；workspace-sidebars 的 sticky 規則仍在（既有 M-186 測試）（M-189）
 
 ## 2. 實作
