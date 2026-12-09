@@ -1,3 +1,4 @@
+# device-fit-classifier：新增 /v1/device-fit（GET／PUT）、DeviceFit／DeviceFitUpdate schema（v0.10.0），負責人 2026-12-09 原話『契約批准，上限照你傾向的做』；vram_budget_ratio 步距改以 description 表達、不用 multipleOf，負責人 2026-12-09 原話『契約照你建議改』。
 # custom-instructions：新增 /v1/custom-instructions（GET／PUT／DELETE）、CustomInstructions／CustomInstructionsWrite／InstructionsVerdict／InstructionsStatus schema、ChatResponse 選填 instructions_status 與 BLOCK ⇒ NONE 不變量、ErrorBody 加 INSTRUCTIONS_NOT_SET（v0.9.0）；升版備份不經任何 HTTP 端點揭露（協調者裁），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # provider-controls：新增 /v1/provider-controls（GET／PUT）、ProviderControls schema、ProviderControlsUnavailable response，ErrorBody 與 ConversationTurn.error_code 三處列舉加 PROVIDER_DISABLED／PROVIDER_CONTROLS_UNAVAILABLE（v0.8.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # history-data-controls：新增 /v1/conversations/retention（GET／PUT）、/purge、/export 與 Retention*、Purge*、Export*、HistoryExport schema，ErrorBody 加 HISTORY_CONFIRMATION_REQUIRED（v0.7.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
@@ -35,7 +36,7 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.9.0
+  version: 0.10.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
@@ -246,6 +247,28 @@ paths:
         "403": { $ref: "#/components/responses/OriginRejected" }
         "422": { $ref: "#/components/responses/ValidationError" }
         "503": { $ref: "#/components/responses/ProviderControlsUnavailable" }
+  /v1/device-fit:
+    get:
+      summary: 下次 make dev 模型推薦所用的顯卡預算比例
+      responses:
+        "200":
+          description: 生效值與來源
+          headers: { Cache-Control: { schema: { type: string, const: no-store } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/DeviceFit" } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+    put:
+      summary: 全量覆寫；只收本機同源 application/json，寫入耐久後才回成功；只影響下次 make dev 的模型推薦，不影響風險判定與出境
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DeviceFitUpdate" } } }
+      responses:
+        "200":
+          description: 已耐久保存的設定
+          content: { application/json: { schema: { $ref: "#/components/schemas/DeviceFit" } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "415": { description: Content-Type 不是 application/json（UNSUPPORTED_MEDIA_TYPE）, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { description: 本體不合法（不回顯輸入與未知鍵名） }
+        "503": { description: 設定無法寫入（SETTINGS_UNAVAILABLE），生效值不變, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
   /v1/custom-instructions:
     get:
       summary: 讀取自訂指示與目前快取的判定摘要（不觸發判定）
@@ -1466,6 +1489,19 @@ components:
             openai: { type: boolean }
             gemini: { type: boolean }
             anthropic: { type: boolean }
+    DeviceFit:
+      type: object
+      additionalProperties: false
+      required: [vram_budget_ratio, source]
+      properties:
+        vram_budget_ratio: { type: number, minimum: 0.1, maximum: 0.9, description: 須為 0.05 的倍數；gateway 以整數步數（乘 20 取整須落在 2～18 且無餘數）驗證，不合法回 422。不用 multipleOf：浮點 JSON Schema 驗證器會把 0.15／0.3／0.6 等合法值判為不合法 }
+        source: { type: string, enum: [DEFAULT, RUNTIME, FALLBACK], description: DEFAULT＝無設定檔（0.4）；RUNTIME＝設定頁寫入；FALLBACK＝設定檔讀不出或不合法，以 0.4 生效 }
+    DeviceFitUpdate:
+      type: object
+      additionalProperties: false
+      required: [vram_budget_ratio]
+      properties:
+        vram_budget_ratio: { type: number, minimum: 0.1, maximum: 0.9, description: 須為 0.05 的倍數；gateway 以整數步數（乘 20 取整須落在 2～18 且無餘數）驗證，不合法回 422。不用 multipleOf：浮點 JSON Schema 驗證器會把 0.15／0.3／0.6 等合法值判為不合法 }
     CustomInstructionsWrite:
       type: object
       additionalProperties: false

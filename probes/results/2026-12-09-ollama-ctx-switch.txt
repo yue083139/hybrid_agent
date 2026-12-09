@@ -1,0 +1,6 @@
+Using CPython 3.12.13
+Creating virtual environment at: .venv
+   Building hybrid-gateway @ file:///C:/workspace/hybrid_agent/.worktrees/ollama-memory-footprint/services/gateway
+      Built hybrid-gateway @ file:///C:/workspace/hybrid_agent/.worktrees/ollama-memory-footprint/services/gateway
+Installed 62 packages in 3.52s
+{"classify_8192_s": 5.16, "ps_after_classify": [["qwen3:4b", 3.61, 8192]], "answer_8192_s": 0.62, "ps_after_answer_8192": [["qwen3:4b", 3.61, 8192]], "answer_16384_s": 8.75, "ps_after_answer_16384": [["qwen3:4b", 4.75, 16384]], "classify_back_8192_s": 7.38, "ps_after_back": [["qwen3:4b", 3.61, 8192]]}

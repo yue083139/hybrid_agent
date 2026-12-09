@@ -20,7 +20,7 @@ from hybrid_gateway.app import create_app
 from hybrid_gateway.config import Settings
 from hybrid_gateway.conversation_models import ConversationTurn
 from hybrid_gateway.providers import ProviderAnswer
-from hybrid_gateway.risk import classify
+from hybrid_gateway.risk import chunk_ranges, classify
 from hybrid_gateway.vault import Vault
 
 HIGH = {"level": "HIGH_RISK", "categories": ["COMPANY_CONFIDENTIAL"], "reason": ""}
@@ -69,7 +69,7 @@ def test_unjudged_tail_highlighted():
     assert result.reason_code == "MODEL_FLAGGED" and local.calls == 1
     assert any(h.kind == "BLOCK" for h in result.highlights if h.source == "UNJUDGED")
     assert any(a <= position and position + 7 <= b for a, b in unjudged(result))
-    assert all(a >= 3000 for a, _ in unjudged(result))
+    assert all(a >= chunk_ranges(LONG)[0][1] for a, _ in unjudged(result))
 
 
 @pytest.mark.parametrize("behaviour", ["timeout", "invalid", "detector-none", "detector-invalid", "marker"])

@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
+import { parseDeviceFit } from "./api";
 import SettingsPage from "./SettingsPage";
 
 // settings-risk-action D7：設定頁可改高危處置，以伺服器回應為準。
@@ -16,6 +17,8 @@ function stub(initial: object, patchReply?: Response) {
     // history-data-controls 的資料控制區塊；給合法回應，避免額外警示干擾本檔斷言。
     // custom-instructions 區塊；未設定是正常狀態，不產生警示。
     if (url === "/v1/custom-instructions") return response({ code: "INSTRUCTIONS_NOT_SET" }, 404);
+    // device-fit-classifier 本機模型區；給合法回應，避免額外警示干擾本檔斷言。
+    if (url === "/v1/device-fit") return response({ vram_budget_ratio: 0.4, source: "DEFAULT" });
     if (url === "/v1/conversations/retention") return response({ retention_days: null, revision: 0, last_sweep: { status: "never", at: null, deleted: 0, compacted: false } });
     return response(keys);
   });
@@ -84,4 +87,100 @@ test("設定值不寫入瀏覽器儲存", async () => {
   await screen.findByText("已儲存");
   expect(setItem.mock.calls.some(([, value]) => String(value).includes("BLOCK"))).toBe(false);
   setItem.mockRestore();
+});
+
+// device-fit-classifier D6：本機模型區，畫面以伺服器回應為準。
+const fit = (ratio: number, source = "RUNTIME") => ({ vram_budget_ratio: ratio, source });
+
+function stubFit(initial: unknown, putReply?: Response) {
+  const base = stub(settings("LOCAL", "DEFAULT"));
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === "/v1/device-fit" && init?.method === "PUT") return putReply ?? response(fit(JSON.parse(String(init.body)).vram_budget_ratio));
+    if (url === "/v1/device-fit") return response(initial);
+    return base(url, init);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+async function fitPanel() {
+  return within(await screen.findByRole("region", { name: "本機模型" }));
+}
+
+test("本機模型區顯示分類模型與伺服器比例", async () => {
+  stubFit(fit(0.4, "DEFAULT"));
+  render(<SettingsPage />);
+  const p = await fitPanel();
+  expect(await p.findByText("qwen3:4b", { exact: true })).toBeInTheDocument();
+  const slider = await p.findByRole("slider", { name: "顯卡預算比例" });
+  expect(slider).toHaveValue("40");
+  expect(slider).toHaveAttribute("min", "10");
+  expect(slider).toHaveAttribute("max", "90");
+  expect(slider).toHaveAttribute("step", "5");
+});
+
+test("調到 50% 儲存成功顯示生效提示，送出本體只含 vram_budget_ratio", async () => {
+  const fetchMock = stubFit(fit(0.4, "DEFAULT"));
+  render(<SettingsPage />);
+  const p = await fitPanel();
+  const slider = await p.findByRole("slider", { name: "顯卡預算比例" });
+  fireEvent.change(slider, { target: { value: "50" } });
+  await userEvent.click(p.getByRole("button", { name: "儲存顯卡預算比例" }));
+  const call = fetchMock.mock.calls.find(([url, init]) => url === "/v1/device-fit" && init?.method === "PUT")!;
+  expect(JSON.parse(String(call[1]!.body))).toEqual({ vram_budget_ratio: 0.5 });
+  expect((call[1]!.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+  expect(await p.findByText("下次 make dev 起服務時生效")).toBeInTheDocument();
+  expect(p.getByText("50%")).toBeInTheDocument();
+  expect(slider).toHaveValue("50");
+});
+
+test("畫面以伺服器回應為準：回應值與送出值不同時顯示回應值", async () => {
+  stubFit(fit(0.4, "DEFAULT"), response(fit(0.45)));
+  render(<SettingsPage />);
+  const p = await fitPanel();
+  const slider = await p.findByRole("slider", { name: "顯卡預算比例" });
+  fireEvent.change(slider, { target: { value: "50" } });
+  await userEvent.click(p.getByRole("button", { name: "儲存顯卡預算比例" }));
+  await p.findByText("下次 make dev 起服務時生效");
+  expect(slider).toHaveValue("45");
+});
+
+test("儲存失敗回到伺服器值並顯示錯誤", async () => {
+  stubFit(fit(0.6), response({ code: "SETTINGS_UNAVAILABLE" }, 503));
+  render(<SettingsPage />);
+  const p = await fitPanel();
+  const slider = await p.findByRole("slider", { name: "顯卡預算比例" });
+  await waitFor(() => expect(slider).toHaveValue("60"));
+  fireEvent.change(slider, { target: { value: "30" } });
+  await userEvent.click(p.getByRole("button", { name: "儲存顯卡預算比例" }));
+  expect(await p.findByText("資料目錄無法存取，請檢查後重啟")).toBeInTheDocument();
+  expect(slider).toHaveValue("60");
+  expect(p.queryByText("下次 make dev 起服務時生效")).toBeNull();
+});
+
+test("回應不符契約視為失敗，回到伺服器值", async () => {
+  stubFit(fit(0.6), response({ vram_budget_ratio: 0.95, source: "RUNTIME" }));
+  render(<SettingsPage />);
+  const p = await fitPanel();
+  const slider = await p.findByRole("slider", { name: "顯卡預算比例" });
+  await waitFor(() => expect(slider).toHaveValue("60"));
+  fireEvent.change(slider, { target: { value: "30" } });
+  await userEvent.click(p.getByRole("button", { name: "儲存顯卡預算比例" }));
+  expect(await p.findByText("回應格式不符契約，請稍後重試")).toBeInTheDocument();
+  expect(slider).toHaveValue("60");
+});
+
+test("FALLBACK 顯示以 40% 生效的說明", async () => {
+  stubFit(fit(0.4, "FALLBACK"));
+  render(<SettingsPage />);
+  const p = await fitPanel();
+  expect(await p.findByText(/設定檔無法讀取，暫以 40% 推薦/)).toBeInTheDocument();
+});
+
+test("parseDeviceFit 嚴格驗證", () => {
+  expect(parseDeviceFit(fit(0.6))).toEqual({ vram_budget_ratio: 0.6, source: "RUNTIME" });
+  expect(parseDeviceFit(fit(0.15, "DEFAULT"))).toEqual({ vram_budget_ratio: 0.15, source: "DEFAULT" });
+  for (const bad of [fit(0.95), fit(0.05), fit(0.33), fit(0.6, "ENV"), { vram_budget_ratio: 0.6 }, { ...fit(0.6), extra: 1 }, { vram_budget_ratio: "0.6", source: "RUNTIME" }, null, []]) {
+    expect(() => parseDeviceFit(bad)).toThrow();
+  }
 });

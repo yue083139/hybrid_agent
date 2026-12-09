@@ -3,11 +3,11 @@
 import importlib.util
 import json
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import Mock
 
 import httpx
 import pytest
+from hybrid_gateway.config import Settings
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("dev", ROOT / "ops/dev.py")
@@ -15,8 +15,22 @@ dev = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(dev)
 
 
+@pytest.fixture(autouse=True)
+def isolated_device_fit(monkeypatch, tmp_path):
+    # 裝置適配只用假顯卡與暫存快取；不讀真 nvidia-smi、不寫 .tmp/。
+    monkeypatch.setattr(dev.device_fit, "read_gpu", lambda: ("Synthetic GPU", 8151))
+    monkeypatch.setattr(dev.device_fit, "CACHE_PATH", tmp_path / "device-fit.json")
+    monkeypatch.delenv("HYBRID_OLLAMA_CLASSIFIER_MODEL", raising=False)
+
+
 def settings(url="http://127.0.0.1:11434", model="qwen3:4b"):
-    return SimpleNamespace(ollama_base_url=url, ollama_classifier_model=model, gateway_port=8000)
+    return Settings(
+        _env_file=None,
+        ollama_base_url=url,
+        ollama_classifier_model=model,
+        gateway_port=8000,
+        data_dir=Path("synthetic-missing-data"),
+    )
 
 
 def runtime(monkeypatch, *, missing=False, cloud=False, remote=False, done=True, pull_error=False):
@@ -44,6 +58,13 @@ def runtime(monkeypatch, *, missing=False, cloud=False, remote=False, done=True,
             )
         if request.url.path == "/api/generate":
             return httpx.Response(200, json={"done": done})
+        if request.url.path == "/api/ps":
+            size = 2500 * 1024 * 1024
+            loaded = {"name": "qwen3:4b", "size": size, "size_vram": size}
+            return httpx.Response(200, json={"models": [loaded]})
+        if request.url.path == "/api/chat":
+            verdict = {"level": "SAFE", "categories": [], "reason": ""}
+            return httpx.Response(200, json={"message": {"content": json.dumps(verdict)}, "done": True})
         raise AssertionError(request.url.path)
 
     monkeypatch.setattr(dev, "verify_classifier", lambda config: True)
@@ -55,13 +76,14 @@ def test_existing_service_preloads_without_spawn(monkeypatch):
     boot, calls = runtime(monkeypatch)
     monkeypatch.setattr(dev, "spawn_owned", lambda *a, **k: pytest.fail("不應重啟現有服務"))
     boot.prepare()
-    payload = json.loads(next(r for r in calls if r.url.path == "/api/generate").content)
+    generated = [json.loads(r.content) for r in calls if r.url.path == "/api/generate"]
+    payload = [body for body in generated if body["keep_alive"] != 0][-1]
     assert payload == {
         "model": "qwen3:4b",
         "prompt": "",
         "stream": False,
-        "keep_alive": -1,
-        "options": {"num_ctx": 16384},
+        "keep_alive": "10m",
+        "options": {"num_ctx": 8192},
     }
     assert "/api/pull" not in [r.url.path for r in calls]
     boot.close()
@@ -123,6 +145,7 @@ def test_new_service_disables_cloud_and_is_owned(monkeypatch):
     assert env["OLLAMA_NO_CLOUD"] == "1"
     assert env["OLLAMA_KV_CACHE_TYPE"] == "f16"
     assert env["OLLAMA_HOST"] == "127.0.0.1:11434"
+    assert env["OLLAMA_CONTEXT_LENGTH"] == "8192"
     boot.close()
     stop.assert_called_once_with(process)
 
@@ -186,9 +209,8 @@ def test_owned_server_read_timeout_retries_until_ready(monkeypatch):
 def test_gateway_uses_configured_port_and_preserves_exit_code(monkeypatch):
     fake = Mock()
     monkeypatch.setattr(dev, "Bootstrap", Mock(return_value=fake))
-    config = settings()
-    config.gateway_port = 18425
-    config.allowed_origins = ""
+    config = settings().model_copy(update={"gateway_port": 18425, "allowed_origins": ""})
+    fake.prepare.return_value = config
     monkeypatch.setattr(dev, "get_settings", lambda: config)
     gateway = Mock()
     gateway.wait.return_value = 7

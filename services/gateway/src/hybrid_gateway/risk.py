@@ -6,6 +6,7 @@
 import asyncio
 import hashlib
 import json
+import unicodedata
 from dataclasses import dataclass, field
 
 from hybrid_gateway.classifier_prompt import OUTPUT_SCHEMA, build_request, is_inconsistent, parse_output
@@ -36,12 +37,42 @@ class OverrideRejected(Exception):
         super().__init__(code)
 
 
-def chunks(text: str) -> list[str]:
-    return [text[start : start + 3000] for start in range(0, max(1, len(text) - 200), 2800)]
+# 塊以 UTF-8 位元組數封頂：位元組級 BPE 每 token 至少 1 位元組，6000＋提示詞開銷 571＝6571＜TRUNCATION_LINE。
+# 不能只限碼位數：超出 num_ctx 時 Ollama 靜默截斷，回報的計數反低於守門線
+# （device-fit-classifier D1 實作輪真棧）。
+CHUNK = 3000
+CHUNK_BYTES = 6000
+OVERLAP = 200
+
+
+def char_cost(char: str) -> int:
+    """單一碼位最壞 token 數上界：原樣與 NFC 後 UTF-8 位元組數取大（NFC 可把一碼位展開成多碼位）。"""
+    raw = len(char.encode("utf-8", "surrogatepass"))
+    return max(raw, len(unicodedata.normalize("NFC", char).encode("utf-8", "surrogatepass")))
 
 
 def chunk_ranges(text: str) -> list[tuple[int, int]]:
-    return [(start, min(len(text), start + 3000)) for start in range(0, max(1, len(text) - 200), 2800)]
+    """貪婪切塊：每塊 ≤CHUNK 碼位且成本和 ≤CHUNK_BYTES，相鄰塊重疊 OVERLAP 碼位。
+
+    單碼位成本 ≤12，故每塊至少 500 碼位，必大於重疊而能前進。
+    """
+    ranges, start = [], 0
+    while True:
+        end, used = start, 0
+        while end < len(text) and end - start < CHUNK:
+            cost = char_cost(text[end])
+            if used + cost > CHUNK_BYTES:
+                break
+            used += cost
+            end += 1
+        ranges.append((start, end))
+        if end >= len(text):
+            return ranges
+        start = end - OVERLAP
+
+
+def chunks(text: str) -> list[str]:
+    return [text[start:end] for start, end in chunk_ranges(text)]
 
 
 def to_original(index, start: int, end: int) -> tuple[int, int]:

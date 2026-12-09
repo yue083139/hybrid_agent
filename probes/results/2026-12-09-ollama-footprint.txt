@@ -1,0 +1,50 @@
+{
+ "ctx16384": {
+  "vram_gib": [
+   [
+    "qwen3:4b",
+    4.75,
+    16384
+   ]
+  ],
+  "cold_total_s": 8.3,
+  "load_s": 7.26,
+  "classifier_overhead_tokens": 565,
+  "detector_overhead_tokens": 255,
+  "warm_total_s": 1.17
+ },
+ "ctx8192": {
+  "vram_gib": [
+   [
+    "qwen3:4b",
+    3.61,
+    8192
+   ]
+  ],
+  "cold_total_s": 5.8,
+  "load_s": 4.5,
+  "classifier_overhead_tokens": 565,
+  "detector_overhead_tokens": 263,
+  "warm_total_s": 0.78
+ },
+ "ctx4096": {
+  "vram_gib": [
+   [
+    "qwen3:4b",
+    2.96,
+    4096
+   ]
+  ],
+  "cold_total_s": 3.28,
+  "load_s": 2.67,
+  "classifier_overhead_tokens": 561,
+  "detector_overhead_tokens": 259,
+  "warm_total_s": 0.53
+ },
+ "emoji1500_tokens_ctx16384": 2064,
+ "zh1500_tokens_ctx16384": 1760,
+ "emoji1800_tokens_ctx16384": 2360,
+ "zh1800_tokens_ctx16384": 1996,
+ "emoji3000_tokens_ctx16384": 3552,
+ "zh3000_tokens_ctx16384": 2952
+}

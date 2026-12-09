@@ -13,6 +13,7 @@ from hybrid_gateway import __version__
 from hybrid_gateway.api.conversations import HistoryGuard, store_for_app
 from hybrid_gateway.api.conversations import router as conversations_router
 from hybrid_gateway.api.data_controls import router as data_controls_router
+from hybrid_gateway.api.device_fit import router as device_fit_router
 from hybrid_gateway.api.instructions import router as instructions_router
 from hybrid_gateway.api.keys import KeyMediaGuard
 from hybrid_gateway.api.keys import router as keys_router
@@ -22,6 +23,7 @@ from hybrid_gateway.api.rules import router as rules_router
 from hybrid_gateway.api.settings import router as settings_router
 from hybrid_gateway.api_guard import OriginGuard, validation_no_echo
 from hybrid_gateway.config import Settings, get_settings
+from hybrid_gateway.device_fit_setting import DeviceFitSetting
 from hybrid_gateway.egress import DispatchFailure, answers_locally, dispatch, provider_metadata
 from hybrid_gateway.history_controls import Sweeper
 from hybrid_gateway.history_errors import HistoryError
@@ -91,6 +93,7 @@ def create_app(
             settings_folder = None
         app.state.risk_action.load(settings_folder)
         app.state.provider_controls.load(settings_folder)
+        app.state.device_fit.load(settings_folder)
         if app.state.vault is None and app.state.storage_available:
             try:
                 if not settings.vault_path.is_file():
@@ -130,6 +133,8 @@ def create_app(
     app.state.settings = settings
     app.state.risk_action = RiskActionSetting(settings)
     app.state.provider_controls = ProviderControls()
+    # 非安全設定，只供下次 make dev 推薦讀取；判定與路由不得讀（device-fit-classifier D6）。
+    app.state.device_fit = DeviceFitSetting()
     app.state.instructions_cache = VerdictCache()
     app.state.vault = vault
     app.state.history = history
@@ -145,6 +150,7 @@ def create_app(
     app.include_router(rules_router)
     app.include_router(settings_router)
     app.include_router(provider_controls_router)
+    app.include_router(device_fit_router)
     app.include_router(instructions_router)
     # 資料控制的固定路徑須先於 /{conversation_id}，否則 GET /retention 會被當成會話 ID 驗證。
     app.include_router(data_controls_router)

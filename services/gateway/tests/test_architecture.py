@@ -281,3 +281,39 @@ def test_control_gate_mutations_turn_red(old, new, kind):
     assert control_gate_violations(GOOD_GATE) == []
     assert old in GOOD_GATE
     assert kind in {k for _, k in control_gate_violations(GOOD_GATE.replace(old, new))}
+
+
+DEVICE_PROBES = ("nvidia-smi", "size_vram", "/api/ps")
+ROUTING_FILES = ("risk.py", "egress.py", "app.py")
+
+
+def device_probe_violations(root):
+    """device-fit-classifier D5：量測與推薦只在 ops/；以量測特徵判，不以模組名判（D6 設定模組合法）。"""
+    found = []
+    for path in root.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        name = path.relative_to(root).as_posix()
+        found += [(name, probe) for probe in DEVICE_PROBES if probe in text]
+        if name in ROUTING_FILES and "device-fit.json" in text:
+            found.append((name, "device-fit.json"))
+    return found
+
+
+def test_device_measurement_stays_in_ops():
+    root = Path(__file__).resolve().parents[1] / "src" / "hybrid_gateway"
+    assert device_probe_violations(root) == []
+
+
+@pytest.mark.parametrize(
+    "name, source",
+    [
+        ("probe.py", 'subprocess.run(["nvidia-smi"])\n'),
+        ("api/fit.py", 'vram = item["size_vram"]\n'),
+        ("ollama_client.py", 'await self.client.get("/api/ps")\n'),
+        ("risk.py", 'ratio = read("settings/device-fit.json")\n'),
+    ],
+)
+def test_device_measurement_mutations(tmp_path, name, source):
+    (tmp_path / "api").mkdir()
+    (tmp_path / name).write_text(source, encoding="utf-8")
+    assert [path for path, _ in device_probe_violations(tmp_path)] == [name]
