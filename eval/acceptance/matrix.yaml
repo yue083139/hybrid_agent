@@ -700,3 +700,8 @@ rows:
     守門: apps/web/src/ConversationInspector.test.tsx；apps/web/src/Conversations.test.tsx；apps/web/src/uiPreferences.test.ts
     狀態: covered
     卡: workspace-sidebars
+  - id: M-189
+    聲明: 外框撐滿視窗、側欄貼兩側邊距、中間對話區吃下其餘寬度；設定內容區靠左且有上限
+    守門: 計畫新增（apps/web/src/themeContrast.test.ts）
+    狀態: uncovered
+    卡: edge-anchored-layout
