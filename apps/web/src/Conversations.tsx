@@ -3,6 +3,7 @@ import { ApiError,errorText,jsonBody,parseModels,parseSettings,PROVIDERS,PROVIDE
 import { parseConversation,parseConversationReply,parseConversations,type Conversation,type Summary,type Target } from './conversationApi';
 import ChatResult from './ChatResult';
 import ConversationInspector from './ConversationInspector';
+import { useClassifierModel } from './localModel';
 import { MARK_HINT, MarkEditor } from './BlockReview';
 import { loadPreferences,submitOnKey,useUiPreferences } from './uiPreferences';
 import { DISABLED_HINT, UNAVAILABLE_HINT, useProviderControls } from './providerControls';
@@ -20,6 +21,8 @@ export default function Conversations(){
  const pendingIDs=useRef(new Set<string>());const versions=useRef<Record<string,number>>({});
  const retries=useRef<Record<string,{request_id:string;message:string;target:Target;marks?:Mark[];override?:Override}>>({});
  const controls=useProviderControls();const providerEnabled=controls.enabled;
+ // 新建會話與切回 Ollama 用分類模型；已存會話的 target 照伺服器值（workspace-sidebars 決策 3）。
+ const classifier=useClassifierModel();
  const current=records[selected];const target=targets[selected]??current?.target;
  // 目標停用或控制未載入時不可送出、不載模型、不自動改選（provider-controls D2、D7）。
  const targetBlocked=Boolean(target&&target.provider!=='ollama'&&!controls.enabled(target.provider));
@@ -54,7 +57,8 @@ export default function Conversations(){
   return()=>{active=false;};
  },[selected,target,modelKey,models,providerEnabled]);
  async function create(){
-  try{setGlobalError('');const row=parseConversation(await request('/v1/conversations',jsonBody('POST',{target:{provider:'ollama',model:'qwen3:4b'}})));remember(row);setSelected(row.id);await refresh();}
+  if(!classifier.ready)return;
+  try{setGlobalError('');const row=parseConversation(await request('/v1/conversations',jsonBody('POST',{target:{provider:'ollama',model:classifier.model}})));remember(row);setSelected(row.id);await refresh();}
   catch(e){setGlobalError(errorText(e));}
  }
  async function update(fields:{title?:string;target?:Target}){
@@ -116,7 +120,7 @@ export default function Conversations(){
    <aside className="history-sidebar panel" aria-label="會話列表" data-collapsed={!open}>
     <div className="rail-head"><button type="button" className="secondary rail-toggle" aria-expanded={open} aria-controls="history-sidebar" aria-label={open?'收合會話欄':'展開會話欄'} onClick={()=>setOpen(value=>!value)}>{open?'‹':'›'}</button></div>
     <div id="history-sidebar" hidden={!open}>
-     <button type="button" onClick={()=>void create()}>新增會話</button>
+     <button type="button" disabled={!classifier.ready} onClick={()=>void create()}>新增會話</button>
      {rows.map(row=><button className="history-item secondary" type="button" aria-pressed={selected===row.id} key={row.id} onClick={()=>{setSelected(row.id);setRename(false);setDeleting(false);}}>{row.title}</button>)}
      {rows.length===0&&<p>尚無保存的會話。</p>}
     </div>
@@ -145,7 +149,7 @@ export default function Conversations(){
     {/* 模型區移入右側欄；輸入元件以 form 屬性綁回表單（workspace-sidebars 決策 2）。 */}
     <ConversationInspector id="conversation-inspector">
      {current&&target&&<>
-       <div className="model-controls"><label>會話供應商<select form="conversation-composer" value={target.provider} disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{provider:e.target.value as Target['provider'],model:e.target.value==='ollama'?'qwen3:4b':''}}))}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map(provider=><option key={provider} value={provider} disabled={controls.shownDisabled(provider)}>{PROVIDER_NAMES[provider]}{controls.shownDisabled(provider)?'（已停用）':''}</option>)}</select></label>
+       <div className="model-controls"><label>會話供應商<select form="conversation-composer" value={target.provider} disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{provider:e.target.value as Target['provider'],model:e.target.value==='ollama'?classifier.model:''}}))}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map(provider=><option key={provider} value={provider} disabled={controls.shownDisabled(provider)}>{PROVIDER_NAMES[provider]}{controls.shownDisabled(provider)?'（已停用）':''}</option>)}</select></label>
        {target.provider==='ollama'?<label>會話模型 ID<input form="conversation-composer" value={target.model} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy[selected]||Boolean(current.pending_request_id)} onChange={e=>setTargets(previous=>({...previous,[selected]:{...target,model:e.target.value}}))}/></label>:<label>會話雲端模型<select form="conversation-composer" value={target.model} disabled={!options?.length||busy[selected]||Boolean(current.pending_request_id)} required onChange={e=>{const model=options?.find(item=>item.id===e.target.value);if(model)setTargets(previous=>({...previous,[selected]:{provider:target.provider,model:model.id,reasoning_effort:model.default_reasoning_effort}}));}}><option value="">選擇模型</option>{options?.map(model=><option value={model.id} key={model.id}>{model.id}{model.tier==='primary'?'（主力）':''}</option>)}</select></label>}
        <button type="button" className="secondary" disabled={!selectionReady||busy[selected]||Boolean(current.pending_request_id)} onClick={()=>void update({target})}>儲存模型</button></div>
      </>}

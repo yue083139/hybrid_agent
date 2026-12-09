@@ -13,3 +13,11 @@ vi.mock("./providerControls", async (importOriginal) => {
   const hook = { controls: on, failed: false, enabled: () => true, shownDisabled: () => false, save: async () => "" };
   return { ...actual, useProviderControls: () => hook };
 });
+
+// workspace-sidebars 決策 3：本地預設模型的讀取點會在掛載時多一次 /v1/settings，同上理由以已就緒的 qwen3:4b 替身取代；
+// 真實讀取、停用與回退由 LocalModel.test.tsx 以 vi.unmock 驗。
+vi.mock("./localModel", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./localModel")>();
+  const ready = { model: actual.FALLBACK_LOCAL_MODEL, ready: true };
+  return { ...actual, useClassifierModel: () => ready };
+});

@@ -3,6 +3,7 @@ import { errorText, jsonBody, parseChat, parseModels, parseSettings, PROVIDERS, 
 import { MARK_HINT, MarkEditor } from "./BlockReview";
 import ChatResult from "./ChatResult";
 import ConversationInspector from "./ConversationInspector";
+import { useClassifierModel } from "./localModel";
 import Conversations from "./Conversations";
 import SettingsPage from "./SettingsPage";
 import { savedModel, saveModel } from "./modelPreferences";
@@ -22,7 +23,10 @@ const PAGES: { id: Page; label: string }[] = [
 export default function App() {
   const [page, setPage] = useState<Page>(PAGES[0].id);
   const [message, setMessage] = useState("");
-  const [model, setModel] = useState("qwen3:4b");
+  // 未手改時跟隨分類模型；切回 Ollama 即回到跟隨（workspace-sidebars 決策 3）。
+  const classifier = useClassifierModel();
+  const [manualModel, setModel] = useState<string | null>(null);
+  const model = manualModel ?? classifier.model;
   const [provider, setProvider] = useState<"ollama" | CloudProvider>("ollama");
   const [cloudModel, setCloudModel] = useState("");
   const [models, setModels] = useState<ProviderModel[] | null>(null);
@@ -53,6 +57,7 @@ export default function App() {
   const providerEnabled = controls.enabled;
   const cloudBlocked = provider !== "ollama" && !controls.enabled(provider);
   const targetModel = provider === "ollama" ? model : cloudModel;
+  const localPending = provider === "ollama" && !classifier.ready;
   const cloudSelectionReady = provider === "ollama" || Boolean(models?.some((item) => item.id === targetModel));
   useEffect(() => {
     // 停用（或控制尚未載入）的供應商不請求模型清單（provider-controls D7）。
@@ -77,6 +82,7 @@ export default function App() {
   }
   function changeProvider(next: "ollama" | CloudProvider) {
     setProvider(next);
+    if (next === "ollama") setModel(null);
     setModels(null);
     setModelError("");
     cloudModelRef.current = next === "ollama" ? "" : savedModel(next);
@@ -89,7 +95,7 @@ export default function App() {
     if (provider !== "ollama") saveModel(provider, id);
   }
   async function send() {
-    if (busy || cloudBlocked || !message.trim() || !targetModel || !cloudSelectionReady) return;
+    if (busy || cloudBlocked || localPending || !message.trim() || !targetModel || !cloudSelectionReady) return;
     const selected = models?.find((item) => item.id === targetModel);
     const target: Target = provider === "ollama"
       ? { provider, model: targetModel }
@@ -174,7 +180,7 @@ export default function App() {
             <label htmlFor="message">訊息</label>
             <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} onKeyDown={(e) => submitOnKey(e, preferences.sendKey)} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
             {marking && message && <div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={message} highlights={[]} spans={[]} marks={draftMarks} onChange={setDraftMarks} /></div>}
-            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={busy || cloudBlocked || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
+            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={busy || cloudBlocked || localPending || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
             <p className="muted target-summary">目前目標：{provider === "ollama" ? `Ollama（本地）・${model}` : `${PROVIDER_NAMES[provider]}・${cloudModel || "尚未選擇模型"}`}</p>
           </form>
         </div>}
