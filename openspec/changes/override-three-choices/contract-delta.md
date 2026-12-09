@@ -1,6 +1,6 @@
 # 覆寫三選一與會話標示契約差異（v0.3）
 
-狀態：負責人 2026-12-09 原話「一次全部做完 全部批准」，批准範圍＝本稿第 1～8 項（含提案輪評審後新增的 `UNJUDGED`、`Mark.description`）；第 9 項 `ConversationTurn.revised_marks` 屬評審後新增欄位，依批准附帶條件「新增欄位先報再做」，待負責人確認，不批則依 PR 描述撤回範圍撤回。實作輪依此同步 `contracts/openapi.yaml`，抬頭補一行：「# override-three-choices：v0.3 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』（ConversationTurn.revised_marks 待負責人確認，不批則撤回，範圍見 PR 描述）」。依據：design D1、D3、D4、D10、D11、UI4。
+狀態：負責人 2026-12-09 原話「一次全部做完 全部批准」，批准範圍＝本稿第 1～8 項（含提案輪評審後新增的 `UNJUDGED`、`Mark.description`）；第 9 項 `ConversationTurn.revised_marks` 屬評審後新增欄位，依批准附帶條件「新增欄位先報再做」呈報後，負責人 2026-12-09 原話「第9項接受，分類器另立卡 終審通過合入」，已批准。實作輪依此同步 `contracts/openapi.yaml`，抬頭補一行：「# override-three-choices：v0.3 契約差異（Override.mode、Span.type BLOCK_MASKED、Highlight.source CREDENTIAL／UNJUDGED、Mark 說明、ConversationTurn.revised_marks、已完成輪次標記端點），負責人 2026-12-09 原話『一次全部做完 全部批准』；ConversationTurn.revised_marks 負責人 2026-12-09 原話『第9項接受』」。依據：design D1、D3、D4、D10、D11、UI4。
 
 ## 精確差異
 
