@@ -36,12 +36,21 @@ class OverrideRejected(Exception):
         super().__init__(code)
 
 
+# 最壞每碼位 4 token：1500×4＋提示詞開銷 571＝6571＜TRUNCATION_LINE（device-fit-classifier D1）。
+CHUNK = 1500
+OVERLAP = 200
+
+
+def _starts(text: str) -> range:
+    return range(0, max(1, len(text) - OVERLAP), CHUNK - OVERLAP)
+
+
 def chunks(text: str) -> list[str]:
-    return [text[start : start + 3000] for start in range(0, max(1, len(text) - 200), 2800)]
+    return [text[start : start + CHUNK] for start in _starts(text)]
 
 
 def chunk_ranges(text: str) -> list[tuple[int, int]]:
-    return [(start, min(len(text), start + 3000)) for start in range(0, max(1, len(text) - 200), 2800)]
+    return [(start, min(len(text), start + CHUNK)) for start in _starts(text)]
 
 
 def to_original(index, start: int, end: int) -> tuple[int, int]:

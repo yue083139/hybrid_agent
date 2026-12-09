@@ -69,7 +69,7 @@ def test_unjudged_tail_highlighted():
     assert result.reason_code == "MODEL_FLAGGED" and local.calls == 1
     assert any(h.kind == "BLOCK" for h in result.highlights if h.source == "UNJUDGED")
     assert any(a <= position and position + 7 <= b for a, b in unjudged(result))
-    assert all(a >= 3000 for a, _ in unjudged(result))
+    assert all(a >= 1500 for a, _ in unjudged(result))
 
 
 @pytest.mark.parametrize("behaviour", ["timeout", "invalid", "detector-none", "detector-invalid", "marker"])

@@ -9,6 +9,16 @@ import httpx
 from hybrid_gateway.classifier_prompt import OUTPUT_SCHEMA, build_request, parse_output
 from hybrid_gateway.models import clip_thinking
 
+# 分類與偵測的上下文；截斷線與 risk.CHUNK 的最壞編碼上界都由它推導（device-fit-classifier D1）。
+CLASSIFIER_NUM_CTX = 8192
+TRUNCATION_LINE = CLASSIFIER_NUM_CTX - 1024
+# 長輸入的本機回答才用；短的沿用分類上下文以免同一模型重載（D3）。
+LOCAL_LONG_NUM_CTX = 16384
+LOCAL_SHORT_LIMIT = 3000
+# 閒置卸載；重新載入失敗走既有 CLASSIFIER_UNAVAILABLE（D2）。
+KEEP_ALIVE = "10m"
+OVERFLOW_NOTICE = "（本機回答超過上下文長度，後段可能偏離原題；請縮短問題後重試）"
+
 
 @dataclass(frozen=True)
 class LocalAnswer:
@@ -41,14 +51,14 @@ class OllamaClient:
                 "format": schema,
                 "stream": False,
                 "think": False,
-                "keep_alive": -1,
-                "options": {"temperature": 0, "num_ctx": 16384},
+                "keep_alive": KEEP_ALIVE,
+                "options": {"temperature": 0, "num_ctx": CLASSIFIER_NUM_CTX},
             }
         )
         count = data.get("prompt_eval_count")
         if type(count) is not int or count < 0:
             raise ModelFailure("CLASSIFIER_INVALID_OUTPUT")
-        if count >= 16384 - 1024:
+        if count >= TRUNCATION_LINE:
             raise ModelFailure("CLASSIFIER_TRUNCATED")
         return data["message"]["content"]
 
@@ -109,16 +119,23 @@ class OllamaClient:
 
     async def answer(self, message: str, model: str | None = None, system: str | None = None) -> LocalAnswer:
         # 不帶 think：think:false 時思考型模型仍推理並混入正文；think:true 對不支援思考的模型回 400。
+        # 不設 num_predict（負責人 2026-12-09 裁）；溢出只能事後以計數推斷，Ollama 不給原生訊號。
+        size = len(system or "") + len(message)
+        num_ctx = CLASSIFIER_NUM_CTX if size <= LOCAL_SHORT_LIMIT else LOCAL_LONG_NUM_CTX
         data = await self._call(
             {
                 "model": model or self.model,
                 "messages": ([{"role": "system", "content": system}] if system is not None else [])
                 + [{"role": "user", "content": message}],
                 "stream": False,
-                "keep_alive": -1,
-                "options": {"num_ctx": 16384},
+                "keep_alive": KEEP_ALIVE,
+                "options": {"num_ctx": num_ctx},
             },
             read_timeout=None,
         )
-        message = data["message"]
-        return LocalAnswer(text=message["content"], thinking=clip_thinking(message.get("thinking")))
+        reply = data["message"]
+        text = reply["content"]
+        prompt, generated = data.get("prompt_eval_count"), data.get("eval_count")
+        if type(prompt) is int and type(generated) is int and prompt + generated >= num_ctx:
+            text = text + "\n\n" + OVERFLOW_NOTICE
+        return LocalAnswer(text=text, thinking=clip_thinking(reply.get("thinking")))

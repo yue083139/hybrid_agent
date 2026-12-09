@@ -73,7 +73,7 @@ def test_chunks_and_later_semantic_risk():
     result = asyncio.run(classify(text, SemanticLocal(), "LOCAL"))
     assert result.result.level == "HIGH_RISK"
     parts = chunks("😀" * 12000)
-    assert len(parts) == 5 and all(len(p) <= 3000 for p in parts)
+    assert len(parts) == 10 and all(len(p) <= 1500 for p in parts)
     result = asyncio.run(classify("a" * 13000, FakeLocal(), "LOCAL"))
     assert result.result.reason_code == "INPUT_TOO_LONG"
 
