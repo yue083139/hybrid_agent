@@ -655,3 +655,28 @@ rows:
     守門: apps/web/src/SettingsPage.test.tsx
     狀態: covered
     卡: device-fit-classifier
+  - id: M-180
+    聲明: 設定頁左側五類分類欄，一次只顯示一類、預設第一類；既有區塊各屬一類；切換分類保留未儲存輸入
+    守門: 計畫新增（apps/web/src/SettingsPage.test.tsx）
+    狀態: uncovered
+    卡: workspace-sidebars
+  - id: M-181
+    聲明: 對話頁與會話頁右側「對話設定」欄含供應商／模型與四項介面偏好，與設定頁共用介面偏好鍵、不新增儲存鍵
+    守門: 計畫新增（apps/web/src/ConversationInspector.test.tsx）
+    狀態: uncovered
+    卡: workspace-sidebars
+  - id: M-182
+    聲明: 本地回答預設模型取 /v1/settings 的 classifier_model，讀取失敗回退 qwen3:4b，手改不覆蓋
+    守門: 計畫新增（apps/web/src/App.test.tsx；apps/web/src/Conversations.test.tsx）
+    狀態: uncovered
+    卡: workspace-sidebars
+  - id: M-183
+    聲明: 分組面板與連結配色走主題變數，深淺兩套對比 ≥4.5:1；a／a:visited 不落回瀏覽器預設藍
+    守門: 計畫新增（apps/web/src/themeContrast.test.ts）
+    狀態: uncovered
+    卡: workspace-sidebars
+  - id: M-184
+    聲明: 被擋訊息的風險編輯在彈窗內進行，卡片只留標示原文、等級與編輯按鈕；Esc 關閉焦點回按鈕；彈窗內送出本體與改版前相同
+    守門: 計畫新增（apps/web/src/RiskDialog.test.tsx；apps/web/src/BlockReview.test.tsx）
+    狀態: uncovered
+    卡: workspace-sidebars

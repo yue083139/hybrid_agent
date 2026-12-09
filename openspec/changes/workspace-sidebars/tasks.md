@@ -1,0 +1,28 @@
+# workspace-sidebars 任務 v0.1
+
+## 0 提案
+
+- [ ] 0.1 提案輪架構通道評審（全卡掃）與返修
+- [x] 0.2 矩陣 M-180～M-184 登記（計畫新增）
+
+## 1 驗收（先紅）
+
+- [ ] 1.1 `SettingsPage.test.tsx`：五類分類按鈕、預設第一類、切換後只顯示該類、既有 11 區塊各屬一類、切換分類後未儲存輸入保留（M-180）
+- [ ] 1.2 `ConversationInspector.test.tsx`：對話頁與會話頁皆有 `aside aria-label="對話設定"`，含供應商／模型與四項偏好；側欄改送出鍵後設定頁同步、localStorage 只有既有鍵（M-181）
+- [ ] 1.3 `App.test.tsx`／`Conversations.test.tsx`：`classifier_model` 為 `qwen3:1.7b` 時本地預設送 `qwen3:1.7b`；讀取失敗回退 `qwen3:4b`；手改後不被覆蓋（M-182）
+- [ ] 1.4 `themeContrast.test.ts`：`--link`、`--link-visited` 對 `--panel`／`--group-bg`，`--text`、`--muted` 對 `--group-bg`，深淺兩套皆 ≥4.5；`App.css` 的 `a`／`a:visited` 取 `var(--link)`／`var(--link-visited)`（M-183）
+- [ ] 1.5 `RiskDialog.test.tsx`＋`BlockReview.test.tsx` 改為先開彈窗：未開時無三選一；Esc 關閉且焦點回按鈕；彈窗內送出本體不變、送出後關閉（M-184）
+
+## 2 實作
+
+- [ ] 2.1 `App.css` 新變數與版面規則
+- [ ] 2.2 `SettingsPage` 分類欄與分組面板
+- [ ] 2.3 `ConversationInspector` 與 `App`、`Conversations` 版面
+- [ ] 2.4 本地預設模型跟隨 `classifier_model`
+- [ ] 2.5 `RiskDialog` 與 `ChatResult` 卡片精簡
+
+## 3 驗證與合入
+
+- [ ] 3.1 `make gate-pr && git commit`（每段）
+- [ ] 3.2 實作輪對抗通道評審（只掃 diff）與藥方回驗
+- [ ] 3.3 負責人實測（`make dev` 開頁面看版面與連結色）

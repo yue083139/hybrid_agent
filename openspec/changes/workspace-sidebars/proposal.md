@@ -1,0 +1,49 @@
+# 工作區側欄：設定分類欄、對話檢視器、面板分組與連結配色 v0.1
+
+檔位：B（使用者可感知的介面行為；純瀏覽器端，不碰出境、憑證、風險口徑，不改 `contracts/`）；主人：@yue083139；狀態：提案 v0.1 待提案輪架構評審。
+負責人 2026-12-09 原話：「一些設定移到SIDEBAR 參考RESOLVE的排版(但不要照抄) 適當採用淺色PANEL把它框起來 然後超連結的部分那個藍色太刺眼」；側欄形式選「兩者都要」（設定頁左側分類欄＋對話頁右側設定欄）。追加原話：「設定風險層級可以移到右側或給彈窗之類的 目前有點影響到讀會話」，編輯位置選「彈窗」；同則訊息另提「使用者編輯風險前不需要讓本地先回答」，高危預設處置改 BLOCK 屬 ADR-0002 路由策略，另立 S 卡 `high-risk-default-block`（主人 @yue083139），不在本卡。
+1. 選「設定頁改左側分類欄＋右側單一分類內容：風險與出境（風險處置、出境名單）、模型（本機模型、自訂指示）、雲端（雲端供應商、供應商金鑰）、介面（介面、顯示）、資料（資料控制），預設第一類；非目前分類以 `hidden` 保留掛載」／代價是要點一下才看得到其他分類、既有設定頁測試須先切分類／可被「切換分類後先前分類未儲存的輸入消失」或「任一既有區塊不在任何分類」證偽。
+2. 選「對話與會話兩頁各加右側『對話設定』欄：供應商與模型選擇自輸入框上方移入；另放四項常用介面偏好（送出鍵、本地思考預設展開、收到回答自動捲到底、程式碼區塊自動換行），與設定頁共用 `hybrid-agent.ui-preferences` 同一鍵、不新增儲存鍵」／代價是兩處可改同一偏好／可被「側欄改送出鍵後設定頁仍顯示舊值」或「localStorage 出現新鍵」證偽。
+3. 選「本地回答的預設模型改取 `/v1/settings` 的 `classifier_model`（即 `make dev` 選定的分類模型），讀取失敗才回退 `qwen3:4b`；使用者已手改則不覆蓋」／代價是頁面載入多一次同源請求／可被「`classifier_model` 為 `qwen3:1.7b` 時預設仍送 `qwen3:4b`」證偽。
+4. 選「新增 `--group-bg`／`--group-border`（比 `--panel` 淺一階的分組面板）與 `--link`／`--link-visited`（降飽和、對面板對比 ≥4.5:1）兩組變數，深淺兩套各配一份並納入 `themeContrast.test.ts`」／代價是配色變數多四個／可被對比測試任一組合 <4.5 或「`App.css` 的 `a`／`a:visited` 規則未取 `var(--link)`／`var(--link-visited)`」證偽（jsdom 不套用瀏覽器預設樣式，計算色無從判定，改以樣式表解析）。
+5. 選「被擋訊息的風險編輯（`ReviewActions`：標記、依標記重送、三選一）移入彈窗：卡片只留帶標示的原文、等級與『編輯風險』按鈕；彈窗 `role="dialog"`、`aria-modal`，Esc／取消關閉並把焦點還給按鈕，送出後關閉」／代價是多點一下、`BlockReview.test.tsx` 須先開彈窗／可被「未開彈窗時卡片出現三選一按鈕」或「彈窗內送出的請求本體與改版前不同」證偽。
+矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-180～M-184（計畫新增）。
+
+## Why
+
+設定頁現有 11 個區塊直向堆疊（`apps/web/src/SettingsPage.tsx:253`「return <>」起），要找一項設定得一路捲動；對話頁的供應商與模型選擇擠在輸入框上方（`apps/web/src/App.tsx`「<div className="model-controls">」），常調的介面偏好要切到設定頁才能改。連結沒有配色（`App.css` 無 `a` 規則），來源清單的 `<a>`（`apps/web/src/ChatResult.tsx:47`）吃瀏覽器預設純藍，在深色底上刺眼。本地回答預設模型寫死 `qwen3:4b`（`App.tsx:23`、`Conversations.tsx:56`、`:139`），device-fit-classifier 合入後 `make dev` 在負責人筆電選 `qwen3:1.7b`，本地回答會另載 4b，重現卡頓。
+
+## 對標（知識時點：訓練知識，2026-12-09 未另查）
+
+- DaVinci Resolve 偏好設定：左側類別、右側分組框，每組有小標題；Inspector 為右側可收合屬性欄。取「左分類＋右分組框」「右側屬性欄」的結構，不取其深灰配色、分頁籤與字型。
+- VS Code 設定：左側目錄樹＋右側內容；ChatGPT／Claude 設定視窗：左側分頁。共通做法是一次只顯示一類。
+- 不採「左欄錨點捲動、全部區塊仍直向排列」：仍是長頁面，負責人要的是分欄。
+
+## What Changes
+
+- `SettingsPage`：外層改兩欄（`nav aria-label="設定分類"`＋內容）；分類按鈕沿用主選單的 `aria-pressed` 模式；每個既有區塊改包在 `.settings-group`（淺色分組面板）內；窄螢幕（≤760px）分類欄改為頂端橫列。
+- 新增 `apps/web/src/ConversationInspector.tsx`：`aside aria-label="對話設定"`，內含供應商／模型區（由 `App`、`Conversations` 傳入既有狀態與處理函式，邏輯不動）與四項偏好；窄螢幕（≤1000px）改疊在輸入框上方。
+- `App`、`Conversations`：版面改為內容＋右側欄（會話頁為會話列表＋內容＋右側欄）；本地預設模型改讀 `classifier_model`。
+- `App.css`：四個新變數、`.settings-layout`、`.settings-group`、`.inspector`、`a`／`a:visited` 規則。
+- `ChatResult`：有 `review` 時改顯示原文標示＋「編輯風險」按鈕，`ReviewActions` 包進新元件 `RiskDialog`（`apps/web/src/RiskDialog.tsx`）；`ReviewActions` 本身邏輯與請求不動。
+- 規格差異：`web-console` 新增「工作區側欄」「本地回答預設模型跟隨分類模型」「風險編輯彈窗」三條要求。契約差異：無。
+
+## Capabilities
+
+### New Capabilities
+無。
+
+### Modified Capabilities
+- `web-console`：新增三條要求；既有要求不改。
+
+## Impact
+
+`apps/web/src/{SettingsPage.tsx,App.tsx,Conversations.tsx,ConversationInspector.tsx,ChatResult.tsx,RiskDialog.tsx,App.css}`、對應測試與 `themeContrast.test.ts`、`eval/acceptance/matrix.yaml`。gateway、契約、出境路徑、風險口徑零改動；不新增 localStorage 鍵；無新依賴。
+
+## 有意不改
+
+- 設定頁各區塊內部邏輯、文案與請求不改，只改外框與位置。
+- 不做分類欄搜尋、不記住上次所選分類（重新整理回第一類）。
+- 會話頁既有左側會話列表與 `sidebarOpen` 偏好不改；右側欄不提供收合。
+- 已完成歷史輪次的懸停卡片改色（override-three-choices UI4）不移入彈窗：它是單一片段的小卡，不占閱讀版面。
+- 高危預設處置（LOCAL→BLOCK）不在本卡，見上。
