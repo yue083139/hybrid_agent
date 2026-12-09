@@ -29,7 +29,7 @@
   color-scheme: light;
 }
 /* workspace-sidebars 決策 6、7：表單間距三階；選單列高度供側欄 sticky 定位。 */
-:root { --space-1: .5rem; --space-2: .75rem; --space-3: 1.25rem; --nav-height: 3.75rem; }
+:root { --space-1: .5rem; --space-2: .75rem; --space-3: 1.25rem; --nav-height: 3.75rem; --shell-gutter: clamp(1rem, 1.5vw, 1.5rem); }
 :root[data-font-size="small"] { --message-font-size: .9rem; }
 :root[data-font-size="medium"] { --message-font-size: 1rem; }
 :root[data-font-size="large"] { --message-font-size: 1.15rem; }
@@ -44,7 +44,8 @@ textarea { resize: vertical; }
 label { display: block; }
 a { color: var(--link); }
 a:visited { color: var(--link-visited); }
-.app-shell { max-width: 1080px; margin: 0 auto; padding: 2rem 2.5rem 4rem; }
+/* 版面由兩側邊界往內排：側欄貼邊、中間吃下其餘寬度，不以固定寬度置中（edge-anchored-layout）。 */
+.app-shell { padding: 2rem var(--shell-gutter) 4rem; }
 header { border-bottom: 1px solid var(--border); padding-bottom: 1rem; }
 .brand { font-size: 1.4rem; font-weight: 650; letter-spacing: .02em; }
 .brand span { font-size: .75rem; font-weight: 400; color: var(--accent); margin-left: 1rem; border: 1px solid var(--pill-border); border-radius: 20px; padding: .25rem .6rem; }
@@ -97,7 +98,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .settings-layout { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: var(--space-3); align-items: start; }
 .settings-nav { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); }
 .settings-nav button { text-align: left; }
-.settings-content { min-width: 0; }
+.settings-content { min-width: 0; max-width: 60rem; }
 .settings-group { background: var(--group-bg); border-color: var(--group-border); padding: var(--space-3); margin: 0 0 var(--space-3); }
 .settings-group h2 { margin-top: 0; }
 .settings-group label, .inspector label { margin-block: var(--space-1); }
@@ -133,6 +134,8 @@ input[type="range"]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border-ra
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body inspector" "composer inspector"; column-gap: var(--space-3); align-items: start; }
 .workspace-body { grid-area: body; min-width: 0; }
 .workspace > .composer { grid-area: composer; min-width: 0; }
+/* 側欄貼邊後中間可能很寬，對話文字與輸入框設閱讀寬度上限並在兩側欄之間置中（edge-anchored-layout 決策 4）。 */
+.workspace-body, .workspace > .composer { width: 100%; max-width: 60rem; justify-self: center; }
 .inspector { grid-area: inspector; width: 18rem; margin: 1rem 0; padding: var(--space-2) var(--space-3); }
 .inspector[data-collapsed="true"], .history-sidebar[data-collapsed="true"] { width: 2.75rem; padding: var(--space-1) .25rem; }
 .inspector h3 { font-size: .9rem; color: var(--muted); margin: var(--space-3) 0 var(--space-1); }

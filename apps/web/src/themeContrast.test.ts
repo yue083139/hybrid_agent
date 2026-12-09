@@ -203,3 +203,32 @@ test("sticky 解析錯時會紅：只在頂層宣告 sticky 的側欄被抓出",
   expect(rules(topLevel(bad), /^\.inspector$/)).toMatch(/sticky/);
   expect(mediaBlocks(bad, "min-width: 1001px")).toEqual([]);
 });
+
+// edge-anchored-layout：外框撐滿視窗、側欄貼兩側邊距，不再以固定寬度置中（M-189）。
+test("外框不以固定最大寬度置中，左右邊距取 --shell-gutter；設定內容區靠左且有上限（M-189）", () => {
+  const top = topLevel(css);
+  const shell = rules(top, /^\.app-shell$/);
+  expect(shell).not.toBe("");
+  expect(shell).not.toMatch(/max-width/);
+  expect(shell).not.toMatch(/margin:\s*0\s+auto/);
+  expect(shell).toMatch(/padding[^;]*var\(--shell-gutter\)/);
+  expect(rules(top, /^:root$/)).toMatch(/--shell-gutter:\s*clamp\(/);
+  const content = rules(top, /^\.settings-content$/);
+  expect(content).toMatch(/max-width:\s*60rem/);
+  expect(content).not.toMatch(/margin[^;]*auto/);
+});
+
+test("中間對話區與輸入框設 60rem 閱讀上限並置中（M-189）", () => {
+  const top = topLevel(css);
+  for (const selector of [/^\.workspace-body$/, /^\.workspace > \.composer$/]) {
+    const body = rules(top, selector);
+    expect(body, String(selector)).toMatch(/max-width:\s*60rem/);
+    expect(body, String(selector)).toMatch(/justify-self:\s*center/);
+  }
+});
+
+test("外框解析錯時會紅：置中的舊外框被抓出", () => {
+  const old = ".app-shell { max-width: 1080px; margin: 0 auto; padding: 2rem 2.5rem 4rem; }";
+  expect(rules(topLevel(old), /^\.app-shell$/)).toMatch(/max-width/);
+  expect(rules(topLevel(old), /^\.app-shell$/)).not.toMatch(/var\(--shell-gutter\)/);
+});
