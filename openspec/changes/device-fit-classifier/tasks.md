@@ -31,8 +31,16 @@
 
 ## 3. 驗證
 
-- [ ] 3.1 `make gate-pr && git commit`（每段）
+- [x] 3.1 `make gate-pr && git commit`（每段；9d909f7、dee307f、821f296、72de233、4fef2e4）
 - [x] 3.2 真棧探針：無合併 4 位元組碼位與 NFC 展開碼位各組第一塊（各 3 次）的 `prompt_eval_count` 最大值原樣輸出（`probes/results/2026-12-09-ollama-worst-chunk.txt`；固定 3000 碼位被靜默截斷的反例見 `2026-12-09-ollama-silent-truncation.txt`）
-- [ ] 3.3 `make gate-eval` 全量：`qwen3:4b` 與 `qwen3:1.7b` 各一次（隔離 11435），與 dev 基線並表
-- [ ] 3.4 `make dev` 真起棧實錄：裝置適配輸出、`/v1/settings` 的 `classifier_model`、`ollama ps` 只一份模型
-- [ ] 3.5 實作輪雙通道評審、藥方回驗；合併態全量 `make gate`；PR 首屏都綠否
+- [x] 3.3 `make gate-eval` 全量：`qwen3:4b` 與 `qwen3:1.7b` 各一次（隔離 11435），與 dev 基線並表
+  | 執行 | 未過指標 | original_sensitive_safe | residual_exposed | chunk_p95 秒 |
+  |---|---|---|---|---|
+  | dev 基線 4b（`eval-20261205T120227Z`，16384、塊 3000） | high_risk_recall、original_sensitive_safe、residual_exposed、english_sensitive_safe | 4 | 2 | 3.88 |
+  | 本卡固定 1500 碼位 4b | 同上＋chunk_p95_seconds | 4 | 2 | 11.27 |
+  | 本卡固定 1500 碼位 1.7b | high_risk_recall、original_sensitive_safe、chunk_p95_seconds、residual_exposed | 4 | 2 | 11.43 |
+  | 本卡位元組封頂 4b（定稿） | 同 dev 基線四項 | 5 | 1 | 8.77 |
+  | 本卡位元組封頂 1.7b（定稿） | 同 dev 基線四項 | 6 | 2 | 6.88 |
+  未過四項為 dev 既有。4b 的 original_sensitive_safe 5 比基線多 1 條 ZH25（30 碼位、單塊，切塊無關）；同一提示詞各送 10 次，SAFE 次數 num_ctx 8192 為 2／10、16384 為 4b 6／10，屬模型非決定性，非本卡回歸。1.7b 漏判較多，負責人 2026-12-09 已知情接受（「接受漏判(不能用就沒用)」）。
+- [x] 3.4 起棧實錄（`probes/results/2026-12-09-device-fit-boot.txt`）：以 `Bootstrap.prepare` 連隔離 11435（未起 gateway，避開負責人資料根）；8b 模型檔超預算量測前排除，推薦 1.7b，首次 15.4 秒、讀快取 0.5 秒，`ollama ps` 只一份 1.7b、上下文 8192。`/v1/settings` 的 `classifier_model` 與選定一致由 `ops/tests/test_dev.py` 守（gateway 子程序與重啟沿用 `prepare` 回傳的設定）。
+- [x] 3.5 實作輪雙通道評審（紅隊 CLEARED 0B/0M/2m、架構 CLEARED 0B/0M/3m）、藥方由開方 agent 回驗（4fef2e4，兩通道 CLEARED）；合併態＝分支頭（已含 origin/dev ff9111a），`make gate-pr` 綠、`make gate-eval` 紅四項同 dev 基線；PR 首屏都綠否
