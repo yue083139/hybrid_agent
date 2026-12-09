@@ -1,3 +1,4 @@
+import { scrollPageToBottom } from './autoScroll';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError,errorText,jsonBody,parseModels,parseSettings,PROVIDERS,PROVIDER_NAMES,request,type Mark,type Override,type ProviderModel } from './api';
 import { parseConversation,parseConversationReply,parseConversations,type Conversation,type Summary,type Target } from './conversationApi';
@@ -16,7 +17,7 @@ export default function Conversations(){
  const [models,setModels]=useState<Record<string,ProviderModel[]>>({});
  const [draftMarks,setDraftMarks]=useState<Record<string,Mark[]>>({});const [marking,setMarking]=useState<Record<string,boolean>>({});
  const [open,setOpen]=useState(()=>loadPreferences().sidebarOpen);const [rename,setRename]=useState(false);const [name,setName]=useState('');const [deleting,setDeleting]=useState(false);
- const [preferences]=useUiPreferences();const turnsRef=useRef<HTMLDivElement>(null);
+ const [preferences]=useUiPreferences();
  const alive=useRef(true);const deleted=useRef(new Set<string>());const inflight=useRef(new Set<string>());
  const pendingIDs=useRef(new Set<string>());const versions=useRef<Record<string,number>>({});
  const retries=useRef<Record<string,{request_id:string;message:string;target:Target;marks?:Mark[];override?:Override}>>({});
@@ -92,7 +93,7 @@ export default function Conversations(){
   finally{inflight.current.delete(cid);if(alive.current)setBusy(previous=>({...previous,[cid]:false}));}
  }
  const lastTurn=current?.turns[current.turns.length-1];const turnKey=current?current.turns.length+':'+(lastTurn?.status??''):'';
- useEffect(()=>{if(preferences.autoScroll&&turnKey)turnsRef.current?.lastElementChild?.scrollIntoView?.({block:'end'});},[turnKey,preferences.autoScroll]);
+ useEffect(()=>{if(preferences.autoScroll&&turnKey)scrollPageToBottom();},[turnKey,preferences.autoScroll]);
  // 本機處理：以分類用的本地模型重送同一則（不帶覆寫），完成後把會話目標改回原雲端目標；改回失敗時停在本地（安全方向）。
  async function processLocally(message:string,marks:Mark[]){
   if(!current||!target)return;const cid=current.id;const back=target;
@@ -136,7 +137,7 @@ export default function Conversations(){
      <div className="actions"><h2>{current.title}</h2><button type="button" className="secondary" disabled={Boolean(current.pending_request_id)} onClick={()=>{setName(current.title);setRename(true);}}>改名會話</button><button type="button" className="secondary" onClick={()=>setDeleting(true)}>刪除會話</button></div>
      {rename&&<form onSubmit={e=>{e.preventDefault();void update({title:name});}}><label>會話名稱<input value={name} onChange={e=>setName(e.target.value)} maxLength={80} required/></label><button type="submit">儲存名稱</button><button type="button" onClick={()=>setRename(false)}>取消改名</button></form>}
      {deleting&&<div role="dialog" aria-modal="true" aria-label="刪除會話確認" className="panel"><p>刪除後不能續聊此會話。受管冷備份可能保留至下一次成功清理；已送出的生成不能撤回。</p><button type="button" onClick={()=>void remove()}>確認刪除</button><button type="button" onClick={()=>setDeleting(false)}>取消刪除</button></div>}
-     <div ref={turnsRef} className="conversation" aria-label="持久會話紀錄" aria-live="polite">
+     <div className="conversation" aria-label="持久會話紀錄" aria-live="polite">
       {current.turns.map((turn,index)=><article className="panel" key={turn.request_id}>
        {turn.result?<ChatResult message={turn.message} result={turn.result} review={index===current.turns.length-1&&turn.status==='completed'&&!current.pending_request_id?{judgedMarks:turn.marks,disabled:busy[selected]||!selectionReady,cloudBlocked:targetBlocked?DISABLED_HINT:undefined,unsentTurns:current.turns.slice(0,-1).filter(t=>t.status==='completed'&&(t.result?.route==='LOCAL'||t.result?.route==='BLOCK')).length,onResend:(marks,override)=>send(false,false,{message:turn.message,marks,override}),onLocal:()=>processLocally(turn.message,turn.marks)}:undefined} history={turn.status==='completed'&&!current.pending_request_id&&!(index===current.turns.length-1)?{marks:turn.revised_marks??turn.marks,onChange:marks=>void updateMarks(turn.request_id,marks)}:undefined}/>:<><p className="message">{turn.message}</p><p>{turn.status==='pending'?'正在處理，結果尚未確認保存。':turn.status==='unknown'?'生成結果未知，不會自動再送出。':'此輪未完成，未納入後續上下文。'}</p></>}
        {turn.context&&<p className="muted">本輪納入 {turn.context.included_turns} 輪；省略 {turn.context.omitted_turns} 個較舊輪次。</p>}

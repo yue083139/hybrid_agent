@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import Conversations from './Conversations';
+import { DEFAULT_PREFERENCES, savePreferences } from './uiPreferences';
 
 beforeEach(()=>vi.stubGlobal('fetch',vi.fn()));
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
@@ -133,4 +134,14 @@ test('收合會話欄：列表隱藏、展開鈕仍可見且不寫偏好',async(
  await userEvent.click(expand);
  expect(screen.getByRole('button',{name:'會話甲'})).toBeVisible();
  expect(spy).not.toHaveBeenCalled();
+});
+
+test.each([[true,true],[false,false]])('自動捲動＝%s 時會話更新後捲整頁到底',async(autoScroll,called)=>{
+ setup(); savePreferences({...DEFAULT_PREFERENCES,autoScroll});
+ const scroll=vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+ render(<Conversations/>);
+ await screen.findByLabelText('會話模型 ID');
+ await act(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(null))));
+ if(called)expect(scroll).toHaveBeenCalledWith(expect.objectContaining({top:document.documentElement.scrollHeight}));else expect(scroll).not.toHaveBeenCalled();
+ localStorage.clear();
 });

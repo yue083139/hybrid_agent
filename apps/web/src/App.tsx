@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { scrollPageToBottom } from "./autoScroll";
 import { errorText, jsonBody, parseChat, parseModels, parseSettings, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider, type Mark, type Override, type ProviderModel } from "./api";
 import { MARK_HINT, MarkEditor } from "./BlockReview";
 import ChatResult from "./ChatResult";
@@ -48,10 +49,9 @@ export default function App() {
     root.dataset.fontSize = preferences.fontSize;
     root.dataset.codeWrap = String(preferences.codeWrap);
   }, [theme, preferences.fontSize, preferences.codeWrap]);
-  const conversationRef = useRef<HTMLDivElement>(null);
   const settled = entries.filter((entry) => entry.result || entry.error).length;
   useEffect(() => {
-    if (preferences.autoScroll && settled > 0) conversationRef.current?.lastElementChild?.scrollIntoView?.({ block: "end" });
+    if (preferences.autoScroll && settled > 0) scrollPageToBottom();
   }, [settled, preferences.autoScroll]);
   const controls = useProviderControls(page === "chat");
   const providerEnabled = controls.enabled;
@@ -143,7 +143,7 @@ export default function App() {
         {page === "settings" ? <SettingsPage /> : page === "conversations" ? <Conversations /> : <div className="workspace">
           <div className="workspace-body">
           <p className="muted">對話只留在這個分頁，重新整理即清空。</p>
-          <div ref={conversationRef} className="conversation" aria-label="對話紀錄" aria-live="polite">
+          <div className="conversation" aria-label="對話紀錄" aria-live="polite">
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}
             {entries.map((entry, i) => <article className="panel" key={i} aria-label={`第 ${i + 1} 則訊息`}>
               <h2>你</h2>

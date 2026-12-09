@@ -105,15 +105,16 @@ test("未閉合圍欄與無圍欄回答維持純文字", () => {
 });
 
 test.each([[true, 1], [false, 0]])("自動捲動 %s 時收到回答後捲動", async (autoScroll, atLeast) => {
-  const scroll = vi.fn();
-  Element.prototype.scrollIntoView = scroll;
+  // 只捲最後一則卡片會讓輸入框留在視窗外（2026-12-09 真瀏覽器實測差 463px），須捲整頁到底。
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   savePreferences({ ...DEFAULT_PREFERENCES, autoScroll });
   await renderChat();
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), "你好");
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   await screen.findByText("合成正文");
-  if (atLeast) expect(scroll).toHaveBeenCalled(); else expect(scroll).not.toHaveBeenCalled();
-  delete (Element.prototype as Partial<Element>).scrollIntoView;
+  await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+  if (atLeast) expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ top: document.documentElement.scrollHeight })); else expect(scroll).not.toHaveBeenCalled();
+  scroll.mockRestore();
 });
 
 test.each([[false, true], [true, false]])("會話欄預設展開＝%s", async (sidebarOpen, hidden) => {
