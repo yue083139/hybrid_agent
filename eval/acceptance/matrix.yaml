@@ -680,3 +680,8 @@ rows:
     守門: 計畫新增（apps/web/src/RiskDialog.test.tsx；apps/web/src/BlockReview.test.tsx）
     狀態: uncovered
     卡: workspace-sidebars
+  - id: M-185
+    聲明: 勾選為滑動開關、單選為分段按鈕列，仍為原生 input 可鍵盤切換且有焦點框；開關兩態對軌道底色 ≥3:1；元件間距三階變數
+    守門: 計畫新增（apps/web/src/themeContrast.test.ts；apps/web/src/SettingsPage.test.tsx）
+    狀態: uncovered
+    卡: workspace-sidebars

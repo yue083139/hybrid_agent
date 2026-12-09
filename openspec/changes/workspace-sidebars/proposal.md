@@ -7,7 +7,8 @@
 3. 選「本地回答的預設模型改取 `/v1/settings` 的 `classifier_model`（即 `make dev` 選定的分類模型），讀取失敗才回退 `qwen3:4b`；使用者已手改則不覆蓋」／代價是頁面載入多一次同源請求／可被「`classifier_model` 為 `qwen3:1.7b` 時預設仍送 `qwen3:4b`」證偽。
 4. 選「新增 `--group-bg`／`--group-border`（比 `--panel` 淺一階的分組面板）與 `--link`／`--link-visited`（降飽和、對面板對比 ≥4.5:1）兩組變數，深淺兩套各配一份並納入 `themeContrast.test.ts`」／代價是配色變數多四個／可被對比測試任一組合 <4.5 或「`App.css` 的 `a`／`a:visited` 規則未取 `var(--link)`／`var(--link-visited)`」證偽（jsdom 不套用瀏覽器預設樣式，計算色無從判定，改以樣式表解析）。
 5. 選「被擋訊息的風險編輯（`ReviewActions`：標記、依標記重送、三選一）移入彈窗：卡片只留帶標示的原文、等級與『編輯風險』按鈕；彈窗 `role="dialog"`、`aria-modal`，Esc／取消關閉並把焦點還給按鈕，送出後關閉」／代價是多點一下、`BlockReview.test.tsx` 須先開彈窗／可被「未開彈窗時卡片出現三選一按鈕」或「彈窗內送出的請求本體與改版前不同」證偽。
-矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-180～M-184（計畫新增）。
+6. 選「勾選框改滑動開關、單選改分段按鈕列、滑桿改主題色軌道；一律保留原生 `<input type="checkbox|radio|range">`，只以 `appearance: none` 與相鄰元素重畫外觀；表單元件間距統一以 `--space-1`／`--space-2`／`--space-3`（0.5／0.75／1.25rem）三階」（負責人追加原話：「設定的勾選把圓點或方框改掉 去找好看的CHECKBLOCK 每個東西元件之間留一點排版空間」）／代價是自繪外觀要自己處理 focus 與停用狀態／可被「任一勾選或單選改成非 input 元素（失去鍵盤與讀屏語意、既有 `getByRole("checkbox"|"radio")` 測試轉紅）」或「開關開／關兩態與軌道底色對比 <3:1」證偽。
+矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-180～M-185（計畫新增）。
 
 ## Why
 
@@ -24,7 +25,7 @@
 - `SettingsPage`：外層改兩欄（`nav aria-label="設定分類"`＋內容）；分類按鈕沿用主選單的 `aria-pressed` 模式；每個既有區塊改包在 `.settings-group`（淺色分組面板）內；窄螢幕（≤760px）分類欄改為頂端橫列。
 - 新增 `apps/web/src/ConversationInspector.tsx`：`aside aria-label="對話設定"`，內含供應商／模型區（由 `App`、`Conversations` 傳入既有狀態與處理函式，邏輯不動）與四項偏好；窄螢幕（≤1000px）改疊在輸入框上方。
 - `App`、`Conversations`：版面改為內容＋右側欄（會話頁為會話列表＋內容＋右側欄）；本地預設模型改讀 `classifier_model`。
-- `App.css`：四個新變數、`.settings-layout`、`.settings-group`、`.inspector`、`a`／`a:visited` 規則。
+- `App.css`：四個新變數、`.settings-layout`、`.settings-group`、`.inspector`、`a`／`a:visited` 規則；`.switch`（勾選框）、`.segmented`（單選組）、`input[type=range]` 外觀與 `--switch-off`／`--switch-on`／`--switch-knob` 三變數；間距三階變數。勾選 6 處（SettingsPage 3、DataControls 2、CustomInstructions 1）、單選 2 組（風險處置、匯出模式）、滑桿 2 個（標示濃淡、顯卡預算比例）。
 - `ChatResult`：有 `review` 時改顯示原文標示＋「編輯風險」按鈕，`ReviewActions` 包進新元件 `RiskDialog`（`apps/web/src/RiskDialog.tsx`）；`ReviewActions` 本身邏輯與請求不動。
 - 規格差異：`web-console` 新增「工作區側欄」「本地回答預設模型跟隨分類模型」「風險編輯彈窗」三條要求。契約差異：無。
 

@@ -28,6 +28,14 @@
 - **WHEN** 使用者開彈窗並選「本機處理」
 - **THEN** 送出的請求本體 MUST 與改版前相同，彈窗 MUST 關閉
 
+### Requirement: 表單控制外觀與間距
+
+勾選 MUST 以滑動開關呈現、單選組 MUST 以分段按鈕列呈現，兩者 MUST 仍為原生 `input[type=checkbox]`／`input[type=radio]`，可用鍵盤切換且有可見焦點框；開關開、關兩態與軌道底色對比 MUST ≥3:1（非文字元件）；表單元件之間 MUST 以三階間距變數排版。
+
+#### Scenario: 開關保留語意
+- **WHEN** 讀屏或測試以 `getByRole("checkbox")` 查詢設定頁的「本地思考預設展開」
+- **THEN** MUST 取得該 input，切換後偏好隨之改變
+
 ### Requirement: 本地回答預設模型跟隨分類模型
 
 對話頁與會話頁選 Ollama（本地）時，預設模型 MUST 取 `/v1/settings` 的 `classifier_model`；讀取失敗才回退 `qwen3:4b`；使用者已手動修改模型 ID 時 MUST NOT 覆蓋。
