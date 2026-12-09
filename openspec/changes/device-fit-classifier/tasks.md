@@ -16,7 +16,7 @@
 - [x] 1.4 `ops/tests/test_device_fit.py`：design D4 證偽欄 (a)～(i)（M-174、M-175）
 - [x] 1.5 `ops/tests/test_dev.py:63` 預載斷言改 `"10m"`／8192；`OLLAMA_CONTEXT_LENGTH` 8192（M-171）
 - [x] 1.6 `services/gateway/tests/test_architecture.py`：`src/` 不含 `nvidia-smi`、`size_vram`、`"/api/ps"`；路由路徑不讀 `device-fit.json`（M-176）
-- [ ] 1.7 `services/gateway/tests/test_device_fit_setting.py`（M-177）；`apps/web/src/SettingsPage.test.tsx` 本機模型區（M-178）——契約批准後
+- [x] 1.7 `services/gateway/tests/test_device_fit_setting.py`（M-177）；`apps/web/src/SettingsPage.test.tsx` 本機模型區（M-178）——契約批准後
 
 ## 2. 實作
 
@@ -25,9 +25,9 @@
 - [x] 2.3 `ops/device_fit.py`：顯卡讀取、候選 GGUF 檢查、量測、快取（只存量測值）、推薦
 - [x] 2.4 `ops/dev.py`：順序重排、`local_gguf()` 抽出共用、`model_copy` 單一設定、`development_env` 帶模型、`OLLAMA_CONTEXT_LENGTH` 8192、預載 `"10m"`／8192、讀比例檔
 - [x] 2.5 文件：`docs/workflow.md:63`、`README.md` 起棧段
-- [ ] 2.6 `contracts/openapi.yaml`：依 `contract-delta.md`（批准後）
-- [ ] 2.7 gateway `device_fit_setting.py`＋`/v1/device-fit` 路由（批准後）
-- [ ] 2.8 `apps/web`：`api.ts` 解析、`SettingsPage.tsx` 本機模型區（批准後）
+- [x] 2.6 `contracts/openapi.yaml`：依 `contract-delta.md`（批准後）
+- [x] 2.7 gateway `device_fit_setting.py`＋`/v1/device-fit` 路由（批准後）
+- [x] 2.8 `apps/web`：`api.ts` 解析、`SettingsPage.tsx` 本機模型區（批准後）
 
 ## 3. 驗證
 

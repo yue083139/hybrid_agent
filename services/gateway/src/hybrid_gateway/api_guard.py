@@ -48,6 +48,7 @@ async def validation_no_echo(request, exc: RequestValidationError):
         "api_key",
         "high_risk_action",
         "enabled",
+        "vram_budget_ratio",
     }
     detail = []
     for error in exc.errors():

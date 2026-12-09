@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { errorText, jsonBody, parseConnection, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type KeyStatus, type ProviderControls, type Rule, type Settings } from "./api";
+import { errorText, jsonBody, parseConnection, parseDeviceFit, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type DeviceFit, type KeyStatus, type ProviderControls, type Rule, type Settings } from "./api";
 import CustomInstructionsSection from "./CustomInstructions";
 import DataControls from "./DataControls";
 import { LIST_NAMES } from "./HighlightCard";
@@ -193,6 +193,46 @@ function RiskActionForm({ settings, onSaved }: { settings: Settings; onSaved: (s
   </>;
 }
 
+// 畫面一律以伺服器回應為準：儲存失敗時滑桿回到伺服器值，不樂觀更新（device-fit-classifier D6）。
+function LocalModelSection({ settings }: { settings: Settings | null }) {
+  const [server, setServer] = useState<DeviceFit | null>(null);
+  const [percent, setPercent] = useState(40);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void request("/v1/device-fit").then(parseDeviceFit).then((fit) => { if (active) { setServer(fit); setPercent(Math.round(fit.vram_budget_ratio * 100)); setError(""); } }).catch((e: unknown) => { if (active) setError(errorText(e)); });
+    return () => { active = false; };
+  }, [reload]);
+  async function save() {
+    if (busy || !server) return;
+    setBusy(true); setMessage(""); setError("");
+    try {
+      const saved = parseDeviceFit(await request("/v1/device-fit", jsonBody("PUT", { vram_budget_ratio: percent / 100 })));
+      setServer(saved); setPercent(Math.round(saved.vram_budget_ratio * 100)); setMessage("下次 make dev 起服務時生效");
+    } catch (e) { setPercent(Math.round(server.vram_budget_ratio * 100)); setError(errorText(e)); }
+    finally { setBusy(false); }
+  }
+  return <section className="panel" aria-label="本機模型">
+    <h2>本機模型</h2>
+    {settings && <dl><dt>分類模型</dt><dd>{settings.classifier_model}</dd></dl>}
+    <p className="muted">make dev 起服務前會量測本機已安裝的分類模型，推薦能完全放進顯卡且不超過下列比例的模型；較小的模型較快，但準確度可能較低。</p>
+    {!server && !error && <p role="status">正在讀取顯卡預算比例…</p>}
+    {server && <fieldset disabled={busy}>
+      <label>顯卡預算比例 <output>{percent}%</output>
+        <input type="range" min={10} max={90} step={5} value={percent} aria-label="顯卡預算比例"
+          onChange={(e) => { setPercent(Number(e.target.value)); setMessage(""); }} />
+      </label>
+      {server.source === "FALLBACK" && !error && <p className="muted">設定檔無法讀取，暫以 40% 推薦；重新儲存即可恢復。</p>}
+      <button type="button" disabled={busy} onClick={() => void save()}>儲存顯卡預算比例</button>
+    </fieldset>}
+    {message && <p role="status">{message}</p>}
+    {error && <><p role="alert">{error}</p>{!server && <button type="button" className="secondary" onClick={() => setReload((n) => n + 1)}>重新讀取顯卡預算比例</button>}</>}
+  </section>;
+}
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [keys, setKeys] = useState<KeyStatus[] | null>(null);
@@ -214,10 +254,10 @@ export default function SettingsPage() {
     <section className="panel" aria-label="風險處置">
       <h2>風險處置</h2>
       {settings && <RiskActionForm settings={settings} onSaved={setSettings} />}
-      {settings && <dl><dt>分類模型</dt><dd>{settings.classifier_model}</dd></dl>}
       {!settings && !settingsError && <p role="status">正在載入設定…</p>}
       {settingsError && <><p role="alert">{settingsError}</p><button type="button" onClick={() => setReloadSettings((n) => n + 1)}>重新載入設定</button></>}
     </section>
+    <LocalModelSection settings={settings} />
     <InterfaceSection />
     <ProviderControlsSection />
     <section aria-label="供應商金鑰">

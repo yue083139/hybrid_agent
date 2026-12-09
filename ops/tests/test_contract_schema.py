@@ -573,7 +573,8 @@ def test_custom_instructions_contract(schema, instance, ok):
 
 
 def test_custom_instructions_paths_present():
-    assert DOC["info"]["version"] == "0.9.0"
+    # 後續卡依序升版（device-fit-classifier 升 0.10.0 時由 == 改 >=）。
+    assert tuple(int(x) for x in DOC["info"]["version"].split(".")) >= (0, 9, 0)
     item = DOC["paths"]["/v1/custom-instructions"]
     assert set(item) == {"get", "put", "delete"}
     assert set(item["put"]["responses"]) == {"200", "403", "415", "422", "503"}
@@ -581,3 +582,39 @@ def test_custom_instructions_paths_present():
     # 協調者裁：升版備份不經任何 HTTP 端點揭露。
     assert not [path for path in DOC["paths"] if "backup" in path]
     assert "VaultBackupList" not in DOC["components"]["schemas"]
+
+
+# device-fit-classifier（v0.10.0）：顯卡預算比例端點；只影響下次 make dev 的推薦。
+# 契約以 multipleOf: 0.05 表達步距；浮點驗證器對 0.15／0.3／0.6 等值會誤判（見 PR followup），
+# 此處正例只取浮點下可精確判定的格點，避免把驗證器誤差當成契約語意。
+@pytest.mark.parametrize(
+    ("schema", "instance", "ok"),
+    [
+        ("DeviceFit", {"vram_budget_ratio": 0.4, "source": "DEFAULT"}, True),
+        ("DeviceFit", {"vram_budget_ratio": 0.5, "source": "RUNTIME"}, True),
+        ("DeviceFit", {"vram_budget_ratio": 0.1, "source": "FALLBACK"}, True),
+        ("DeviceFit", {"vram_budget_ratio": 0.9, "source": "RUNTIME"}, True),
+        ("DeviceFit", {"vram_budget_ratio": 0.95, "source": "RUNTIME"}, False),
+        ("DeviceFit", {"vram_budget_ratio": 0.05, "source": "RUNTIME"}, False),
+        ("DeviceFit", {"vram_budget_ratio": 0.33, "source": "RUNTIME"}, False),
+        ("DeviceFit", {"vram_budget_ratio": "0.5", "source": "RUNTIME"}, False),
+        ("DeviceFit", {"vram_budget_ratio": 0.5, "source": "ENV"}, False),
+        ("DeviceFit", {"vram_budget_ratio": 0.5}, False),
+        ("DeviceFit", {"vram_budget_ratio": 0.5, "source": "RUNTIME", "model": "qwen3:4b"}, False),
+        ("DeviceFitUpdate", {"vram_budget_ratio": 0.5}, True),
+        ("DeviceFitUpdate", {"vram_budget_ratio": 0.95}, False),
+        ("DeviceFitUpdate", {"vram_budget_ratio": 0.5, "source": "RUNTIME"}, False),
+        ("DeviceFitUpdate", {}, False),
+    ],
+)
+def test_device_fit_contract(schema, instance, ok):
+    assert valid(schema, instance) is ok
+
+
+def test_device_fit_paths_present():
+    assert DOC["info"]["version"] == "0.10.0"
+    item = DOC["paths"]["/v1/device-fit"]
+    assert set(item) == {"get", "put"}
+    assert set(item["get"]["responses"]) == {"200", "403"}
+    assert set(item["put"]["responses"]) == {"200", "403", "415", "422", "503"}
+    assert item["get"]["responses"]["200"]["headers"]["Cache-Control"]["schema"]["const"] == "no-store"

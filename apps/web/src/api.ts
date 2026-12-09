@@ -61,6 +61,9 @@ export interface ProviderModel {
   default_reasoning_effort: ReasoningEffort | null;
 }
 export interface ProviderModels { provider: CloudProvider; models: ProviderModel[] }
+// device-fit-classifier：欄位照 contracts/openapi.yaml DeviceFit；只影響下次 make dev 的模型推薦。
+export const DEVICE_FIT_SOURCES = ["DEFAULT", "RUNTIME", "FALLBACK"] as const;
+export interface DeviceFit { vram_budget_ratio: number; source: typeof DEVICE_FIT_SOURCES[number] }
 // provider-controls：欄位照 contracts/openapi.yaml ProviderControls。
 export interface ProviderControls { web_search: boolean; providers: Record<CloudProvider, boolean> }
 
@@ -228,6 +231,17 @@ export function parseProviderControls(value: unknown): ProviderControls {
   if (Object.keys(v).sort().join() !== "providers,web_search" || typeof v.web_search !== "boolean") throw invalid();
   if (Object.keys(providers).sort().join() !== [...PROVIDERS].sort().join() || PROVIDERS.some((p) => typeof providers[p] !== "boolean")) throw invalid();
   return { web_search: v.web_search, providers: { openai: providers.openai as boolean, gemini: providers.gemini as boolean, anthropic: providers.anthropic as boolean } };
+}
+
+// 以整數步數比對 0.05 格點，避開浮點 multipleOf 的誤差；回傳值為格點上的精確值。
+export function parseDeviceFit(value: unknown): DeviceFit {
+  const v = object(value);
+  if (Object.keys(v).sort().join() !== "source,vram_budget_ratio") throw invalid();
+  const ratio = v.vram_budget_ratio;
+  if (typeof ratio !== "number" || !Number.isFinite(ratio)) throw invalid();
+  const steps = Math.round(ratio * 20);
+  if (Math.abs(ratio * 20 - steps) > 1e-9 || steps < 2 || steps > 18) throw invalid();
+  return { vram_budget_ratio: steps / 20, source: member(v.source, DEVICE_FIT_SOURCES) };
 }
 
 export function parseConnection(value: unknown, expected?: CloudProvider): void {
