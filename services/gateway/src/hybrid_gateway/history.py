@@ -307,7 +307,17 @@ class ConversationStore:
         turn.context = context
         e.reservation = None
         e.conversation.pending_request_id = None
-        await self.save(e, old)
+        try:
+            await self.save(e, old)
+        except HistoryError as error:
+            # 此處 HISTORY_LIMIT 只來自加密前長度檢查或 update 腳本內 SET 遇 OOM，兩者確定未寫入才可標失敗；
+            # 其他錯誤寫入結果不確定，留給租約到期轉 REQUEST_OUTCOME_UNKNOWN（design D2）。
+            if error.code == "HISTORY_LIMIT":
+                try:
+                    await self.fail(cid, token, "HISTORY_LIMIT")
+                except HistoryError:
+                    pass
+            raise
         return Work(e.conversation, turn)
 
     async def fail(self, cid, token, code):

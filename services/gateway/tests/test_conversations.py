@@ -225,12 +225,16 @@ def test_turn_and_byte_limits_reject_without_mutating_ciphertext():
         fresh = await store.create(TARGET)
         work = await store.reserve(fresh.id, body())
         await store.start(fresh.id, work.token)
-        before = dict(store.backend.values)
         large = answer()
         large.answer = "a" * (2 * 1024 * 1024)
         with pytest.raises(HistoryError, match="HISTORY_LIMIT"):
             await store.complete(fresh.id, work.token, large, usage())
-        assert store.backend.values == before
+        # 超量結果不得寫入；確定未寫入時該輪即收尾為失敗（conversation-limit-release D1）。
+        stored = await store.get(fresh.id)
+        assert stored.pending_request_id is None
+        turn = stored.turns[-1]
+        assert (turn.status, turn.error_code, turn.result) == ("failed", "HISTORY_LIMIT", None)
+        assert all(len(value) < 1024 * 1024 for value in store.backend.values.values())
 
     run(scenario())
 
