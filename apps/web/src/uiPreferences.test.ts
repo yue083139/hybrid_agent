@@ -7,7 +7,7 @@ afterEach(() => vi.restoreAllMocks());
 
 test("預設值等於現況", () => {
   expect(DEFAULT_PREFERENCES).toEqual({
-    thinkingOpen: false, theme: "dark", fontSize: "medium", sendKey: "ctrl-enter",
+    thinkingOpen: false, theme: "light", fontSize: "medium", sendKey: "ctrl-enter",
     autoScroll: false, codeWrap: true, sidebarOpen: true, inspectorOpen: true,
   });
   expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);

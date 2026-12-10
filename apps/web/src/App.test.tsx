@@ -18,6 +18,15 @@ test("主選單依序為會話、臨時對話、設定，進站預設會話，�
   expect(screen.getByRole("button", { name: "設定" })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("品牌併入頂部選單列，無獨立頁首列（unified-soft-ui 決策 4，M-194）", () => {
+  const { container } = render(<App />);
+  const menu = screen.getByRole("navigation", { name: "主選單" });
+  expect(menu).toHaveTextContent("hybrid_agent");
+  expect(menu).toHaveTextContent("本機優先");
+  expect(container.querySelector("header")).toBeNull();
+  expect(container.querySelector(".backdrop")).toHaveAttribute("aria-hidden", "true");
+});
+
 const key = "sk-" + "0".repeat(24);
 const settings = { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:14b" };
 const keys = { keys: ["openai", "gemini", "anthropic"].map((provider) => ({ provider, configured: false, last4: null, updated_at: null })) };
