@@ -12,5 +12,5 @@
 
 ## 3. 驗證
 - [x] 3.1 `make gate-pr`（rc=0；openspec 提示 MODIFIED「介面偏好」須待 settings-preferences 先歸檔，列 followup）
-- [ ] 3.2 實作輪對抗通道評審
+- [x] 3.2 實作輪對抗通道評審（NOT CLEARED 0B/1M/0m：窄螢幕選單列溢出；已落藥方＋驗收，360px 實錄 scrollW=360 navH=60）
 - [x] 3.3 真瀏覽器截圖：淺色、深色各三頁；風險編輯彈窗蓋滿視窗且壓在選單列上；正式建置首格無深色閃爍（以樣式表預設淺色保證；無頭 Chrome 1440×900 實錄：兩主題彈窗矩形 0,0,1440,900、選單列座標上最上層元素為 `risk-dialog-backdrop`）

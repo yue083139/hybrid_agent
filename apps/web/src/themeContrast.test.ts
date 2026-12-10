@@ -350,3 +350,11 @@ test("定位基準檢查錯時會紅：卡片加毛玻璃被抓出", () => {
   expect(containing(".panel { backdrop-filter: blur(8px); } .a::before { transform: none; } .main-nav { backdrop-filter: blur(1px); }")).toEqual([".panel"]);
   expect(containing(".x { transition: transform .2s; }")).toEqual([]);
 });
+
+test("窄螢幕選單列只留字標、分頁鈕不折行（實作輪評審 M1）", () => {
+  const narrow = mediaBlocks(css, "max-width: 760px").join("}");
+  expect(rules(narrow, /^\.brand-name$/)).toMatch(/display:\s*none/);
+  expect(rules(narrow, /^\.brand-pill$/)).toMatch(/display:\s*none/);
+  expect(rules(narrow, /^\.main-nav button$/)).toMatch(/white-space:\s*nowrap/);
+  expect(rules("@media (max-width: 760px) { .brand-pill { color: red; } }", /^\.brand-name$/)).toBe("");
+});

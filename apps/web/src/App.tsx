@@ -133,7 +133,7 @@ export default function App() {
       <div className="backdrop" aria-hidden="true" />
       {/* 品牌併入 sticky 玻璃選單列，不另設頁首列（unified-soft-ui 決策 4）。 */}
       <nav className="main-nav" aria-label="主選單">
-        <span className="brand"><span className="brand-mark" aria-hidden="true">H</span>hybrid_agent<span className="brand-pill">本機優先</span></span>
+        <span className="brand"><span className="brand-mark" aria-hidden="true">H</span><span className="brand-name">hybrid_agent</span><span className="brand-pill">本機優先</span></span>
         {PAGES.map((p) => (
           <button key={p.id} type="button" aria-pressed={page === p.id} onClick={() => { if (p.id !== page && p.id === "chat") { setModels(null); setModelError(""); setCloudModel(""); } setPage(p.id); }}>
             {p.label}

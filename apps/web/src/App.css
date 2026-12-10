@@ -111,6 +111,8 @@ legend { padding: 0 .4rem; font-weight: 600; }
 dl { display: grid; grid-template-columns: 8rem 1fr; }
 dd { margin: 0; overflow-wrap: anywhere; }
 .preference-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: .75rem; }
+/* 窄螢幕選單列只留字標，免溢出與列高超過 --nav-height（實作輪評審 M1）。 */
+@media (max-width: 760px) { .brand-name, .brand-pill { display: none; } .main-nav { padding-inline: .5rem; gap: .25rem; } .main-nav button { padding-inline: .75rem; white-space: nowrap; } }
 @media (max-width: 760px) { .app-shell { padding: 1rem; } .keys-grid, .model-controls, .preference-grid { grid-template-columns: 1fr; } }
 
 /* workspace-sidebars 決策 1、4：設定分類欄＋淺一階分組面板。 */
