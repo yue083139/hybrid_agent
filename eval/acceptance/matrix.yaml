@@ -721,7 +721,7 @@ rows:
     狀態: uncovered
     卡: local-model-picker
   - id: M-196
-    聲明: 本機模型清單不是放行依據；清單外遠端模型 ID 送出時雲端轉接器 0 次
+    聲明: 本機模型清單不是放行依據；清單外遠端模型 ID 送出時本機 Ollama /api/chat 0 次且路由 BLOCK
     守門: 計畫新增 services/gateway/tests/test_local_models.py；既有 services/gateway/tests/test_ollama_local_boundary.py
     狀態: uncovered
     卡: local-model-picker

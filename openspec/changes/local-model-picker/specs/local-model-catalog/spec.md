@@ -14,4 +14,4 @@ gateway SHALL 提供 `GET /v1/local-models`，回傳本機 Ollama 已安裝且�
 
 #### Scenario: 清單外的遠端模型仍被擋
 - **WHEN** 使用者以不在清單內的遠端模型 ID 送出本機目標訊息
-- **THEN** 雲端轉接器呼叫次數 MUST 為 0
+- **THEN** 本機 Ollama 的 `/api/chat` MUST NOT 被呼叫，該則路由 MUST 為 `BLOCK`

@@ -2,12 +2,13 @@
 
 ## 0. 前置
 - [x] 0.1 提案期探針 `probes/ollama_local_models_probe.py`（輸出 `probes/results/2026-12-11-ollama-local-models.txt`）
-- [ ] 0.2 提案輪雙通道評審（紅隊＋架構）
+- [x] 0.2 提案輪雙通道評審（紅隊＋架構），v0.2 返修已落
+- [ ] 0.2a 開方 agent 回驗 v0.2
 - [ ] 0.3 負責人批准 `contract-delta.md`
 
 ## 1. 先寫驗收
 - [ ] 1.1 `services/gateway/tests/test_local_models.py`：四條篩選各一負例、雲端未停用 503 且未呼叫 `/api/tags`、單一 `/api/show` 失敗只剔除該項、不呼叫 `/api/generate`／`/api/chat`／`/api/pull`、回應通過契約 schema（M-195）
-- [ ] 1.2 同檔：清單外遠端 `target.model` 送出 ⇒ 雲端轉接器 0 次；`_call` 改用共用判斷式後 `test_ollama_local_boundary.py` 不改仍綠（M-196）
+- [ ] 1.2 同檔：清單外遠端 `target.model` 送出 ⇒ 假 Ollama `/api/chat` 0 次、`route` BLOCK、`reason_code` LOCAL_UNAVAILABLE，附變異實錄（`is_local_model` 恆真 ⇒ 轉紅）；`_call` 改用共用判斷式後 `test_ollama_local_boundary.py` 不改仍綠（M-196）
 - [ ] 1.3 `apps/web/src/LocalModels.test.tsx`：兩頁下拉選項、目前值不在清單、讀取失敗狀態、無文字框、web 原始碼不含 `11434`／`api/tags`（M-197）
 
 ## 2. 實作
