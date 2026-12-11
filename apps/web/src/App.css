@@ -70,7 +70,12 @@ a:visited { color: var(--link-visited); }
 .settings-nav button { border-color: transparent; }
 .main-nav button:hover:not(:disabled), .settings-nav button:hover:not(:disabled), .secondary:hover:not(:disabled) { background: var(--nav-on-bg); }
 .main-nav button[aria-pressed="true"], .settings-nav button[aria-pressed="true"] { background: var(--nav-on-bg); border-color: transparent; color: var(--text); font-weight: 600; }
-h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: .01em; margin: 1.75rem 0 1rem; }
+h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: .01em; margin: 0; }
+/* 頁標題與說明一組靠左上（unified-soft-ui 決策 5）。 */
+.page-head { margin: 1.75rem 0 1.25rem; }
+.page-head p { margin: .25rem 0 0; }
+/* 錯誤訊息後接的重試鈕與文字保持間距。 */
+.alert-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--button-gap); }
 h2 { font-size: 1rem; font-weight: 600; }
 .panel, .key-card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 1.5rem; margin: 1.25rem 0; }
 .empty-state { padding: 3rem 1rem; text-align: center; color: var(--muted); }
@@ -104,6 +109,9 @@ mark { background: var(--hl-mask-bg); color: var(--hl-mask-fg); border-radius: 3
 .key-card { min-width: 0; margin: 0; }
 legend { padding: 0 .4rem; font-weight: 600; }
 .key-card .actions { flex-wrap: wrap; }
+/* 輸入框下方：說明文字靠左，兩顆送出鈕成組靠右。 */
+.composer .actions { justify-content: flex-end; flex-wrap: wrap; }
+.composer .actions > :first-child { margin-right: auto; }
 /* 彈窗內四顆處置鈕：擠不下就換行，不把字擠成兩行（unified-soft-ui 決策 5）。 */
 .review-actions { flex-wrap: wrap; justify-content: flex-start; }
 .review-actions button { white-space: nowrap; }
@@ -188,8 +196,13 @@ input[type="range"]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border-ra
 @media (min-width: 701px) {
  .history-sidebar { position: sticky; top: calc(var(--nav-height) + var(--space-2)); max-height: calc(100vh - var(--nav-height) - 2 * var(--space-2)); overflow-y: auto; }
 }
+.history-sidebar .rail-head { justify-content: space-between; }
+.history-new { width: 100%; margin-top: var(--space-2); }
+/* 會話標題靠左、改名與刪除靠右成組，不平均攤開。 */
+.conversation-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--button-gap); margin: 1rem 0; }
+.conversation-head h2 { margin: 0 auto 0 0; font-size: 1.25rem; overflow-wrap: anywhere; }
 .history-item { width: 100%; margin-top: .75rem; text-align: left; overflow-wrap: anywhere; }
-.history-item[aria-pressed="true"] { background: var(--nav-on-bg); color: var(--text); font-weight: 600; outline: 2px solid var(--accent); }
+.history-item[aria-pressed="true"] { background: var(--nav-on-bg); color: var(--text); font-weight: 600; border-color: var(--accent); }
 .history-content { min-width: 0; }
 @media (max-width: 700px) {
  .history-layout { display: block; }

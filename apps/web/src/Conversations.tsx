@@ -114,27 +114,26 @@ export default function Conversations(){
  }
  const selectionReady=target&&(target.provider==='ollama'?Boolean(target.model):Boolean(options?.some(item=>item.id===target.model)));
  return <section className="history-page">
-  <p className="muted">會話加密保存在本機。重開可續聊；最近完整輪次會在每次送出前重新判定。</p>
-  {globalError&&<p role="alert">{globalError}<button type="button" onClick={()=>{setGlobalError('');void refresh().catch(e=>setGlobalError(errorText(e)));}}>重新載入會話</button></p>}
+  {globalError&&<p role="alert" className="alert-row">{globalError}<button type="button" onClick={()=>{setGlobalError('');void refresh().catch(e=>setGlobalError(errorText(e)));}}>重新載入會話</button></p>}
   <div className="history-layout">
    {/* 收合只改本分頁狀態不寫偏好；初值依 sidebarOpen（workspace-sidebars 決策 9）。 */}
    <aside className="history-sidebar panel" aria-label="會話列表" data-collapsed={!open}>
-    <div className="rail-head"><button type="button" className="secondary rail-toggle" aria-expanded={open} aria-controls="history-sidebar" aria-label={open?'收合會話欄':'展開會話欄'} onClick={()=>setOpen(value=>!value)}>{open?'‹':'›'}</button></div>
+    <div className="rail-head">{open&&<h2>會話列表</h2>}<button type="button" className="secondary rail-toggle" aria-expanded={open} aria-controls="history-sidebar" aria-label={open?'收合會話欄':'展開會話欄'} onClick={()=>setOpen(value=>!value)}>{open?'‹':'›'}</button></div>
     <div id="history-sidebar" hidden={!open}>
-     <button type="button" disabled={!classifier.ready} onClick={()=>void create()}>新增會話</button>
+     <button type="button" className="history-new" disabled={!classifier.ready} onClick={()=>void create()}>新增會話</button>
      {rows.map(row=><button className="history-item secondary" type="button" aria-pressed={selected===row.id} key={row.id} onClick={()=>{setSelected(row.id);setRename(false);setDeleting(false);}}>{row.title}</button>)}
      {rows.length===0&&<p>尚無保存的會話。</p>}
     </div>
    </aside>
    <div className="history-content workspace">
     <div className="workspace-body">
-    {!selected&&<p>新增或選取會話開始。</p>}
+    {!selected&&<div className="empty-state"><h2>新增或選取會話開始</h2><p>從左側新增會話，或選一則已保存的會話繼續聊。</p></div>}
     {selected&&!current&&<p role="status">正在讀取會話…</p>}
     {errors[selected]&&<p role="alert">{errors[selected]}</p>}
     {controls.failed&&<p role="alert">{UNAVAILABLE_HINT}</p>}
     {targetBlocked&&controls.controls&&!controls.failed&&<p role="alert">{DISABLED_HINT}</p>}
     {current&&target&&<>
-     <div className="actions"><h2>{current.title}</h2><button type="button" className="secondary" disabled={Boolean(current.pending_request_id)} onClick={()=>{setName(current.title);setRename(true);}}>改名會話</button><button type="button" className="secondary" onClick={()=>setDeleting(true)}>刪除會話</button></div>
+     <div className="conversation-head"><h2>{current.title}</h2><button type="button" className="secondary" disabled={Boolean(current.pending_request_id)} onClick={()=>{setName(current.title);setRename(true);}}>改名會話</button><button type="button" className="secondary" onClick={()=>setDeleting(true)}>刪除會話</button></div>
      {rename&&<form onSubmit={e=>{e.preventDefault();void update({title:name});}}><label>會話名稱<input value={name} onChange={e=>setName(e.target.value)} maxLength={80} required/></label><button type="submit">儲存名稱</button><button type="button" onClick={()=>setRename(false)}>取消改名</button></form>}
      {deleting&&<div role="dialog" aria-modal="true" aria-label="刪除會話確認" className="panel"><p>刪除後不能續聊此會話。受管冷備份可能保留至下一次成功清理；已送出的生成不能撤回。</p><button type="button" onClick={()=>void remove()}>確認刪除</button><button type="button" onClick={()=>setDeleting(false)}>取消刪除</button></div>}
      <div className="conversation" aria-label="持久會話紀錄" aria-live="polite">
@@ -158,9 +157,9 @@ export default function Conversations(){
     {current&&target&&<form id="conversation-composer" className="composer panel" onSubmit={e=>{e.preventDefault();void send();}}>
       <label>會話訊息<textarea rows={4} value={drafts[selected]??''} maxLength={22000} required disabled={busy[selected]||Boolean(current.pending_request_id)} onKeyDown={e=>submitOnKey(e,preferences.sendKey)} onChange={e=>{setDrafts(previous=>({...previous,[selected]:e.target.value}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}/></label>
       {marking[selected]&&drafts[selected]&&<div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={drafts[selected]} highlights={[]} spans={[]} marks={draftMarks[selected]??[]} onChange={marks=>setDraftMarks(previous=>({...previous,[selected]:marks}))}/></div>}
-      <button type="button" className="secondary" aria-pressed={Boolean(marking[selected])} disabled={busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'')} onClick={()=>{setMarking(previous=>({...previous,[selected]:!previous[selected]}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}>標記後送出</button>
       {Array.from(drafts[selected]??'').length>11000&&<p role="alert">訊息超過 11,000 碼位，請縮短後送出。</p>}
-      <button type="submit" disabled={!selectionReady||targetBlocked||busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'').trim()||Array.from(drafts[selected]??'').length>11000}>送出會話訊息</button>
+      <div className="actions"><span/><button type="button" className="secondary" aria-pressed={Boolean(marking[selected])} disabled={busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'')} onClick={()=>{setMarking(previous=>({...previous,[selected]:!previous[selected]}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}>標記後送出</button>
+      <button type="submit" disabled={!selectionReady||targetBlocked||busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'').trim()||Array.from(drafts[selected]??'').length>11000}>送出會話訊息</button></div>
       <p className="muted target-summary">目前目標：{target.provider==='ollama'?`Ollama（本地）・${target.model}`:`${PROVIDER_NAMES[target.provider]}・${target.model||'尚未選擇模型'}`}</p>
      </form>}
    </div>

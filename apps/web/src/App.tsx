@@ -15,9 +15,10 @@ import "./App.css";
 type Page = "chat" | "settings" | "conversations";
 
 // 進站預設第一頁；頁面識別字 chat 不隨顯示名稱改（workspace-sidebars 決策 8）。
-const PAGES: { id: Page; label: string }[] = [
-  { id: "conversations", label: "會話" },
-  { id: "chat", label: "臨時對話" },
+// 頁標題與說明一起放左上角（unified-soft-ui 決策 5）。
+const PAGES: { id: Page; label: string; hint?: string }[] = [
+  { id: "conversations", label: "會話", hint: "會話加密保存在本機。重開可續聊；最近完整輪次會在每次送出前重新判定。" },
+  { id: "chat", label: "臨時對話", hint: "對話只留在這個分頁，重新整理即清空。" },
   { id: "settings", label: "設定" },
 ];
 
@@ -141,10 +142,9 @@ export default function App() {
         ))}
       </nav>
       <main>
-        <h1>{PAGES.find((p) => p.id === page)!.label}</h1>
+        <div className="page-head"><h1>{PAGES.find((p) => p.id === page)!.label}</h1>{PAGES.find((p) => p.id === page)!.hint && <p className="muted">{PAGES.find((p) => p.id === page)!.hint}</p>}</div>
         {page === "settings" ? <SettingsPage /> : page === "conversations" ? <Conversations /> : <div className="workspace">
           <div className="workspace-body">
-          <p className="muted">對話只留在這個分頁，重新整理即清空。</p>
           <div className="conversation" aria-label="對話紀錄" aria-live="polite">
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}
             {entries.map((entry, i) => <article className="panel" key={i} aria-label={`第 ${i + 1} 則訊息`}>
