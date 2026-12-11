@@ -155,7 +155,7 @@ export default function Conversations(){
      </>}
     </ConversationInspector>
     {current&&target&&<form id="conversation-composer" className="composer panel" onSubmit={e=>{e.preventDefault();void send();}}>
-      <label>會話訊息<textarea rows={4} value={drafts[selected]??''} maxLength={22000} required disabled={busy[selected]||Boolean(current.pending_request_id)} onKeyDown={e=>submitOnKey(e,preferences.sendKey)} onChange={e=>{setDrafts(previous=>({...previous,[selected]:e.target.value}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}/></label>
+      <label>會話訊息<textarea rows={2} value={drafts[selected]??''} maxLength={22000} required disabled={busy[selected]||Boolean(current.pending_request_id)} onKeyDown={e=>submitOnKey(e,preferences.sendKey)} onChange={e=>{setDrafts(previous=>({...previous,[selected]:e.target.value}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}/></label>
       {marking[selected]&&drafts[selected]&&<div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={drafts[selected]} highlights={[]} spans={[]} marks={draftMarks[selected]??[]} onChange={marks=>setDraftMarks(previous=>({...previous,[selected]:marks}))}/></div>}
       {Array.from(drafts[selected]??'').length>11000&&<p role="alert">訊息超過 11,000 碼位，請縮短後送出。</p>}
       <div className="actions"><span/><button type="button" className="secondary" aria-pressed={Boolean(marking[selected])} disabled={busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'')} onClick={()=>{setMarking(previous=>({...previous,[selected]:!previous[selected]}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}>標記後送出</button>

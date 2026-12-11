@@ -358,3 +358,16 @@ test("窄螢幕選單列只留字標、分頁鈕不折行（實作輪評審 M1�
   expect(rules(narrow, /^\.main-nav button$/)).toMatch(/white-space:\s*nowrap/);
   expect(rules("@media (max-width: 760px) { .brand-pill { color: red; } }", /^\.brand-name$/)).toBe("");
 });
+
+test("會話標題列懸浮於選單列下方，疊層低於選單列與彈窗（負責人 2026-12-11）", () => {
+  const top = topLevel(css);
+  const head = rules(top, /^\.conversation-head$/);
+  expect(head).toMatch(/position:\s*sticky/);
+  expect(head).toMatch(/top:\s*calc\(var\(--nav-height\) \+ var\(--space-2\)\)/);
+  // 實色不透明：下方捲過的長文字不得透出（真瀏覽器實看）。
+  expect(head).toMatch(/background:\s*var\(--panel\)/);
+  const z = (body: string) => Number(/z-index:\s*(\d+)/.exec(body)![1]);
+  expect(z(head)).toBeLessThan(z(rules(top, /^\.main-nav$/)));
+  expect(z(head)).toBeLessThan(z(rules(top, /^\.risk-dialog-backdrop$/)));
+  expect(rules(".conversation-head { display: flex; }", /^\.conversation-head$/)).not.toMatch(/sticky/);
+});
