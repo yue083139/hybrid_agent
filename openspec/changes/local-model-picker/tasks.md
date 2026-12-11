@@ -3,7 +3,7 @@
 ## 0. 前置
 - [x] 0.1 提案期探針 `probes/ollama_local_models_probe.py`（輸出 `probes/results/2026-12-11-ollama-local-models.txt`）
 - [x] 0.2 提案輪雙通道評審（紅隊＋架構），v0.2 返修已落
-- [ ] 0.2a 開方 agent 回驗 v0.2
+- [x] 0.2a 開方 agent 回驗 v0.2（兩通道 CLEARED）
 - [ ] 0.3 負責人批准 `contract-delta.md`
 
 ## 1. 先寫驗收
