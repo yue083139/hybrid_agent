@@ -152,7 +152,7 @@ export default function App() {
             </article>)}
           </div>
           </div>
-          {/* 模型區移入右側欄；輸入元件以 form 屬性綁回表單，保留原生必填與格式檢查（workspace-sidebars 決策 2）。 */}
+          {/* 模型區移入右側欄；輸入元件以 form 屬性綁回表單，保留原生必填檢查（workspace-sidebars 決策 2）。 */}
           <ConversationInspector id="chat-inspector">
             <div className="model-controls"><label>供應商<select form="chat-composer" disabled={busy} value={provider} onChange={(e) => changeProvider(e.target.value as "ollama" | CloudProvider)}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map((p) => <option key={p} value={p} disabled={controls.shownDisabled(p)}>{PROVIDER_NAMES[p]}（雲端）{controls.shownDisabled(p) ? "（已停用）" : ""}</option>)}</select></label>
               {provider === "ollama" ? <LocalModelSelect label="模型 ID" form="chat-composer" value={model} onChange={setModel} disabled={busy} /> :
