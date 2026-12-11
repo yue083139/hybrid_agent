@@ -51,6 +51,8 @@ button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 input, textarea, select { width: 100%; color: var(--text); background: var(--input-bg); border: 1px solid var(--input-border); border-radius: var(--radius-control); padding: .65rem .8rem; margin-top: .4rem; }
 textarea { resize: vertical; }
+/* 輸入框預設一行，依內容長高、最多五行後內捲（負責人 2026-12-11）；不支援 field-sizing 的瀏覽器維持一行可捲動。 */
+.composer textarea { field-sizing: content; min-height: calc(1lh + 1.3rem + 2px); max-height: calc(5lh + 1.3rem + 2px); overflow-y: auto; resize: none; }
 label { display: block; }
 a { color: var(--link); }
 a:visited { color: var(--link-visited); }

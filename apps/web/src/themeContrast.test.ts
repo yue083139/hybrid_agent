@@ -371,3 +371,13 @@ test("會話標題列懸浮於選單列下方，疊層低於選單列與彈窗�
   expect(z(head)).toBeLessThan(z(rules(top, /^\.risk-dialog-backdrop$/)));
   expect(rules(".conversation-head { display: flex; }", /^\.conversation-head$/)).not.toMatch(/sticky/);
 });
+
+test("輸入框預設一行、依內容長高、最多五行（負責人 2026-12-11）", () => {
+  const box = rules(topLevel(css), /^\.composer textarea$/);
+  expect(box).toMatch(/field-sizing:\s*content/);
+  expect(box).toMatch(/min-height:\s*calc\(1lh/);
+  expect(box).toMatch(/max-height:\s*calc\(5lh/);
+  expect(box).toMatch(/overflow-y:\s*auto/);
+  for (const source of [SOURCES["./App.tsx"], SOURCES["./Conversations.tsx"]]) expect(source).toMatch(/<textarea(?:(?!\/>)[\s\S])*?rows=\{1\}/);
+  expect(rules(".composer textarea { max-height: calc(8lh); }", /^\.composer textarea$/)).not.toMatch(/calc\(5lh/);
+});
