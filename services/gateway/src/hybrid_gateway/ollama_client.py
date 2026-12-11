@@ -26,6 +26,19 @@ class LocalAnswer:
     thinking: str | None
 
 
+def is_local_model(metadata) -> bool:
+    """`/api/show` 回應是否為本機 GGUF；送出前檢查與本機模型清單共用（local-model-picker D2）。"""
+    return bool(
+        isinstance(metadata, dict)
+        and not metadata.get("remote_host")
+        and not metadata.get("remote_model")
+        and isinstance(metadata.get("details"), dict)
+        and metadata["details"].get("format") == "gguf"
+        and isinstance(metadata.get("model_info"), dict)
+        and metadata["model_info"]
+    )
+
+
 class ModelFailure(Exception):
     def __init__(self, code: str):
         self.code = code
@@ -76,16 +89,7 @@ class OllamaClient:
                 raise ModelFailure("CLASSIFIER_UNAVAILABLE")
             metadata = await self.client.post("/api/show", json={"model": payload["model"]})
             metadata.raise_for_status()
-            model = metadata.json()
-            if (
-                not isinstance(model, dict)
-                or model.get("remote_host")
-                or model.get("remote_model")
-                or not isinstance(model.get("details"), dict)
-                or model["details"].get("format") != "gguf"
-                or not isinstance(model.get("model_info"), dict)
-                or not model["model_info"]
-            ):
+            if not is_local_model(metadata.json()):
                 raise ModelFailure("CLASSIFIER_UNAVAILABLE")
             response = await self.client.post(
                 "/api/chat",

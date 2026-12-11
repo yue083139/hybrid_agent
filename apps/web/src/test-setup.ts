@@ -21,3 +21,11 @@ vi.mock("./localModel", async (importOriginal) => {
   const ready = { model: actual.FALLBACK_LOCAL_MODEL, ready: true };
   return { ...actual, useClassifierModel: () => ready };
 });
+
+// local-model-picker：本機模型清單在掛載時多一次 /v1/local-models，同上理由以固定清單替身取代；
+// 真實讀取、失敗與重新載入由 LocalModels.test.tsx 以 vi.unmock 驗。
+vi.mock("./localModels", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./localModels")>();
+  const list = { models: [{ id: "qwen3:1.7b", parameter_size: "2.0B" }, { id: "qwen3:4b", parameter_size: "4.0B" }], failed: false, reload: () => {} };
+  return { ...actual, useLocalModels: () => list };
+});

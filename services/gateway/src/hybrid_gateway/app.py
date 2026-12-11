@@ -17,6 +17,7 @@ from hybrid_gateway.api.device_fit import router as device_fit_router
 from hybrid_gateway.api.instructions import router as instructions_router
 from hybrid_gateway.api.keys import KeyMediaGuard
 from hybrid_gateway.api.keys import router as keys_router
+from hybrid_gateway.api.local_models import router as local_models_router
 from hybrid_gateway.api.provider_controls import router as provider_controls_router
 from hybrid_gateway.api.rules import load_rules
 from hybrid_gateway.api.rules import router as rules_router
@@ -151,6 +152,7 @@ def create_app(
     app.include_router(settings_router)
     app.include_router(provider_controls_router)
     app.include_router(device_fit_router)
+    app.include_router(local_models_router)
     app.include_router(instructions_router)
     # 資料控制的固定路徑須先於 /{conversation_id}，否則 GET /retention 會被當成會話 ID 驗證。
     app.include_router(data_controls_router)

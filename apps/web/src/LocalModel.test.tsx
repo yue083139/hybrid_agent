@@ -54,7 +54,7 @@ const chatBodies = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(ur
 
 test("classifier_model 為 qwen3:1.7b 時臨時對話本地預設送 qwen3:1.7b", async () => {
   await renderChat();
-  expect(await screen.findByDisplayValue("qwen3:1.7b")).toHaveAccessibleName("模型 ID");
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "模型 ID" })).toHaveValue("qwen3:1.7b"));
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), "合成問題");
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   await screen.findByText("合成回答");
@@ -79,36 +79,35 @@ test("對話頁已手改模型 ID，設定晚到也不覆蓋", async () => {
   let release!: (r: Response) => void;
   settingsReply = () => new Promise((r) => { release = r; });
   await renderChat();
-  const input = screen.getByRole("textbox", { name: "模型 ID" });
-  await userEvent.clear(input);
-  await userEvent.type(input, "my-model:1b");
-  await act(async () => release(json(settings("qwen3:1.7b"))));
-  expect(input).toHaveValue("my-model:1b");
+  const input = screen.getByRole("combobox", { name: "模型 ID" });
+  await userEvent.selectOptions(input, "qwen3:1.7b");
+  await act(async () => release(json(settings("qwen3:4b"))));
+  expect(input).toHaveValue("qwen3:1.7b");
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), "合成問題");
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   await screen.findByText("合成回答");
-  expect(chatBodies()[0].target).toEqual({ provider: "ollama", model: "my-model:1b" });
+  expect(chatBodies()[0].target).toEqual({ provider: "ollama", model: "qwen3:1.7b" });
 });
 
 test("任一頁切回 Ollama 用 classifier_model", async () => {
   render(<App />);
   const provider = await screen.findByRole("combobox", { name: "會話供應商" });
-  await screen.findByDisplayValue("qwen3:4b");
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "會話模型 ID" })).toHaveValue("qwen3:4b"));
   await userEvent.selectOptions(provider, "openai");
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "會話供應商" }), "ollama");
-  expect(screen.getByRole("textbox", { name: "會話模型 ID" })).toHaveValue("qwen3:1.7b");
+  expect(screen.getByRole("combobox", { name: "會話模型 ID" })).toHaveValue("qwen3:1.7b");
   await userEvent.click(screen.getByRole("button", { name: "臨時對話" }));
-  const input = await screen.findByDisplayValue("qwen3:1.7b");
-  await userEvent.clear(input);
-  await userEvent.type(input, "manual:1b");
+  const input = await screen.findByRole("combobox", { name: "模型 ID" });
+  await waitFor(() => expect(input).toHaveValue("qwen3:1.7b"));
+  await userEvent.selectOptions(input, "qwen3:4b");
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "供應商" }), "openai");
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "供應商" }), "ollama");
-  expect(screen.getByRole("textbox", { name: "模型 ID" })).toHaveValue("qwen3:1.7b");
+  expect(screen.getByRole("combobox", { name: "模型 ID" })).toHaveValue("qwen3:1.7b");
 });
 
 test("新建會話用 classifier_model，已存會話照伺服器值送出", async () => {
   render(<App />);
-  expect(await screen.findByDisplayValue("qwen3:4b")).toHaveAccessibleName("會話模型 ID");
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "會話模型 ID" })).toHaveValue("qwen3:4b"));
   await userEvent.type(screen.getByRole("textbox", { name: "會話訊息" }), "舊會話問題");
   await userEvent.click(screen.getByRole("button", { name: "送出會話訊息" }));
   await waitFor(() => expect(chatBodies()).toHaveLength(1));
@@ -116,7 +115,7 @@ test("新建會話用 classifier_model，已存會話照伺服器值送出", asy
   await userEvent.click(await screen.findByRole("button", { name: "新增會話" }));
   const created = vi.mocked(fetch).mock.calls.find(([url, init]) => url === "/v1/conversations" && init?.method === "POST")!;
   expect(JSON.parse(String(created[1]!.body))).toEqual({ target: { provider: "ollama", model: "qwen3:1.7b" } });
-  expect(await screen.findByDisplayValue("qwen3:1.7b")).toHaveAccessibleName("會話模型 ID");
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "會話模型 ID" })).toHaveValue("qwen3:1.7b"));
 });
 
 test("讀取失敗回退 qwen3:4b、送出不受阻，且不自動重試", async () => {
@@ -124,7 +123,7 @@ test("讀取失敗回退 qwen3:4b、送出不受阻，且不自動重試", async
   render(<App />);
   expect(await screen.findByRole("button", { name: "新增會話" })).toBeEnabled();
   await userEvent.click(screen.getByRole("button", { name: "臨時對話" }));
-  expect(screen.getByRole("textbox", { name: "模型 ID" })).toHaveValue("qwen3:4b");
+  expect(screen.getByRole("combobox", { name: "模型 ID" })).toHaveValue("qwen3:4b");
   await userEvent.type(screen.getByRole("textbox", { name: "訊息" }), "合成問題");
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   await screen.findByText("合成回答");
@@ -138,10 +137,10 @@ test("預設模型的讀取整頁只請求一次（兩頁共用、切頁不重�
   render(<App />);
   await screen.findByRole("combobox", { name: "會話供應商" });
   await userEvent.click(screen.getByRole("button", { name: "臨時對話" }));
-  await screen.findByDisplayValue("qwen3:1.7b");
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "模型 ID" })).toHaveValue("qwen3:1.7b"));
   await userEvent.click(screen.getByRole("button", { name: "會話" }));
   await screen.findByRole("combobox", { name: "會話供應商" });
   await userEvent.click(screen.getByRole("button", { name: "臨時對話" }));
   expect(settingsCalls()).toBe(1);
-  expect(within(screen.getByRole("complementary", { name: "對話設定" })).getByRole("textbox", { name: "模型 ID" })).toHaveValue("qwen3:1.7b");
+  expect(within(screen.getByRole("complementary", { name: "對話設定" })).getByRole("combobox", { name: "模型 ID" })).toHaveValue("qwen3:1.7b");
 });
