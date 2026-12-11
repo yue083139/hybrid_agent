@@ -19,5 +19,5 @@
 ## 3. 驗證
 - [x] 3.1 `make gate-pr`（1108／314／250 passed、gate-secrets 0 findings）
 - [x] 3.2 實作輪雙通道評審（紅隊 CLEARED、架構 CLEARED）
-- [ ] 3.3 真棧實錄：`make dev` 後兩頁下拉選項（單獨執行，不與其他顯卡工作並行）
+- [x] 3.3 真棧實錄：`make dev` 後兩頁下拉選項（單獨執行，不與其他顯卡工作並行）
 - [ ] 3.4 合併態全量 `make gate`（含 `gate-eval`，須負責人同意佔用顯卡的時段）
