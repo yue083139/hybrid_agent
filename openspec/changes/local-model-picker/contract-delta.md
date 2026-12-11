@@ -4,7 +4,7 @@
 
 1. `info.version` 0.10.0 → 0.11.0；抬頭補一行「# local-model-picker：新增 /v1/local-models（GET）、LocalModels／LocalModel schema、ErrorBody 加 LOCAL_MODELS_UNAVAILABLE（v0.11.0），負責人 2026-12-11 原話『<批准原話>』」。
 2. 新端點 `/v1/local-models`：
-   - `get`：summary「列出本機可用的 Ollama 模型（雲端功能停用、本機 GGUF、具 completion 能力、ID 符合 N13）；只讀模型資訊，不載入模型；清單不是放行依據，送出時仍逐則檢查」；200 `LocalModels`（`Cache-Control: no-store`）；403 `OriginRejected`；503 `LOCAL_MODELS_UNAVAILABLE`（Ollama 不可用、回應形狀不符或雲端功能未停用）。
+   - `get`：summary「列出本機可用的 Ollama 模型（雲端功能停用、本機 GGUF、具 completion 能力、ID 符合 N13）；只讀模型資訊，不載入模型；清單不是放行依據，送出時仍逐則檢查」；200 `LocalModels`（`Cache-Control: no-store`）；403 `OriginRejected`；503 `LOCAL_MODELS_UNAVAILABLE`（僅三種情形：`/api/status` 或 `/api/tags` 失敗或回應形狀不符、雲端功能未停用、整體逾時 15 秒；單一模型 `/api/show` 失敗只剔除該項，不回 503）。
 3. 新 schema：
    ```yaml
    LocalModels:

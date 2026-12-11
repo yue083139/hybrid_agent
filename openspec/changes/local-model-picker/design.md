@@ -37,7 +37,7 @@ loaded_after: []
 ## D3 清單不是放行依據（屬取捨）
 
 送出時的把關仍是 `_call` 的逐則檢查；清單只決定介面上的選項。取捨理由：若以清單當放行依據，清單與送出之間 Ollama 狀態可變（使用者 `ollama pull` 遠端別名、開啟雲端），逐則檢查才能擋住這段時間差；保留兩道而不是改成一道。代價是同一判斷式每次送出與列清單各跑一次，皆為本機請求。
-證偽：既有 `test_ollama_local_boundary.py` 的遠端模型零出境測試不改仍綠；本卡新增端到端負例：`target` 為 ollama＋清單外遠端 ID、假 Ollama transport 的 `/api/show` 帶 `remote_host` ⇒ 斷言 transport 收到的 `/api/chat` 為 0 次、回應 `route == "BLOCK"`、`reason_code == "LOCAL_UNAVAILABLE"`（`egress.py:115`「if target.provider == "ollama" or result.level == "HIGH_RISK":」之後 `except Exception:` 分支）。**不以雲端轉接器次數判**：ollama 目標一律進本機分支（`egress.py:88`「if target.provider == "ollama":」），轉接器次數恆為 0，刪掉本機檢查也照綠。附變異實錄：`is_local_model` 改恆真時此測試必須轉紅。
+證偽：既有 `test_ollama_local_boundary.py` 的遠端模型零出境測試不改仍綠；本卡新增端到端負例：`target` 為 ollama＋清單外遠端 ID、假 Ollama transport 的 `/api/show` 帶 `remote_host` ⇒ 斷言 transport 收到的 `/api/chat` 為 0 次、回應 `route == "BLOCK"`、`reason_code == "LOCAL_UNAVAILABLE"`（`egress.py:115`「if target.provider == "ollama" or result.level == "HIGH_RISK":」之後 `except Exception:` 分支）。**不以雲端轉接器次數判**：ollama 目標一律進本機分支（`egress.py:89`「if target.provider == "ollama":」），轉接器次數恆為 0，刪掉本機檢查也照綠。附變異實錄：`is_local_model` 改恆真時此測試必須轉紅。
 
 ## D4 不載入模型、不佔顯卡
 
@@ -49,7 +49,7 @@ loaded_after: []
 - 兩頁 ollama 分支的 `<input pattern=…>` 改 `<select>`；標籤文字不變（「模型 ID」「會話模型 ID」），選項文字「`qwen3:4b`（4.0B）」。
 - 進入 ollama 分支時載入清單；「重新載入本機模型」鈕重抓。
 - 目前值（跟隨分類模型或會話保存的目標）不在清單：仍列為第一項，文字加「（不在本機清單）」，可繼續選用；送出時由 gateway 逐則檢查決定。
-- 載入中：select 只含目前值、可照常送出，旁註「讀取本機模型中…」。
+- 載入中：select 只含目前值，旁註「讀取本機模型中…」；清單載入不另外停用送出，`/v1/settings` 回應前的送出停用照 workspace-sidebars 規定（`openspec/changes/workspace-sidebars/specs/web-console/spec.md:69`「設定回應前，本地送出與新增會話 MUST 停用」）不變。
 - 讀取失敗：select 只含目前值，下方 `role="alert"`「無法讀取本機模型清單」＋重新載入鈕；不退回文字框。
 - 介面不做任何篩選或判定（web 元件規範「介面不含任何判定邏輯」）：只呈現 gateway 回傳的 `id`／`parameter_size`。
 證偽：`App.test.tsx`、`Conversations.test.tsx` 斷言兩頁無 `pattern="[A-Za-z0-9._:\-]{1,128}"` 輸入框、有 select 且選項等於假端點回傳；`git grep -n -e 11434 -e api/tags -- apps/web/src ':!*.test.*'` 零命中（排除測試檔，測試本身須寫出這兩個字面量）。
@@ -72,3 +72,5 @@ loaded_after: []
 | 紅隊 m | web 不直連證偽 grep 會命中測試檔自己 | D5 證偽改 `git grep … ':!*.test.*'` |
 | 紅隊外包檢查 | 未寫死沿用哪個 HTTP 客戶端；N13 判斷順序 | D1 寫死沿用 `app.state.ollama.client`；D2 寫死判斷順序 |
 | 架構 followup | 最壞耗時、載入中狀態未寫 | D4 加 15 秒總逾時；D5 加載入中狀態 |
+| 架構回驗 M | v0.2 新句「載入中可送出」與 workspace-sidebars「設定回應前送出停用」互斥（淨回歸） | D5 載入中條、`specs/web-console/spec.md` 改為「清單載入不另外停用；設定回應前停用照舊」 |
+| 架構回驗 m | contract-delta 503 描述未跟 D1 | `contract-delta.md` 第 2 條 503 改與 D1 三情形同字 |
