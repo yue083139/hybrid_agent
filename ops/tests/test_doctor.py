@@ -118,3 +118,15 @@ def test_openspec_missing_hint_names_pinned_version(monkeypatch):
     monkeypatch.setattr(doctor.shutil, "which", lambda name: None)
     ok, hint = doctor.check_item("OpenSpec CLI", "gate-pr")
     assert not ok and f"@{doctor.pinned_openspec()}" in hint
+
+
+def test_env_value_reads_root_dotenv_after_environment(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(
+        "# HYBRID_HISTORY_REDIS_PORT=1\nHYBRID_HISTORY_REDIS_PORT=16380\nOTHER=x\n", encoding="utf-8"
+    )
+    monkeypatch.delenv("HYBRID_HISTORY_REDIS_PORT", raising=False)
+    assert doctor.env_value("HYBRID_HISTORY_REDIS_PORT", "16379", tmp_path) == "16380"
+    assert doctor.env_value("HYBRID_OLLAMA_BASE_URL", "預設", tmp_path) == "預設"
+    monkeypatch.setenv("HYBRID_HISTORY_REDIS_PORT", "16381")
+    assert doctor.env_value("HYBRID_HISTORY_REDIS_PORT", "16379", tmp_path) == "16381"
+    assert doctor.env_value("HYBRID_HISTORY_REDIS_PORT", "16379", tmp_path / "missing") == "16381"

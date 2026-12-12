@@ -715,3 +715,8 @@ rows:
     守門: apps/web/src/HighlightCard.test.tsx；apps/web/src/themeContrast.test.ts
     狀態: covered
     卡: edge-anchored-layout
+  - id: M-202
+    聲明: 根目錄 .env 不論工作目錄皆生效（環境變數 > 工作目錄 .env > 根 .env > 預設）；doctor 同序；範例檔不釘分類模型
+    守門: services/gateway/tests/test_env_file.py；ops/tests/test_doctor.py
+    狀態: covered
+    卡: env-file-root
