@@ -140,3 +140,20 @@ def test_project_still_rejects_misaligned_row_spans():
     original, boundaries = serialize(rows)
     with pytest.raises(ValueError):
         project(rows, original, boundaries, [[Span(start=0, end=9, type="EMAIL")]], [])
+
+
+@pytest.mark.parametrize(
+    ("rules", "marks"),
+    [(NO_RULES, [Mark(start=0, end=6, action="BLOCK")]), (RuleSet(deny=("Falcon",)), [])],
+)
+def test_mask_all_still_masks_whole_rows_hit_by_list_or_mark_literal(rules, marks):
+    """紅隊 M-1：整體判定不再套名單字面值後，MASK_ALL 仍須把命中名單或標記字面值的列整列遮罩，
+    不得比修正前少遮（override-three-choices「整體判定 BLOCK 標示交疊的列整列遮罩」）。"""
+    prepared = prepare(
+        [("代號 Falcon 收購案 細節", "好的")], "Falcon 要繼續嗎", rules=rules, marks=marks, mode="MASK_ALL"
+    )
+    assert prepared.overridden
+    body = prepared.decision.masked
+    for leaked in ("收購案", "細節", "要繼續嗎", "Falcon"):
+        assert leaked not in body
+    assert '"content":"好的"' in body

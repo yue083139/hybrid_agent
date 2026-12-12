@@ -16,6 +16,8 @@ from hybrid_gateway.risk import Decision, OverrideRejected, apply_override, bloc
 from hybrid_gateway.rules import mask
 
 UNSENT = {"LOCAL", "BLOCK"}
+# 名單與標記字面值的紅色來源；整體判定不再比對它們，MASK_ALL 改依逐列標示整列遮罩。
+LITERAL_SOURCES = {"USER_MARK", "DENY_LIST"}
 
 
 @dataclass
@@ -286,6 +288,14 @@ def override_context(
                 if not hit:
                     raise ValueError()
                 whole |= hit
+            # 整體判定不再套名單與標記字面值（aggregate_rules）；原本由整體紅色標示帶出的整列遮罩，
+            # 改由逐列的名單／標記紅色標示帶出，MASK_ALL 不得比修正前少遮
+            # （context-projection 決策 2，紅隊 M-1）。
+            whole |= {
+                i
+                for i, decision in enumerate(first_pass.decisions)
+                if any(h.kind == "BLOCK" and h.source in LITERAL_SOURCES for h in decision.result.highlights)
+            }
         row_spans = []
         for i in keep:
             text = first_pass.rows[i][1]

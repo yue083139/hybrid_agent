@@ -6,5 +6,6 @@
 ## 3. 驗證
 - [x] 3.1 變異實錄（見 design）
 - [x] 3.2 gateway 全量單元 1117 passed
-- [ ] 3.3 雙通道評審（紅隊＋架構）——未派，待負責人
+- [x] 3.3a 實作輪紅隊：NOT CLEARED 0B/1M/1m；M-1（MASK_ALL 少遮）藥方＝逐列字面值紅色併入整列遮罩＋負例（拿掉即 2 failed），m-1 列 followup
+- [ ] 3.3b 架構通道——未派，待負責人
 - [ ] 3.4 `make gate`（含 gate-eval 真 Ollama）——本環境無 Ollama，未跑
