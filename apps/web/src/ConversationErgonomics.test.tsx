@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import Conversations from './Conversations';
@@ -98,3 +98,30 @@ test('送出鈕不可用時以可見文字說明原因',async()=>{
  expect(send).toBeDisabled();
  expect(send).toHaveAccessibleDescription('請先輸入訊息');
 });
+
+test('重試不得帶草稿上的標記：送出的是失敗那輪原文與那輪自己的標記（評審 B-1 負例）',async()=>{
+ const bodies:Record<string,unknown>[]=[];
+ const failed=turn(1,'王小明身分證A123456789','failed') as ReturnType<typeof turn>&{marks:unknown[]};
+ failed.marks=[{start:0,end:3,action:'MASK'}];
+ serve([row(1,'會話甲','2026-12-12T00:00:00Z',[failed])],async body=>{bodies.push(body);return reply({code:'PROVIDER_ERROR'},502);});
+ render(<Conversations/>);
+ await userEvent.type(await screen.findByLabelText('會話訊息'),'這段草稿全部放行沒關係');
+ await userEvent.click(screen.getByRole('button',{name:'標記後送出'}));
+ select(screen.getByLabelText('標記原文'),0,11);
+ await userEvent.click(within(screen.getByRole('toolbar',{name:'標記工具列'})).getByRole('button',{name:'放行'}));
+ expect(screen.getByRole('button',{name:'標記後送出'})).toHaveAttribute('aria-pressed','true');
+ await userEvent.click(screen.getByRole('button',{name:'以新請求重試'}));
+ expect(bodies[0].message).toBe('王小明身分證A123456789');
+ expect(bodies[0].marks).toEqual([{start:0,end:3,action:'MASK'}]);
+});
+
+function select(editor:HTMLElement,start:number,end:number){
+ const walker=document.createTreeWalker(editor,NodeFilter.SHOW_TEXT);const range=document.createRange();let seen=0;
+ for(let node=walker.nextNode();node;node=walker.nextNode()){
+  const points=Array.from(node.textContent??'');const units=(n:number)=>points.slice(0,n).join('').length;
+  if(start>=seen&&start<=seen+points.length)range.setStart(node,units(start-seen));
+  if(end>=seen&&end<=seen+points.length){range.setEnd(node,units(end-seen));break;}
+  seen+=points.length;
+ }
+ const selection=window.getSelection()!;selection.removeAllRanges();selection.addRange(range);fireEvent.mouseUp(editor);
+}
