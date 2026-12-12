@@ -18,7 +18,7 @@ type Page = "chat" | "settings" | "conversations";
 // 頁標題與說明一起放左上角（unified-soft-ui 決策 5）。
 const PAGES: { id: Page; label: string; hint?: string }[] = [
   { id: "conversations", label: "會話", hint: "會話加密保存在本機。重開可續聊；最近完整輪次會在每次送出前重新判定。" },
-  { id: "chat", label: "臨時對話", hint: "對話只留在這個分頁，重新整理即清空。" },
+  { id: "chat", label: "臨時對話", hint: "對話只留在這個分頁，重新整理即清空；每則獨立判定與回答，不帶前文，要多輪續聊請用「會話」。" },
   { id: "settings", label: "設定" },
 ];
 
@@ -95,8 +95,11 @@ export default function App() {
     setCloudModel(id);
     if (provider !== "ollama") saveModel(provider, id);
   }
+  const messageLength = Array.from(message).length;
+  // 送出鈕不可用時以可見文字說明原因（chat-ergonomics 決策 5）。上限 11,000 碼位由 gateway 判定，此處只提示。
+  const blockedReason = busy ? "正在等待上一則回覆" : cloudBlocked ? DISABLED_HINT : localPending ? "正在載入本地模型設定" : !targetModel || !cloudSelectionReady ? "請先選擇模型" : !message.trim() ? "請先輸入訊息" : "";
   async function send() {
-    if (busy || cloudBlocked || localPending || !message.trim() || !targetModel || !cloudSelectionReady) return;
+    if (blockedReason) return;
     const selected = models?.find((item) => item.id === targetModel);
     const target: Target = provider === "ollama"
       ? { provider, model: targetModel }
@@ -149,7 +152,7 @@ export default function App() {
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}
             {entries.map((entry, i) => <article className="panel" key={i} aria-label={`第 ${i + 1} 則訊息`}>
               <h2>你</h2>
-              {entry.result ? <ChatResult message={entry.message} result={entry.result} review={{ judgedMarks: entry.marks, disabled: busy, cloudBlocked: entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider) ? DISABLED_HINT : undefined, onResend: (marks, override) => dispatch(entry.message, marks, entry.target, override), onLocal: () => processLocally(entry.message, entry.marks) }} /> : <><p className="message">{entry.message}</p>{entry.error ? <p role="alert">{entry.error}</p> : <p role="status">正在等待 gateway…</p>}</>}
+              {entry.result ? <ChatResult message={entry.message} result={entry.result} review={{ judgedMarks: entry.marks, disabled: busy, cloudBlocked: entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider) ? DISABLED_HINT : undefined, onResend: (marks, override) => dispatch(entry.message, marks, entry.target, override), onLocal: () => processLocally(entry.message, entry.marks) }} /> : <><p className="message">{entry.message}</p>{entry.error ? <><p role="alert">{entry.error}</p><div className="actions-inline"><button type="button" className="secondary" disabled={busy} onClick={() => void dispatch(entry.message, entry.marks, entry.target)}>重試</button><button type="button" className="secondary" onClick={() => setMessage(entry.message)}>放回輸入框</button></div></> : <p role="status">正在等待 gateway…</p>}</>}
             </article>)}
           </div>
           </div>
@@ -180,9 +183,11 @@ export default function App() {
           </ConversationInspector>
           <form id="chat-composer" className="composer panel" onSubmit={(e) => { e.preventDefault(); void send(); }}>
             <label htmlFor="message">訊息</label>
-            <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} onKeyDown={(e) => submitOnKey(e, preferences.sendKey)} rows={1} disabled={busy} required placeholder="輸入想詢問的內容…" />
+            <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} onKeyDown={(e) => submitOnKey(e, preferences.sendKey)} rows={1} required placeholder="輸入想詢問的內容…" />
             {marking && message && <div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={message} highlights={[]} spans={[]} marks={draftMarks} onChange={setDraftMarks} /></div>}
-            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={busy || cloudBlocked || localPending || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
+            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={Boolean(blockedReason)} aria-describedby={blockedReason ? "chat-send-reason" : undefined}>{busy ? "處理中…" : "送出訊息"}</button></div>
+            <p className="muted char-count" data-over={messageLength > 11000}>{messageLength.toLocaleString("en-US")}／11,000</p>
+            {blockedReason && <p id="chat-send-reason" className="muted send-reason">{blockedReason}</p>}
             <p className="muted target-summary">目前目標：{provider === "ollama" ? `Ollama（本地）・${model}` : `${PROVIDER_NAMES[provider]}・${cloudModel || "尚未選擇模型"}`}</p>
           </form>
         </div>}

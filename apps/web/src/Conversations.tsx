@@ -7,17 +7,21 @@ import ConversationInspector from './ConversationInspector';
 import { useClassifierModel } from './localModel';
 import { MARK_HINT, MarkEditor } from './BlockReview';
 import { loadPreferences,submitOnKey,useUiPreferences } from './uiPreferences';
+import { tabMemory } from './conversationMemory';
+import { filterByTitle, groupByUpdated } from './conversationGroups';
 import { DISABLED_HINT, UNAVAILABLE_HINT, useProviderControls } from './providerControls';
 
+const ROUTE_NAMES={CLOUD:'送雲端',CLOUD_MASKED:'遮罩後送雲端',LOCAL:'本地回答',BLOCK:'已拒絕'} as const;
+
 export default function Conversations(){
- const [rows,setRows]=useState<Summary[]>([]);const [selected,setSelected]=useState('');
- const [records,setRecords]=useState<Record<string,Conversation>>({});const [drafts,setDrafts]=useState<Record<string,string>>({});
+ const [rows,setRows]=useState<Summary[]>([]);const [selected,setSelected]=useState(tabMemory.selected);
+ const [records,setRecords]=useState<Record<string,Conversation>>({});const [drafts,setDrafts]=useState<Record<string,string>>(tabMemory.drafts);
  const [targets,setTargets]=useState<Record<string,Target>>({});const [busy,setBusy]=useState<Record<string,boolean>>({});
  const [errors,setErrors]=useState<Record<string,string>>({});const [globalError,setGlobalError]=useState('');
  const [models,setModels]=useState<Record<string,ProviderModel[]>>({});
  const [draftMarks,setDraftMarks]=useState<Record<string,Mark[]>>({});const [marking,setMarking]=useState<Record<string,boolean>>({});
  const [open,setOpen]=useState(()=>loadPreferences().sidebarOpen);const [rename,setRename]=useState(false);const [name,setName]=useState('');const [deleting,setDeleting]=useState(false);
- const [preferences]=useUiPreferences();
+ const [preferences]=useUiPreferences();const draftsRef=useRef(drafts);draftsRef.current=drafts;useEffect(()=>{tabMemory.selected=selected;tabMemory.drafts=drafts;},[selected,drafts]);const [query,setQuery]=useState('');
  const alive=useRef(true);const deleted=useRef(new Set<string>());const inflight=useRef(new Set<string>());
  const pendingIDs=useRef(new Set<string>());const versions=useRef<Record<string,number>>({});
  const retries=useRef<Record<string,{request_id:string;message:string;target:Target;marks?:Mark[];override?:Override}>>({});
@@ -37,7 +41,7 @@ export default function Conversations(){
  },[]);
  const load=useCallback(async(cid:string)=>{const row=parseConversation(await request('/v1/conversations/'+cid));if(row.id!==cid)throw new Error();remember(row);return row;},[remember]);
  const refresh=useCallback(async()=>{const list=parseConversations(await request('/v1/conversations'));if(alive.current)setRows(list.filter(row=>!deleted.current.has(row.id)));return list;},[]);
- useEffect(()=>{alive.current=true;void refresh().then(list=>{if(alive.current)setSelected(previous=>previous||list[0]?.id||'');}).catch(e=>{if(alive.current)setGlobalError(errorText(e));});return()=>{alive.current=false;};},[refresh]);
+ useEffect(()=>{alive.current=true;void refresh().then(list=>{if(alive.current)setSelected(previous=>list.some(row=>row.id===previous)?previous:list[0]?.id||'');}).catch(e=>{if(alive.current)setGlobalError(errorText(e));});return()=>{alive.current=false;};},[refresh]);
  useEffect(()=>{
   if(!selected)return;let active=true;
   const read=()=>{void load(selected).catch(e=>{if(active)setErrors(previous=>({...previous,[selected]:errorText(e)}));});};
@@ -76,7 +80,8 @@ export default function Conversations(){
   if(!current||!target||inflight.current.has(current.id))return;
   const cid=current.id;const pending=confirmPending?current.turns.find(turn=>turn.request_id===current.pending_request_id):undefined;
   const failed=[...current.turns].reverse().find(turn=>turn.status==='failed'||turn.status==='unknown');
-  const text=review?.message??pending?.message??((drafts[cid]??'')||(fresh?failed?.message??'':''));const selectedTarget=pending?.target??review?.target??target;
+  // 以新請求重試一律送失敗那輪原文；輸入框裡的新草稿不受影響（chat-ergonomics 決策 3）。
+  const text=review?.message??pending?.message??(fresh?failed?.message??'':drafts[cid]??'');const selectedTarget=pending?.target??review?.target??target;
   if(selectedTarget.provider!=='ollama'&&!controls.enabled(selectedTarget.provider))return;
   if(!text.trim()||Array.from(text).length>11000||(!pending&&selectedTarget.provider!=='ollama'&&!options?.some(item=>item.id===selectedTarget.model)))return;
   if(fresh||review)delete retries.current[cid];
@@ -88,7 +93,8 @@ export default function Conversations(){
   try{
    const reply=parseConversationReply(await request('/v1/conversations/'+cid+'/chat',jsonBody('POST',{...operation,expected_revision:current.revision})),cid);
    if(reply.turn.request_id!==operation.request_id||reply.turn.message!==operation.message||reply.turn.status!=='completed')throw new ApiError('回應與本輪請求不符，未確認保存');
-   delete retries.current[cid];if(alive.current&&!deleted.current.has(cid)){if(!review){setDrafts(previous=>({...previous,[cid]:''}));setDraftMarks(previous=>({...previous,[cid]:[]}));setMarking(previous=>({...previous,[cid]:false}));}await load(cid);await refresh();}
+   delete retries.current[cid];if(alive.current&&!deleted.current.has(cid)){// 等待期間可續打下一則；只有輸入框仍是剛送出的原文時才清空（chat-ergonomics 決策 2）。
+   if(!review&&!fresh&&!pending&&(draftsRef.current[cid]??'')===text){setDrafts(previous=>({...previous,[cid]:''}));setDraftMarks(previous=>({...previous,[cid]:[]}));setMarking(previous=>({...previous,[cid]:false}));}await load(cid);await refresh();}
   }catch(e){if(alive.current&&!deleted.current.has(cid)){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}}
   finally{inflight.current.delete(cid);if(alive.current)setBusy(previous=>({...previous,[cid]:false}));}
  }
@@ -113,6 +119,12 @@ export default function Conversations(){
   catch(e){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}
  }
  const selectionReady=target&&(target.provider==='ollama'?Boolean(target.model):Boolean(options?.some(item=>item.id===target.model)));
+ const draft=drafts[selected]??'';const draftLength=Array.from(draft).length;
+ // 送出鈕不可用時以可見文字說明原因（chat-ergonomics 決策 5）；順序＝使用者最先要處理的事。
+ const blockedReason=!current?'':busy[selected]?'正在等待上一則回覆':current.pending_request_id?'請先處理未確認的請求':targetBlocked?DISABLED_HINT:!selectionReady?'請先選擇模型':!draft.trim()?'請先輸入訊息':draftLength>11000?'訊息超過 11,000 碼位':'';
+ const failedTurn=current?[...current.turns].reverse().find(turn=>turn.status==='failed'||turn.status==='unknown'):undefined;
+ // 只彙總 gateway 回傳的 route，不另做判定（chat-ergonomics 決策 6）。
+ const routeCounts=current?(['CLOUD','CLOUD_MASKED','LOCAL','BLOCK'] as const).map(route=>[route,current.turns.filter(turn=>turn.status==='completed'&&turn.result?.route===route).length] as const).filter(([,n])=>n>0):[];
  return <section className="history-page">
   {globalError&&<p role="alert" className="alert-row">{globalError}<button type="button" onClick={()=>{setGlobalError('');void refresh().catch(e=>setGlobalError(errorText(e)));}}>重新載入會話</button></p>}
   <div className="history-layout">
@@ -121,8 +133,13 @@ export default function Conversations(){
     <div className="rail-head">{open&&<h2>會話列表</h2>}<button type="button" className="secondary rail-toggle" aria-expanded={open} aria-controls="history-sidebar" aria-label={open?'收合會話欄':'展開會話欄'} onClick={()=>setOpen(value=>!value)}>{open?'‹':'›'}</button></div>
     <div id="history-sidebar" hidden={!open}>
      <button type="button" className="history-new" disabled={!classifier.ready} onClick={()=>void create()}>新增會話</button>
-     {rows.map(row=><button className="history-item secondary" type="button" aria-pressed={selected===row.id} key={row.id} onClick={()=>{setSelected(row.id);setRename(false);setDeleting(false);}}>{row.title}</button>)}
+     {rows.length>0&&<input type="search" className="history-search" aria-label="搜尋會話" placeholder="搜尋會話標題…" value={query} onChange={e=>setQuery(e.target.value)}/>}
+     {groupByUpdated(filterByTitle(rows,query)).map(group=><div className="history-group" key={group.label}>
+      <h3 className="history-group-label">{group.label}</h3>
+      {group.rows.map(row=><button className="history-item secondary" type="button" aria-pressed={selected===row.id} key={row.id} onClick={()=>{setSelected(row.id);setRename(false);setDeleting(false);}}>{row.title}</button>)}
+     </div>)}
      {rows.length===0&&<p>尚無保存的會話。</p>}
+     {rows.length>0&&filterByTitle(rows,query).length===0&&<p className="muted">沒有符合的會話。</p>}
     </div>
    </aside>
    <div className="history-content workspace">
@@ -134,6 +151,7 @@ export default function Conversations(){
     {targetBlocked&&controls.controls&&!controls.failed&&<p role="alert">{DISABLED_HINT}</p>}
     {current&&target&&<>
      <div className="conversation-head"><h2>{current.title}</h2><button type="button" className="secondary" disabled={Boolean(current.pending_request_id)} onClick={()=>{setName(current.title);setRename(true);}}>改名會話</button><button type="button" className="secondary" onClick={()=>setDeleting(true)}>刪除會話</button></div>
+     {routeCounts.length>0&&<ul className="route-summary" aria-label="本會話去向統計">{routeCounts.map(([route,n])=><li key={route} className={'route-'+route.toLowerCase()}>{ROUTE_NAMES[route]} {n}</li>)}</ul>}
      {rename&&<form onSubmit={e=>{e.preventDefault();void update({title:name});}}><label>會話名稱<input value={name} onChange={e=>setName(e.target.value)} maxLength={80} required/></label><button type="submit">儲存名稱</button><button type="button" onClick={()=>setRename(false)}>取消改名</button></form>}
      {deleting&&<div role="dialog" aria-modal="true" aria-label="刪除會話確認" className="panel"><p>刪除後不能續聊此會話。受管冷備份可能保留至下一次成功清理；已送出的生成不能撤回。</p><button type="button" onClick={()=>void remove()}>確認刪除</button><button type="button" onClick={()=>setDeleting(false)}>取消刪除</button></div>}
      <div className="conversation" aria-label="持久會話紀錄" aria-live="polite">
@@ -144,6 +162,7 @@ export default function Conversations(){
      </div>
      {current.pending_request_id&&(()=>{const pendingTarget=current.turns.find(turn=>turn.request_id===current.pending_request_id)?.target;const blocked=Boolean(pendingTarget&&pendingTarget.provider!=='ollama'&&!controls.enabled(pendingTarget.provider));return <button type="button" disabled={busy[selected]||blocked} title={blocked?DISABLED_HINT:undefined} onClick={()=>void send(true)}>重新確認請求</button>;})()}
      {!current.pending_request_id&&current.turns.some(turn=>turn.status==='failed'||turn.status==='unknown')&&<button type="button" className="secondary" disabled={busy[selected]||!selectionReady} onClick={()=>void send(false,true)}>以新請求重試</button>}
+     {!current.pending_request_id&&failedTurn&&<p className="muted retry-preview">重試內容：{Array.from(failedTurn.message).slice(0,60).join('')}{Array.from(failedTurn.message).length>60?'…':''}</p>}
     </>}
     </div>
     {/* 模型區移入右側欄；輸入元件以 form 屬性綁回表單（workspace-sidebars 決策 2）。 */}
@@ -155,11 +174,13 @@ export default function Conversations(){
      </>}
     </ConversationInspector>
     {current&&target&&<form id="conversation-composer" className="composer panel" onSubmit={e=>{e.preventDefault();void send();}}>
-      <label>會話訊息<textarea rows={1} value={drafts[selected]??''} maxLength={22000} required disabled={busy[selected]||Boolean(current.pending_request_id)} onKeyDown={e=>submitOnKey(e,preferences.sendKey)} onChange={e=>{setDrafts(previous=>({...previous,[selected]:e.target.value}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}/></label>
+      <label>會話訊息<textarea rows={1} value={drafts[selected]??''} maxLength={22000} required onKeyDown={e=>submitOnKey(e,preferences.sendKey)} onChange={e=>{setDrafts(previous=>({...previous,[selected]:e.target.value}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}/></label>
       {marking[selected]&&drafts[selected]&&<div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={drafts[selected]} highlights={[]} spans={[]} marks={draftMarks[selected]??[]} onChange={marks=>setDraftMarks(previous=>({...previous,[selected]:marks}))}/></div>}
-      {Array.from(drafts[selected]??'').length>11000&&<p role="alert">訊息超過 11,000 碼位，請縮短後送出。</p>}
+      {draftLength>11000&&<p role="alert">訊息超過 11,000 碼位，請縮短後送出。</p>}
+      <p className="muted char-count" data-over={draftLength>11000}>{draftLength.toLocaleString('en-US')}／11,000</p>
       <div className="actions"><span/><button type="button" className="secondary" aria-pressed={Boolean(marking[selected])} disabled={busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'')} onClick={()=>{setMarking(previous=>({...previous,[selected]:!previous[selected]}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}>標記後送出</button>
-      <button type="submit" disabled={!selectionReady||targetBlocked||busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'').trim()||Array.from(drafts[selected]??'').length>11000}>送出會話訊息</button></div>
+      <button type="submit" disabled={Boolean(blockedReason)} aria-describedby={blockedReason?'conversation-send-reason':undefined}>送出會話訊息</button></div>
+      {blockedReason&&<p id="conversation-send-reason" className="muted send-reason">{blockedReason}</p>}
       <p className="muted target-summary">目前目標：{target.provider==='ollama'?`Ollama（本地）・${target.model}`:`${PROVIDER_NAMES[target.provider]}・${target.model||'尚未選擇模型'}`}</p>
      </form>}
    </div>
