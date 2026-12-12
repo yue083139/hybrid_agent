@@ -92,3 +92,48 @@ test("窄螢幕選完會話即收起會話欄；寬螢幕維持展開", async ()
   await userEvent.click(await within(list).findByRole("button", { name: "會話甲" }));
   expect(within(list).getByRole("button", { name: "展開會話欄" })).toHaveAttribute("aria-expanded", "false");
 });
+
+test("寬螢幕選完會話，會話欄維持展開（評審 m-2）", async () => {
+  serve();
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })));
+  render(<App />);
+  const list = await screen.findByRole("complementary", { name: "會話列表" });
+  await userEvent.click(await within(list).findByRole("button", { name: "會話甲" }));
+  expect(within(list).getByRole("button", { name: "收合會話欄" })).toHaveAttribute("aria-expanded", "true");
+});
+
+test("刪除確認開著時新增會話快捷鍵不作用；改點側欄新增會話則確認框關閉，不會轉而刪除新會話（評審 M-1）", async () => {
+  const calls = serve();
+  render(<App />);
+  await screen.findByRole("heading", { name: "會話甲" });
+  await userEvent.click(screen.getByRole("button", { name: "刪除會話" }));
+  expect(screen.getByRole("button", { name: "取消刪除" })).toHaveFocus();
+  fireEvent.keyDown(document.body, { key: "O", ctrlKey: true, shiftKey: true });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(calls.filter((c) => c === "POST /v1/conversations")).toHaveLength(0);
+  expect(screen.getByRole("heading", { name: "會話甲" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "新增會話" }));
+  await screen.findByRole("heading", { name: "新會話" });
+  expect(screen.queryByRole("dialog", { name: "刪除會話確認" })).toBeNull();
+  expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
+});
+
+test("模態框開著時「/」不把焦點移到背後輸入框；關閉中的模態框不擋快捷鍵（評審 m-1）", async () => {
+  serve();
+  await renderChat();
+  const box = screen.getByRole("textbox", { name: "訊息" });
+  const hidden = document.createElement("div");
+  hidden.hidden = true;
+  hidden.innerHTML = '<div role="dialog" aria-modal="true"></div>';
+  document.body.append(hidden);
+  (document.activeElement as HTMLElement | null)?.blur();
+  fireEvent.keyDown(document.body, { key: "/" });
+  expect(box).toHaveFocus();
+  hidden.hidden = false;
+  box.blur();
+  fireEvent.keyDown(document.body, { key: "/" });
+  expect(box).not.toHaveFocus();
+  fireEvent.keyDown(window, { key: "/", ctrlKey: true });
+  expect(screen.getByRole("dialog", { name: "鍵盤快捷鍵" })).toBeInTheDocument();
+  hidden.remove();
+});

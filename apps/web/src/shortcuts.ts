@@ -20,7 +20,10 @@ export function useShortcuts(list: Shortcut[]) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.isComposing || e.keyCode === 229) return;
-      const hit = ref.current.find((s) => s.match(e));
+      // 模態框開著時背後內容不可互動：只放行說明面板開關，免得焦點跳到對話框背後（評審 m-1）。
+      // RiskDialog 關閉時仍掛載、只藏在 hidden 祖先內，須排除，否則有回答就全鍵失效。
+      const modal = [...document.querySelectorAll('[aria-modal="true"]')].some((el) => !el.closest("[hidden]"));
+      const hit = ref.current.find((s) => s.match(e) && (!modal || s.match === KEYS.help.match));
       if (!hit) return;
       e.preventDefault();
       hit.run(e);

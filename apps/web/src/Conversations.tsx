@@ -65,7 +65,7 @@ export default function Conversations(){
  },[selected,target,modelKey,models,providerEnabled]);
  async function create(){
   if(!classifier.ready)return;
-  try{setGlobalError('');const row=parseConversation(await request('/v1/conversations',jsonBody('POST',{target:{provider:'ollama',model:classifier.model}})));remember(row);setSelected(row.id);await refresh();}
+  try{setGlobalError('');const row=parseConversation(await request('/v1/conversations',jsonBody('POST',{target:{provider:'ollama',model:classifier.model}})));remember(row);setSelected(row.id);setRename(false);setDeleting(false);await refresh();}
   catch(e){setGlobalError(errorText(e));}
  }
  async function update(fields:{title?:string;target?:Target}){
