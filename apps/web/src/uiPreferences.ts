@@ -11,18 +11,19 @@ export type UiPreferences = {
   codeWrap: boolean;
   sidebarOpen: boolean;
   inspectorOpen: boolean;
+  notifyDone: boolean;
 };
 
 // 預設值等於加入偏好前的畫面與操作（settings-preferences D2），唯主題改淺色（unified-soft-ui 決策 2，與 App.css 無屬性預設同步）。
 export const DEFAULT_PREFERENCES: UiPreferences = Object.freeze({
   thinkingOpen: false, theme: "light", fontSize: "medium", sendKey: "ctrl-enter",
-  autoScroll: false, codeWrap: true, sidebarOpen: true, inspectorOpen: true,
+  autoScroll: false, codeWrap: true, sidebarOpen: true, inspectorOpen: true, notifyDone: false,
 });
 
 const ALLOWED: { [K in keyof UiPreferences]: readonly UiPreferences[K][] } = {
   thinkingOpen: [true, false], theme: ["system", "light", "dark"], fontSize: ["small", "medium", "large"],
   sendKey: ["enter", "ctrl-enter"], autoScroll: [true, false], codeWrap: [true, false], sidebarOpen: [true, false],
-  inspectorOpen: [true, false],
+  inspectorOpen: [true, false], notifyDone: [true, false],
 };
 const FIELDS = Object.keys(ALLOWED) as (keyof UiPreferences)[];
 const MAX_RAW = 1024;

@@ -765,3 +765,13 @@ rows:
     守門: apps/web/src/Shortcuts.test.tsx
     狀態: covered
     卡: chat-shortcuts
+  - id: M-205
+    聲明: 介面偏好 notifyDone 為既有偏好鍵內白名單欄位、預設 false；只在設定頁開啟時請求通知權限，被拒時退回只改標題並說明
+    守門: apps/web/src/Notify.test.tsx；apps/web/src/uiPreferences.test.ts
+    狀態: covered
+    卡: reply-notify
+  - id: M-206
+    聲明: 分頁在背景時回覆完成或失敗才提示；系統通知只含固定字樣，不含問題、回答、模型或風險等級；回到分頁還原標題
+    守門: apps/web/src/Notify.test.tsx
+    狀態: covered
+    卡: reply-notify

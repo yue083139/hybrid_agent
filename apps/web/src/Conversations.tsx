@@ -9,6 +9,7 @@ import { MARK_HINT, MarkEditor } from './BlockReview';
 import { loadPreferences,submitOnKey,useUiPreferences } from './uiPreferences';
 import { tabMemory } from './conversationMemory';
 import Elapsed from './Elapsed';
+import { notifyReplyDone } from './notify';
 import { focusComposer, KEYS, useShortcuts } from './shortcuts';
 import { filterByTitle, groupByUpdated } from './conversationGroups';
 import { DISABLED_HINT, UNAVAILABLE_HINT, useProviderControls } from './providerControls';
@@ -97,8 +98,8 @@ export default function Conversations(){
    const reply=parseConversationReply(await request('/v1/conversations/'+cid+'/chat',jsonBody('POST',{...operation,expected_revision:current.revision})),cid);
    if(reply.turn.request_id!==operation.request_id||reply.turn.message!==operation.message||reply.turn.status!=='completed')throw new ApiError('回應與本輪請求不符，未確認保存');
    delete retries.current[cid];if(alive.current&&!deleted.current.has(cid)){// 等待期間可續打下一則；只有輸入框仍是剛送出的原文時才清空（chat-ergonomics 決策 2）。
-   if(!review&&!fresh&&!pending&&(draftsRef.current[cid]??'')===text){setDrafts(previous=>({...previous,[cid]:''}));setDraftMarks(previous=>({...previous,[cid]:[]}));setMarking(previous=>({...previous,[cid]:false}));}await load(cid);await refresh();}
-  }catch(e){if(alive.current&&!deleted.current.has(cid)){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}}
+   if(!review&&!fresh&&!pending&&(draftsRef.current[cid]??'')===text){setDrafts(previous=>({...previous,[cid]:''}));setDraftMarks(previous=>({...previous,[cid]:[]}));setMarking(previous=>({...previous,[cid]:false}));}await load(cid);await refresh();}notifyReplyDone(true);
+  }catch(e){notifyReplyDone(false);if(alive.current&&!deleted.current.has(cid)){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}}
   finally{inflight.current.delete(cid);if(alive.current)setBusy(previous=>({...previous,[cid]:false}));}
  }
  const lastTurn=current?.turns[current.turns.length-1];const turnKey=current?current.turns.length+':'+(lastTurn?.status??''):'';
