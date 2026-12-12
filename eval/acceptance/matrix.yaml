@@ -785,3 +785,8 @@ rows:
     守門: apps/web/src/EditQuestion.test.tsx
     狀態: covered
     卡: edit-question
+  - id: M-209
+    聲明: 會話頁帶人工覆寫的失敗請求不被一般送出沿用；同文重送改發新請求識別碼、不帶 override，由 gateway 重新判定
+    守門: apps/web/src/BlockReview.test.tsx
+    狀態: covered
+    卡: edit-question

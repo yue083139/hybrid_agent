@@ -89,10 +89,11 @@ export default function Conversations(){
   if(!text.trim()||Array.from(text).length>11000||(!pending&&selectedTarget.provider!=='ollama'&&!options?.some(item=>item.id===selectedTarget.model)))return;
   if(fresh||review)delete retries.current[cid];
   // 依標記重送與覆寫一律用新請求識別碼；覆寫不得沿用被擋那輪的冪等鍵。
+  // 一般送出也不得沿用帶覆寫的失敗請求：覆寫只對那次明確確認有效，同文重送要重新判定（edit-question 評審 M-1）。
   // 重試送的是失敗那輪原文，標記也必須是那輪自己的；草稿標記的碼位是照草稿算的，錯位套上會把原文的個資誤放行（評審 B-1）。
   const drafted=fresh?failed?.marks??[]:!review&&!pending&&marking[cid]?draftMarks[cid]??[]:[];
   const extra=review?{...(review.marks.length?{marks:review.marks}:{}),...(review.override?{override:review.override}:{})}:drafted.length?{marks:drafted}:{};
-  const old=retries.current[cid];const operation=pending?{request_id:pending.request_id,message:text,target:selectedTarget,...(pending.marks.length?{marks:pending.marks}:{})}:review?{request_id:crypto.randomUUID(),message:text,target:selectedTarget,...extra}:old&&old.message===text&&JSON.stringify(old.target)===JSON.stringify(selectedTarget)&&JSON.stringify(old.marks??[])===JSON.stringify(drafted)?old:{request_id:crypto.randomUUID(),message:text,target:selectedTarget,...extra};
+  const old=retries.current[cid];const operation=pending?{request_id:pending.request_id,message:text,target:selectedTarget,...(pending.marks.length?{marks:pending.marks}:{})}:review?{request_id:crypto.randomUUID(),message:text,target:selectedTarget,...extra}:old&&!old.override&&old.message===text&&JSON.stringify(old.target)===JSON.stringify(selectedTarget)&&JSON.stringify(old.marks??[])===JSON.stringify(drafted)?old:{request_id:crypto.randomUUID(),message:text,target:selectedTarget,...extra};
   retries.current[cid]=operation;inflight.current.add(cid);setBusy(previous=>({...previous,[cid]:true}));setErrors(previous=>({...previous,[cid]:''}));
   // 已存檔後的重新載入失敗不算本輪失敗，提示只發一次（reply-notify 評審 m-1）。
   let saved=false;
