@@ -10,6 +10,9 @@ import SettingsPage from "./SettingsPage";
 import { savedModel, saveModel } from "./modelPreferences";
 import { submitOnKey, useResolvedTheme, useUiPreferences } from "./uiPreferences";
 import { DISABLED_HINT, UNAVAILABLE_HINT, useProviderControls } from "./providerControls";
+import Elapsed from "./Elapsed";
+import ShortcutHelp from "./ShortcutHelp";
+import { focusComposer, HELP_EVENT, KEYS, useShortcuts } from "./shortcuts";
 import "./App.css";
 
 type Page = "chat" | "settings" | "conversations";
@@ -43,6 +46,16 @@ export default function App() {
   const [draftMarks, setDraftMarks] = useState<Mark[]>([]);
   const [busy, setBusy] = useState(false);
   const [preferences] = useUiPreferences();
+  const [showHelp, setShowHelp] = useState(false);
+  useShortcuts([
+    { ...KEYS.help, run: () => setShowHelp((shown) => !shown) },
+    { ...KEYS.focus, run: () => focusComposer() },
+  ]);
+  useEffect(() => {
+    const open = () => setShowHelp(true);
+    window.addEventListener(HELP_EVENT, open);
+    return () => window.removeEventListener(HELP_EVENT, open);
+  }, []);
   const theme = useResolvedTheme(preferences.theme);
   useEffect(() => {
     const root = document.documentElement;
@@ -152,7 +165,7 @@ export default function App() {
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}
             {entries.map((entry, i) => <article className="panel" key={i} aria-label={`第 ${i + 1} 則訊息`}>
               <h2>你</h2>
-              {entry.result ? <ChatResult message={entry.message} result={entry.result} review={{ judgedMarks: entry.marks, disabled: busy, cloudBlocked: entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider) ? DISABLED_HINT : undefined, onResend: (marks, override) => dispatch(entry.message, marks, entry.target, override), onLocal: () => processLocally(entry.message, entry.marks) }} /> : <><p className="message">{entry.message}</p>{entry.error ? <><p role="alert">{entry.error}</p><div className="actions-inline"><button type="button" className="secondary" disabled={busy || (entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider))} onClick={() => void dispatch(entry.message, entry.marks, entry.target)}>重試</button><button type="button" className="secondary" onClick={() => setMessage(entry.message)}>放回輸入框</button></div></> : <p role="status">正在等待 gateway…</p>}</>}
+              {entry.result ? <ChatResult message={entry.message} result={entry.result} review={{ judgedMarks: entry.marks, disabled: busy, cloudBlocked: entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider) ? DISABLED_HINT : undefined, onResend: (marks, override) => dispatch(entry.message, marks, entry.target, override), onLocal: () => processLocally(entry.message, entry.marks) }} /> : <><p className="message">{entry.message}</p>{entry.error ? <><p role="alert">{entry.error}</p><div className="actions-inline"><button type="button" className="secondary" disabled={busy || (entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider))} onClick={() => void dispatch(entry.message, entry.marks, entry.target)}>重試</button><button type="button" className="secondary" onClick={() => setMessage(entry.message)}>放回輸入框</button></div></> : <p role="status">正在等待 gateway…<Elapsed /></p>}</>}
             </article>)}
           </div>
           </div>
@@ -192,6 +205,7 @@ export default function App() {
           </form>
         </div>}
       </main>
+      {showHelp && <ShortcutHelp sendKey={preferences.sendKey} onClose={() => setShowHelp(false)} />}
     </div>
   );
 }

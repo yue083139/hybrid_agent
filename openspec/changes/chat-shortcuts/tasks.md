@@ -1,0 +1,14 @@
+# 任務
+
+## 1. 先寫驗收
+- [x] 1.1 `Shortcuts.test.tsx`：說明面板開關與 Esc、`/` 聚焦且輸入框內照常輸入、組字中不觸發、Ctrl＋K 聚焦搜尋、Ctrl＋Shift＋O 新增會話、改名 Esc 取消不送出、窄螢幕選完收欄（M-203、M-204）
+
+## 2. 實作
+- [x] 2.1 `shortcuts.ts`、`ShortcutHelp.tsx`、`App.tsx`、`ConversationInspector.tsx`（決策 1、2）
+- [x] 2.2 `Elapsed.tsx`（決策 3）；`Conversations.tsx`（決策 1、3、4）；`App.css` 樣式
+
+## 3. 驗證
+- [x] 3.1 變異實錄：拿掉組字守門 ⇒ 組字測試紅；拿掉「輸入元件內不攔 `/`」⇒ 聚焦測試紅；拿掉窄螢幕收欄 ⇒ 收欄測試紅。原組字測試連按兩次互相抵銷而假綠，已改逐一斷言
+- [ ] 3.2 `make gate-pr`
+- [ ] 3.3 實作輪對抗通道評審
+- [ ] 3.4 真瀏覽器實看（負責人）

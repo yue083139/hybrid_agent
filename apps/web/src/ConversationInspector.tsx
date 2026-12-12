@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { openShortcutHelp } from "./shortcuts";
 import { loadPreferences, useUiPreferences, type UiPreferences } from "./uiPreferences";
 
 // workspace-sidebars 決策 2、9：對話頁與會話頁右側「對話設定」欄。
@@ -23,6 +24,7 @@ export default function ConversationInspector({ id, children }: { id: string; ch
       <h3>介面偏好</h3>
       <label>送出鍵<select value={preferences.sendKey} onChange={(e) => update({ sendKey: e.target.value as UiPreferences["sendKey"] })}>{SEND_KEYS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {TOGGLES.map(([field, label]) => <label className="switch" key={field}><input type="checkbox" checked={preferences[field]} onChange={(e) => update({ [field]: e.target.checked })} /><span>{label}</span></label>)}
+      <button type="button" className="secondary shortcut-open" onClick={openShortcutHelp}>鍵盤快捷鍵（Ctrl／⌘＋/）</button>
     </div>
   </aside>;
 }
