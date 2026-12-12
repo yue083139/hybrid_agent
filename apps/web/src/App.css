@@ -203,7 +203,7 @@ input[type="range"]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border-ra
 /* 會話標題靠左、改名與刪除靠右成組，不平均攤開。 */
 /* 往下捲時懸浮在選單列下方，改名／刪除隨時可按；z-index 低於選單列、窄螢幕抽屜與彈窗（負責人 2026-12-11）。 */
 .conversation-head { position: sticky; top: calc(var(--nav-height) + var(--space-2)); z-index: 15; display: flex; align-items: center; flex-wrap: wrap; gap: var(--button-gap); margin: 1rem 0; padding: .6rem .75rem .6rem 1.25rem; background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.conversation-head h2 { margin: 0 auto 0 0; font-size: 1.25rem; overflow-wrap: anywhere; }
+.conversation-head h2 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
 .history-item { width: 100%; margin-top: .75rem; text-align: left; overflow-wrap: anywhere; }
 .history-item[aria-pressed="true"] { background: var(--nav-on-bg); color: var(--text); font-weight: 600; border-color: var(--accent); }
 .history-content { min-width: 0; }
@@ -252,9 +252,14 @@ button.danger:disabled { opacity: 0.5; }
 .route-summary { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: .25rem 0 0; font-size: .8rem; }
 .route-summary li { padding: .1rem .6rem; border-radius: 999px; background: var(--badge-safe-bg); color: var(--badge-safe-fg); }
 .route-summary .route-cloud_masked { background: var(--badge-sensitive-bg); color: var(--badge-sensitive-fg); }
-.route-summary .route-block, .route-summary .route-local { background: var(--badge-high-bg); color: var(--badge-high-fg); }
+.route-summary .route-block { background: var(--badge-high-bg); color: var(--badge-high-fg); }
+/* 本地回答＝未出境，不用警示色。 */
+.route-summary .route-local { background: var(--group-bg); color: var(--text); border: 1px solid var(--group-border); }
 .char-count { margin: .25rem 0 0; text-align: right; font-variant-numeric: tabular-nums; font-size: .8rem; }
 .char-count[data-over="true"] { color: var(--alert-fg); }
 .send-reason { margin: .25rem 0 0; text-align: right; font-size: .8rem; }
 .retry-preview { margin: .25rem 0 0; overflow-wrap: anywhere; }
 .actions-inline { display: flex; flex-wrap: wrap; gap: var(--button-gap); margin-top: .5rem; }
+/* 去向統計放在懸浮標題列內，捲動時仍看得到（chat-ergonomics 決策 6）。 */
+.conversation-title { margin-right: auto; min-width: 0; }
+.conversation-title h2 { margin: 0; }

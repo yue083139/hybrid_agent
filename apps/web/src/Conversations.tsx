@@ -150,8 +150,7 @@ export default function Conversations(){
     {controls.failed&&<p role="alert">{UNAVAILABLE_HINT}</p>}
     {targetBlocked&&controls.controls&&!controls.failed&&<p role="alert">{DISABLED_HINT}</p>}
     {current&&target&&<>
-     <div className="conversation-head"><h2>{current.title}</h2><button type="button" className="secondary" disabled={Boolean(current.pending_request_id)} onClick={()=>{setName(current.title);setRename(true);}}>改名會話</button><button type="button" className="secondary" onClick={()=>setDeleting(true)}>刪除會話</button></div>
-     {routeCounts.length>0&&<ul className="route-summary" aria-label="本會話去向統計">{routeCounts.map(([route,n])=><li key={route} className={'route-'+route.toLowerCase()}>{ROUTE_NAMES[route]} {n}</li>)}</ul>}
+     <div className="conversation-head"><div className="conversation-title"><h2>{current.title}</h2>{routeCounts.length>0&&<ul className="route-summary" aria-label="本會話去向統計">{routeCounts.map(([route,n])=><li key={route} className={'route-'+route.toLowerCase()}>{ROUTE_NAMES[route]} {n}</li>)}</ul>}</div><button type="button" className="secondary" disabled={Boolean(current.pending_request_id)} onClick={()=>{setName(current.title);setRename(true);}}>改名會話</button><button type="button" className="secondary" onClick={()=>setDeleting(true)}>刪除會話</button></div>
      {rename&&<form onSubmit={e=>{e.preventDefault();void update({title:name});}}><label>會話名稱<input value={name} onChange={e=>setName(e.target.value)} maxLength={80} required/></label><button type="submit">儲存名稱</button><button type="button" onClick={()=>setRename(false)}>取消改名</button></form>}
      {deleting&&<div role="dialog" aria-modal="true" aria-label="刪除會話確認" className="panel"><p>刪除後不能續聊此會話。受管冷備份可能保留至下一次成功清理；已送出的生成不能撤回。</p><button type="button" onClick={()=>void remove()}>確認刪除</button><button type="button" onClick={()=>setDeleting(false)}>取消刪除</button></div>}
      <div className="conversation" aria-label="持久會話紀錄" aria-live="polite">
