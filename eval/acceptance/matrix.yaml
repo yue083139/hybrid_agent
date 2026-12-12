@@ -775,3 +775,13 @@ rows:
     守門: apps/web/src/Notify.test.tsx
     狀態: covered
     卡: reply-notify
+  - id: M-207
+    聲明: 已完成輪次可把問題放回輸入框編輯，不自動送出；有不同草稿時標明取代草稿
+    守門: apps/web/src/EditQuestion.test.tsx
+    狀態: covered
+    卡: edit-question
+  - id: M-208
+    聲明: 任何放回輸入框的操作清空草稿標記並結束標記模式，送出不帶舊碼位標記
+    守門: apps/web/src/EditQuestion.test.tsx
+    狀態: covered
+    卡: edit-question

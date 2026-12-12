@@ -29,7 +29,9 @@ function AnswerText({ text, onCopy }: { text: string; onCopy: (text: string) => 
 }
 
 // history：已完成的歷史輪次可在卡片內改色，經標記端點持久化，只影響之後的上下文（override-three-choices UI4）。
-export default function ChatResult({ message, result, review, history }: { message: string; result: ChatResponse; review?: Review; history?: { marks: Mark[]; onChange: (marks: Mark[]) => void } }) {
+// edit：把問題放回輸入框重新編輯；有未送草稿時改標「取代草稿」，不默默蓋掉（edit-question 決策 2）。
+export type EditQuestion = { replacesDraft: boolean; onEdit: () => void };
+export default function ChatResult({ message, result, review, history, edit }: { message: string; result: ChatResponse; review?: Review; history?: { marks: Mark[]; onChange: (marks: Mark[]) => void }; edit?: EditQuestion }) {
   const [{ thinkingOpen }] = useUiPreferences();
   const [copyNotice, copy] = useCopy();
   const route = result.route === "LOCAL" ? result.requested_provider === "ollama" ? "本地模型" : result.level === "HIGH_RISK" ? "高危降級・本地回答" : "本地回答"
@@ -52,8 +54,9 @@ export default function ChatResult({ message, result, review, history }: { messa
       <div className="thinking-body">{result.thinking}</div>
     </details>}
     {result.answer !== null && <div className="answer"><AnswerText text={result.answer} onCopy={copy} /></div>}
-    {result.answer !== null && <div className="answer-actions">
-      <button type="button" className="secondary" onClick={() => copy(result.answer ?? "")}>複製回答</button>
+    {(result.answer !== null || edit) && <div className="answer-actions">
+      {result.answer !== null && <button type="button" className="secondary" onClick={() => copy(result.answer ?? "")}>複製回答</button>}
+      {edit && <button type="button" className="secondary" onClick={edit.onEdit}>{edit.replacesDraft ? "以此問題取代草稿" : "編輯問題"}</button>}
       {copyNotice && <span role="status" className="muted">{copyNotice}</span>}
     </div>}
     {result.sources.length > 0 && <div className="sources">
