@@ -101,8 +101,7 @@ test('送出鈕不可用時以可見文字說明原因',async()=>{
 
 test('重試不得帶草稿上的標記：送出的是失敗那輪原文與那輪自己的標記（評審 B-1 負例）',async()=>{
  const bodies:Record<string,unknown>[]=[];
- const failed=turn(1,'王小明身分證A123456789','failed') as ReturnType<typeof turn>&{marks:unknown[]};
- failed.marks=[{start:0,end:3,action:'MASK'}];
+ const failed={...turn(1,'王小明身分證A123456789','failed'),marks:[{start:0,end:3,action:'MASK'}]};
  serve([row(1,'會話甲','2026-12-12T00:00:00Z',[failed])],async body=>{bodies.push(body);return reply({code:'PROVIDER_ERROR'},502);});
  render(<Conversations/>);
  await userEvent.type(await screen.findByLabelText('會話訊息'),'這段草稿全部放行沒關係');
