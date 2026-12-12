@@ -452,3 +452,26 @@ test("覆寫重送失敗後，以一般送出重送同一原文不得沿用覆�
   expect(second.override).toBeUndefined();
   expect(second.request_id).not.toBe(first.request_id);
 });
+
+test("無覆寫的一般送出失敗後，同文重送沿用同一請求識別碼（冪等重試不因 M-1 藥方失效）", async () => {
+  const cid = "00000000-0000-4000-8000-000000000005";
+  const target = { provider: "openai", model: "m1", reasoning_effort: null };
+  const row = { id: cid, title: "會話", target, revision: 0, created_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", pending_request_id: null, turns: [] };
+  install((url) => {
+    if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: "會話", target, revision: 0, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
+    if (url === `/v1/conversations/${cid}/chat`) return response({ code: "HISTORY_UNAVAILABLE" }, 503);
+    if (url === `/v1/conversations/${cid}`) return response(row);
+    return undefined;
+  });
+  render(<Conversations />);
+  await screen.findByRole("option", { name: /m1/ });
+  await userEvent.type(screen.getByLabelText("會話訊息"), "合成的一般問題");
+  await userEvent.click(screen.getByRole("button", { name: "送出會話訊息" }));
+  await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/chat"))).toHaveLength(1));
+  await waitFor(() => expect(screen.getByRole("button", { name: "送出會話訊息" })).toBeEnabled());
+  await userEvent.click(screen.getByRole("button", { name: "送出會話訊息" }));
+  await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/chat"))).toHaveLength(2));
+  const [first, second] = calls.filter((c) => c.url.endsWith("/chat")).map((c) => c.body!);
+  expect(second.request_id).toBe(first.request_id);
+  expect(second.override).toBeUndefined();
+});
