@@ -4,6 +4,13 @@ on:
   push:
     branches: [dev, main]
 
+# 門禁只讀倉庫；同一分支新推送即取消舊的一輪。
+permissions:
+  contents: read
+concurrency:
+  group: gate-pr-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   gate-pr:
     runs-on: ubuntu-latest
@@ -17,6 +24,9 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - run: npm install -g @fission-ai/openspec@1.6.0
-      - run: uv sync --project services/gateway
+      # --locked：uv.lock 與 pyproject.toml 不一致即紅，不在 CI 默默重解依賴。
+      - run: uv sync --locked --project services/gateway
       - run: make web-install
       - run: make gate-pr
+      # gateway 供應 apps/web/dist；typecheck 為 --noEmit，正式建置只在這裡驗。
+      - run: npm --prefix apps/web run build
