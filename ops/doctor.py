@@ -14,7 +14,8 @@ PROFILES = ("dev", "gate-pr", "gate-eval")
 
 
 def env_value(key, default, root=ROOT):
-    """與 gateway 同序：環境變數 > 倉庫根目錄 .env > 預設；只解析 KEY=VALUE，不展開變數。"""
+    """與 gateway 同序：環境變數 > 倉庫根目錄 .env > 預設。doctor 跑在系統 Python、未必有 python-dotenv，
+    此處只照 dotenv 的常見寫法解析：`export ` 前綴、引號、未加引號值的「空白＋#」行尾註解；不展開變數。"""
     if key in os.environ:
         return os.environ[key]
     try:
@@ -23,9 +24,14 @@ def env_value(key, default, root=ROOT):
         return default
     value = default
     for line in lines:
-        name, sep, raw = line.strip().partition("=")
-        if sep and name.strip() == key and not name.lstrip().startswith("#"):
-            value = raw.strip().strip("'\"")
+        name, sep, raw = line.strip().removeprefix("export ").partition("=")
+        if not sep or name.strip() != key or name.lstrip().startswith("#"):
+            continue
+        raw = raw.strip()
+        if raw[:1] in {"'", '"'} and raw[:1] in raw[1:]:
+            value = raw[1 : raw.index(raw[0], 1)]
+        else:
+            value = raw.split(" #", 1)[0].split("\t#", 1)[0].strip()
     return value
 
 

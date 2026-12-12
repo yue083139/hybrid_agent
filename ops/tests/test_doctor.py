@@ -130,3 +130,17 @@ def test_env_value_reads_root_dotenv_after_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("HYBRID_HISTORY_REDIS_PORT", "16381")
     assert doctor.env_value("HYBRID_HISTORY_REDIS_PORT", "16379", tmp_path) == "16381"
     assert doctor.env_value("HYBRID_HISTORY_REDIS_PORT", "16379", tmp_path / "missing") == "16381"
+
+
+def test_env_value_matches_dotenv_comment_and_export(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(
+        "HYBRID_HISTORY_REDIS_PORT=16380 # 行尾註解\n"
+        "export HYBRID_OLLAMA_BASE_URL=http://localhost:1\n"
+        "HYBRID_GATEWAY_PORT=\"8001 #不是註解\"\n",
+        encoding="utf-8",
+    )
+    for key in ("HYBRID_HISTORY_REDIS_PORT", "HYBRID_OLLAMA_BASE_URL", "HYBRID_GATEWAY_PORT"):
+        monkeypatch.delenv(key, raising=False)
+    assert doctor.env_value("HYBRID_HISTORY_REDIS_PORT", "16379", tmp_path) == "16380"
+    assert doctor.env_value("HYBRID_OLLAMA_BASE_URL", "", tmp_path) == "http://localhost:1"
+    assert doctor.env_value("HYBRID_GATEWAY_PORT", "", tmp_path) == "8001 #不是註解"

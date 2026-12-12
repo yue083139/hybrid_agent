@@ -14,5 +14,8 @@ harness 對抗分析（2026-12-13）實錄：`config.py` 的 `env_file=".env"` �
 ## 產品現在要不要
 要：README 第一步就是 `cp .env.example .env`，使用者照做卻無效且無任何提示。成本：無依賴、無契約變更。
 
+## 遷移（評審 m-1）
+修正前已照舊範本複製 `.env` 者，根目錄 `.env` 有未註解的 `HYBRID_OLLAMA_CLASSIFIER_MODEL=qwen3:4b`；修正前從未被讀到、實際走裝置推薦，修正後會被當成明示而固定 4b。要沿用裝置推薦，請把該行註解掉（README 已註明）。
+
 ## 有意不改
 - `ops/gate_eval.py` 寫死 `--model qwen3:4b`、不讀設定：改它等於改門禁所用分類模型，屬 S 檔，列 followup（主人 @yue083139）。
