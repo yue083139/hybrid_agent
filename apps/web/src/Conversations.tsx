@@ -94,12 +94,14 @@ export default function Conversations(){
   const extra=review?{...(review.marks.length?{marks:review.marks}:{}),...(review.override?{override:review.override}:{})}:drafted.length?{marks:drafted}:{};
   const old=retries.current[cid];const operation=pending?{request_id:pending.request_id,message:text,target:selectedTarget,...(pending.marks.length?{marks:pending.marks}:{})}:review?{request_id:crypto.randomUUID(),message:text,target:selectedTarget,...extra}:old&&old.message===text&&JSON.stringify(old.target)===JSON.stringify(selectedTarget)&&JSON.stringify(old.marks??[])===JSON.stringify(drafted)?old:{request_id:crypto.randomUUID(),message:text,target:selectedTarget,...extra};
   retries.current[cid]=operation;inflight.current.add(cid);setBusy(previous=>({...previous,[cid]:true}));setErrors(previous=>({...previous,[cid]:''}));
+  // 已存檔後的重新載入失敗不算本輪失敗，提示只發一次（reply-notify 評審 m-1）。
+  let saved=false;
   try{
    const reply=parseConversationReply(await request('/v1/conversations/'+cid+'/chat',jsonBody('POST',{...operation,expected_revision:current.revision})),cid);
    if(reply.turn.request_id!==operation.request_id||reply.turn.message!==operation.message||reply.turn.status!=='completed')throw new ApiError('回應與本輪請求不符，未確認保存');
-   delete retries.current[cid];if(alive.current&&!deleted.current.has(cid)){// 等待期間可續打下一則；只有輸入框仍是剛送出的原文時才清空（chat-ergonomics 決策 2）。
-   if(!review&&!fresh&&!pending&&(draftsRef.current[cid]??'')===text){setDrafts(previous=>({...previous,[cid]:''}));setDraftMarks(previous=>({...previous,[cid]:[]}));setMarking(previous=>({...previous,[cid]:false}));}await load(cid);await refresh();}notifyReplyDone(true);
-  }catch(e){notifyReplyDone(false);if(alive.current&&!deleted.current.has(cid)){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}}
+   delete retries.current[cid];saved=true;notifyReplyDone(true);if(alive.current&&!deleted.current.has(cid)){// 等待期間可續打下一則；只有輸入框仍是剛送出的原文時才清空（chat-ergonomics 決策 2）。
+   if(!review&&!fresh&&!pending&&(draftsRef.current[cid]??'')===text){setDrafts(previous=>({...previous,[cid]:''}));setDraftMarks(previous=>({...previous,[cid]:[]}));setMarking(previous=>({...previous,[cid]:false}));}await load(cid);await refresh();}
+  }catch(e){if(!saved)notifyReplyDone(false);if(alive.current&&!deleted.current.has(cid)){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}}
   finally{inflight.current.delete(cid);if(alive.current)setBusy(previous=>({...previous,[cid]:false}));}
  }
  const lastTurn=current?.turns[current.turns.length-1];const turnKey=current?current.turns.length+':'+(lastTurn?.status??''):'';
