@@ -715,3 +715,13 @@ rows:
     守門: apps/web/src/HighlightCard.test.tsx；apps/web/src/themeContrast.test.ts
     狀態: covered
     卡: edge-anchored-layout
+  - id: M-200
+    聲明: 會話整體判定命中落在 JSON 框架者忽略、落在跳脫序列或跨輪者擴到輪內容邊界後遮罩；名單與標記字面值只在逐輪比對；逐輪投影不對齊仍判高危
+    守門: services/gateway/tests/test_context_projection.py
+    狀態: covered
+    卡: context-projection
+  - id: M-201
+    聲明: 會話中的標記與憑證覆寫可生效且憑證以占位符出境；內容命中名單仍遮罩或擋下
+    守門: services/gateway/tests/test_context_projection.py
+    狀態: covered
+    卡: context-projection
