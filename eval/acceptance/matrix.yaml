@@ -755,3 +755,13 @@ rows:
     守門: apps/web/src/TempChatErgonomics.test.tsx；apps/web/src/Conversations.test.tsx
     狀態: covered
     卡: chat-ergonomics
+  - id: M-203
+    聲明: 快捷鍵新增會話、聚焦搜尋、聚焦輸入框、開關說明面板；組字中不觸發；輸入框內打「/」照常輸入
+    守門: apps/web/src/Shortcuts.test.tsx
+    狀態: covered
+    卡: chat-shortcuts
+  - id: M-204
+    聲明: 等待回覆顯示經過秒數；窄螢幕選完會話即收起會話欄；改名與刪除確認可用 Esc 取消
+    守門: apps/web/src/Shortcuts.test.tsx
+    狀態: covered
+    卡: chat-shortcuts
