@@ -32,6 +32,7 @@ ErrorCode = Literal[
     "OVERRIDE_CONFIRMATION_REQUIRED",
     "PROVIDER_DISABLED",
     "PROVIDER_CONTROLS_UNAVAILABLE",
+    "LOCAL_UNAVAILABLE",
 ]
 Marks = Annotated[list[Mark], Field(max_length=200)]
 

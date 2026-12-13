@@ -362,31 +362,38 @@ def test_device_measurement_mutations(tmp_path, name, source):
 STREAM_ENDPOINT_FILES = ("app.py", "api/conversations.py")
 
 
+def own_nodes(fn):
+    """函式自身的節點，不含巢狀函式：外層含 yield 與內層呼叫 run_stream 不可混為一談。"""
+    stack = list(ast.iter_child_nodes(fn))
+    while stack:
+        node = stack.pop()
+        yield node
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            stack.extend(ast.iter_child_nodes(node))
+
+
+def calls_run_stream(node):
+    return isinstance(node, ast.Call) and (
+        (isinstance(node.func, ast.Name) and node.func.id == "run_stream")
+        or (isinstance(node.func, ast.Attribute) and node.func.attr == "run_stream")
+    )
+
+
 def inline_generation_violations(source: str):
-    """streaming-replies D5：run_stream 只准在生成工作內呼叫，HTTP 回應產生器（含 yield 的函式）內不得出現，
-    否則斷線時生成被 CancelledError 打斷、保存的 await 失效（探針 P1）。回 (違規, run_stream 呼叫總數)。"""
-    found, total = [], 0
-    for fn in ast.walk(ast.parse(source)):
-        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        own = [
-            node
-            for node in ast.walk(fn)
-            if isinstance(node, ast.Call)
-            and (
-                (isinstance(node.func, ast.Name) and node.func.id == "run_stream")
-                or (isinstance(node.func, ast.Attribute) and node.func.attr == "run_stream")
-            )
-        ]
-        if any(isinstance(node, (ast.Yield, ast.YieldFrom)) for node in ast.walk(fn)) and own:
-            found.append(fn.name)
-    for node in ast.walk(ast.parse(source)):
-        if (
-            isinstance(node, ast.Call)
-            and getattr(node.func, "attr", getattr(node.func, "id", None)) == "run_stream"
-        ):
-            total += 1
-    return found, total
+    """streaming-replies D5：run_stream 只准在生成工作內呼叫，
+    HTTP 回應產生器（自身含 yield 的函式）內不得出現，
+    否則斷線時生成被 CancelledError 打斷、保存的 await 失效（探針 P1）。
+    回 (違規, run_stream 呼叫總數)。
+    """
+    tree = ast.parse(source)
+    found = [
+        fn.name
+        for fn in ast.walk(tree)
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and any(isinstance(node, (ast.Yield, ast.YieldFrom)) for node in own_nodes(fn))
+        and any(calls_run_stream(node) for node in own_nodes(fn))
+    ]
+    return found, sum(1 for node in ast.walk(tree) if calls_run_stream(node))
 
 
 def test_no_inline_generation():
@@ -423,3 +430,10 @@ def test_inline_generation_mutation_turns_red():
     )
     assert moved != GOOD_STREAM
     assert inline_generation_violations(moved)[0] == ["body"]
+    # 巢狀：外層產生器內定義的函式呼叫 run_stream 仍算在產生器的生命週期外（生成工作），不誤判；
+    # 但產生器自身呼叫就紅。
+    nested = "async def outer():\n    async def work():\n        await run_stream(p)\n    yield 1\n"
+    assert inline_generation_violations(nested) == ([], 1)
+    assert inline_generation_violations(nested.replace("    yield 1", "    yield await run_stream(p)"))[
+        0
+    ] == ["outer"]

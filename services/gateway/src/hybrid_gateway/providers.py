@@ -99,58 +99,174 @@ async def call_provider(
                 raise ValueError()
 
             async def send(tools):
-                extra = (
-                    {
-                        "tools": OPENAI_SEARCH_TOOLS,
-                        "tool_choice": "required",
-                        "include": ["web_search_call.action.sources"],
-                    }
-                    if tools
-                    else {}
-                )
                 return await client.responses.create(
-                    model=model,
-                    input=message + OPENAI_SOURCE_REQUEST if tools else message,
-                    store=False,
-                    stream=False,
-                    max_output_tokens=4096,
-                    **({"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}),
-                    **({"instructions": system} if system is not None else {}),
-                    **extra,
+                    stream=False, **_openai_request(model, message, tools, reasoning_effort, system)
                 )
 
             result, searched = await _with_tool_fallback(send, web_search)
-        text = result.output_text
-        if (
-            result.status != "completed"
-            or not isinstance(text, str)
-            or not text.strip()
-            or api_key.get_secret_value() in text
-            or any(item.type not in OPENAI_OUTPUT_ITEMS for item in result.output)
-            or (not searched and any(item.type == "web_search_call" for item in result.output))
-        ):
-            raise ValueError()
-        pairs = [
-            (note.url, note.title)
-            for item in result.output
-            if item.type == "message"
-            for part in item.content
-            if part.type == "output_text"
-            for note in (part.annotations or [])
-            if note.type == "url_citation"
-        ]
-        # 時間等資料源未必有網址；只補供應商實際檢索 URL，引用標題優先。
-        if searched:
-            pairs.extend(
-                (source.url, None)
-                for item in result.output
-                if item.type == "web_search_call"
-                for source in (getattr(item.action, "sources", None) or [])
-                if source.type == "url"
-            )
-        return ProviderAnswer(text, _sources(pairs, api_key) if searched else [])
+        return _openai_answer(result, api_key, searched)
     except Exception:
         raise RuntimeError("PROVIDER_ERROR") from None
+
+
+def _openai_request(model, message, tools, reasoning_effort, system) -> dict:
+    """串流與非串流共用的請求參數（除 stream 外逐鍵相同，streaming-replies D4）。"""
+    extra = (
+        {
+            "tools": OPENAI_SEARCH_TOOLS,
+            "tool_choice": "required",
+            "include": ["web_search_call.action.sources"],
+        }
+        if tools
+        else {}
+    )
+    return {
+        "model": model,
+        "input": message + OPENAI_SOURCE_REQUEST if tools else message,
+        "store": False,
+        "max_output_tokens": 4096,
+        **({"reasoning": {"effort": reasoning_effort}} if reasoning_effort else {}),
+        **({"instructions": system} if system is not None else {}),
+        **extra,
+    }
+
+
+def _anthropic_request(model, message, tools, reasoning_effort, system) -> dict:
+    extra = {"tools": ANTHROPIC_SEARCH_TOOLS} if tools else {}
+    extra.update(reasoning_parameters("anthropic", model, reasoning_effort))
+    if system is not None:
+        extra["system"] = system
+    return {"model": model, "max_tokens": 4096, "messages": [{"role": "user", "content": message}], **extra}
+
+
+async def stream_provider(
+    provider: str,
+    model: str,
+    message: str,
+    api_key: SecretStr,
+    *,
+    on_text,
+    web_search: bool = False,
+    reasoning_effort: str | None = None,
+    system: str | None = None,
+) -> ProviderAnswer:
+    """逐段把上游文字交 on_text，結束時回驗證過的完成全文；任何失敗一律 PROVIDER_ERROR。
+
+    Gemini 與 Anthropic 搜尋開啟時走緩衝：現行非串流呼叫驗證通過後一次交出（streaming-replies D4）。
+    """
+    try:
+        if provider == "gemini" or (provider == "anthropic" and web_search):
+            answer = await call_provider(
+                provider,
+                model,
+                message,
+                api_key,
+                web_search=web_search,
+                reasoning_effort=reasoning_effort,
+                system=system,
+            )
+            await on_text(answer.text)
+            return answer
+        if provider == "anthropic":
+            return await _anthropic_stream(model, message, api_key, reasoning_effort, system, on_text)
+        if provider != "openai":
+            raise ValueError()
+        async with asyncio.timeout(CHAT_TIMEOUT), _client(api_key) as client:
+            ids = _model_ids(await client.models.list(), api_key)
+            if model not in ids:
+                raise ValueError()
+            emitted = False
+            streamed: list[str] = []
+
+            async def send(tools):
+                nonlocal emitted
+                stream = await client.responses.create(
+                    stream=True, **_openai_request(model, message, tools, reasoning_effort, system)
+                )
+                final = None
+                try:
+                    async with stream:
+                        async for event in stream:
+                            if event.type == "response.output_text.delta":
+                                emitted = True
+                                streamed.append(event.delta)
+                                await on_text(event.delta)
+                            elif event.type == "response.completed":
+                                final = event.response
+                            elif event.type in {"response.failed", "response.incomplete", "error"}:
+                                raise ValueError()
+                except Exception:
+                    # 已交出逐段後不得降級重送：包成非 400 錯誤，讓 _with_tool_fallback 原樣上拋。
+                    if emitted:
+                        raise ValueError() from None
+                    raise
+                if final is None:
+                    raise ValueError()
+                return final
+
+            result, searched = await _with_tool_fallback(send, web_search)
+        answer = _openai_answer(result, api_key, searched)
+        # 完成物件須等於已交出的逐段串接；不等表示上游自相矛盾，不採信（D4）。
+        if answer.text != "".join(streamed):
+            raise ValueError()
+        return answer
+    except Exception:
+        raise RuntimeError("PROVIDER_ERROR") from None
+
+
+async def _anthropic_stream(model, message, api_key, reasoning_effort, system, on_text) -> ProviderAnswer:
+    async with asyncio.timeout(CHAT_TIMEOUT), _additional_client("anthropic", api_key) as client:
+        if model not in await _additional_model_ids(client, "anthropic", api_key):
+            raise ValueError()
+        request = _anthropic_request(model, message, False, reasoning_effort, system)
+        streamed = []
+        async with client.messages.stream(**request) as stream:
+            async for text in stream.text_stream:
+                streamed.append(text)
+                await on_text(text)
+            result = await stream.get_final_message()
+    text, _ = _anthropic_text(result, False)
+    if (
+        not isinstance(text, str)
+        or not text.strip()
+        or api_key.get_secret_value() in text
+        or text != "".join(streamed)
+    ):
+        raise ValueError()
+    return ProviderAnswer(text, [])
+
+
+def _openai_answer(result, api_key: SecretStr, searched: bool) -> ProviderAnswer:
+    """非串流與串流（response.completed 的完成物件）共用的全文驗證（streaming-replies D4）。"""
+    text = result.output_text
+    if (
+        result.status != "completed"
+        or not isinstance(text, str)
+        or not text.strip()
+        or api_key.get_secret_value() in text
+        or any(item.type not in OPENAI_OUTPUT_ITEMS for item in result.output)
+        or (not searched and any(item.type == "web_search_call" for item in result.output))
+    ):
+        raise ValueError()
+    pairs = [
+        (note.url, note.title)
+        for item in result.output
+        if item.type == "message"
+        for part in item.content
+        if part.type == "output_text"
+        for note in (part.annotations or [])
+        if note.type == "url_citation"
+    ]
+    # 時間等資料源未必有網址；只補供應商實際檢索 URL，引用標題優先。
+    if searched:
+        pairs.extend(
+            (source.url, None)
+            for item in result.output
+            if item.type == "web_search_call"
+            for source in (getattr(item.action, "sources", None) or [])
+            if source.type == "url"
+        )
+    return ProviderAnswer(text, _sources(pairs, api_key) if searched else [])
 
 
 async def probe_provider_capabilities(provider: str, model: str, api_key: SecretStr) -> dict:
@@ -543,16 +659,8 @@ async def _additional_chat(provider, model, message, api_key, web_search, reason
         else:
 
             async def send(tools):
-                extra = {"tools": ANTHROPIC_SEARCH_TOOLS} if tools else {}
-                extra.update(reasoning_parameters(provider, model, reasoning_effort))
-                if system is not None:
-                    extra["system"] = system
                 return await client.messages.create(
-                    model=model,
-                    max_tokens=4096,
-                    stream=False,
-                    messages=[{"role": "user", "content": message}],
-                    **extra,
+                    stream=False, **_anthropic_request(model, message, tools, reasoning_effort, system)
                 )
 
             result, searched = await _with_tool_fallback(send, web_search)

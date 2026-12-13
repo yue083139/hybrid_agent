@@ -24,7 +24,14 @@ from hybrid_gateway.api.settings import router as settings_router
 from hybrid_gateway.api_guard import OriginGuard, validation_no_echo
 from hybrid_gateway.config import Settings, get_settings
 from hybrid_gateway.device_fit_setting import DeviceFitSetting
-from hybrid_gateway.egress import DispatchFailure, answers_locally, dispatch, provider_metadata
+from hybrid_gateway.egress import (
+    DispatchFailure,
+    answers_locally,
+    dispatch,
+    prepare_stream,
+    provider_metadata,
+    run_stream,
+)
 from hybrid_gateway.history_controls import Sweeper
 from hybrid_gateway.history_errors import HistoryError
 from hybrid_gateway.history_ops import prune_backups
@@ -52,6 +59,7 @@ from hybrid_gateway.risk import OverrideRejected, apply_override, classify
 from hybrid_gateway.runtime_settings import RiskActionSetting
 from hybrid_gateway.storage_lock import LifecycleLock
 from hybrid_gateway.storage_paths import secure_directory
+from hybrid_gateway.streaming import StreamFailure, generation_response
 from hybrid_gateway.vault import Vault
 
 # src/hybrid_gateway/app.py → 倉根 apps/web/dist（npm run build 產出）
@@ -113,6 +121,9 @@ def create_app(
         try:
             yield
         finally:
+            for generation in list(app.state.generations):
+                generation.cancel()
+            await asyncio.gather(*app.state.generations, return_exceptions=True)
             warmup.cancel()
             if sweeping is not None:
                 sweeping.cancel()
@@ -142,6 +153,8 @@ def create_app(
     app.state.history_backup_error = False
     app.state.storage_available = True
     app.state.history_backend = RedisBackend(settings.history_redis_port)
+    # 串流生成工作的強參照，結束即移除；關機時一併取消（streaming-replies D5）。
+    app.state.generations = set()
     app.add_middleware(KeyMediaGuard)
     app.add_middleware(OriginGuard, settings=settings)
     app.add_middleware(HistoryGuard, settings=settings)
@@ -208,8 +221,8 @@ def create_app(
         )
         return decision.result
 
-    @app.post("/v1/chat", response_model=ChatResponse)
-    async def chat(body: ChatRequest):
+    async def prepare_chat(body: ChatRequest):
+        """JSON 與串流入口共用的前置流程（streaming-replies D1）；覆寫被拒時拋 OverrideRejected。"""
         rules = load_rules(app.state)
         # 指示只讀一次：遮罩避讓與附帶用同一份，避免兩次讀取之間被改寫（D5）。
         loaded = read_instructions(app.state)
@@ -223,12 +236,9 @@ def create_app(
             reserved=reserved,
         )
         original_reason = decision.result.reason_code
-        try:
-            decision, overridden = apply_override(
-                decision, body.message, body.marks, body.override, body.target, reserved=reserved
-            )
-        except OverrideRejected as e:
-            return JSONResponse({"code": e.code}, status_code=e.status)
+        decision, overridden = apply_override(
+            decision, body.message, body.marks, body.override, body.target, reserved=reserved
+        )
         literals = tuple(
             tuple(dict.fromkeys(body.message[m.start : m.end] for m in body.marks if m.action == action))
             for action in ("MASK", "BLOCK")
@@ -245,11 +255,10 @@ def create_app(
             marks=literals,
         )
         request_id = secrets.token_hex(8)
-        log = logging.getLogger("hybrid_gateway.request")
         if overridden:
             # 出境前就記：供應商失敗時內容可能已送達，稽核不能依賴出境成功。
             # 稽核只記這幾欄；原文、標記片段、雜湊與確認詞一律不記。
-            log.info(
+            logging.getLogger("hybrid_gateway.request").info(
                 "id=%s override=true mode=%s original_reason=%s categories=%s route=%s instructions=%s",
                 request_id,
                 body.override.mode,
@@ -258,6 +267,26 @@ def create_app(
                 decision.result.route,
                 instructions_status(attachment, decision.result.route),
             )
+        return decision, attachment, request_id
+
+    def result_line(request_id, result, suffix=""):
+        logging.getLogger("hybrid_gateway.request").info(
+            "id=%s level=%s categories=%s reason_code=%s route=%s instructions=%s" + suffix,
+            request_id,
+            result.level,
+            ",".join(result.categories),
+            result.reason_code,
+            result.route,
+            result.instructions_status,
+            *(("true" if result.stopped else "false",) if suffix else ()),
+        )
+
+    @app.post("/v1/chat", response_model=ChatResponse)
+    async def chat(body: ChatRequest):
+        try:
+            decision, attachment, request_id = await prepare_chat(body)
+        except OverrideRejected as e:
+            return JSONResponse({"code": e.code}, status_code=e.status)
         try:
             result = await dispatch(
                 decision,
@@ -272,16 +301,46 @@ def create_app(
             # 與覆寫稽核行共用請求 id：覆寫後遇停用時，稽核記下實際的拒絕結果。
             audit_refusal(request_id, e.code, body.target.provider)
             return JSONResponse({"code": e.code}, status_code=e.status)
-        log.info(
-            "id=%s level=%s categories=%s reason_code=%s route=%s instructions=%s",
-            request_id,
-            result.level,
-            ",".join(result.categories),
-            result.reason_code,
-            result.route,
-            result.instructions_status,
-        )
+        result_line(request_id, result)
         return result
+
+    @app.post("/v1/chat/stream", response_model=None)
+    async def chat_stream(body: ChatRequest):
+        """判定與出境前置檢查在 200 之前，錯誤同 /v1/chat 為 JSON；之後逐段（D1、D4、D5）。"""
+        try:
+            decision, attachment, request_id = await prepare_chat(body)
+        except OverrideRejected as e:
+            return JSONResponse({"code": e.code}, status_code=e.status)
+        try:
+            plan = await prepare_stream(
+                decision,
+                body.message,
+                body.target,
+                vault=app.state.vault,
+                controls=app.state.provider_controls,
+                instructions=attachment,
+            )
+        except DispatchFailure as e:
+            audit_refusal(request_id, e.code, body.target.provider)
+            return JSONResponse({"code": e.code}, status_code=e.status)
+
+        async def generation(sink, stop):
+            try:
+                result = await run_stream(
+                    plan, body.target, ollama, controls=app.state.provider_controls, sink=sink, stop=stop
+                )
+            except DispatchFailure as e:
+                audit_refusal(request_id, e.code, body.target.provider)
+                return "error", {"code": e.code}
+            except StreamFailure as e:
+                logging.getLogger("hybrid_gateway.request").info(
+                    "id=%s stream=true error=%s", request_id, e.code
+                )
+                return "error", {"code": e.code}
+            result_line(request_id, result, " stream=true stopped=%s")
+            return "done", result.model_dump(mode="json")
+
+        return generation_response(app, generation)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:

@@ -167,6 +167,17 @@ class ChatResponse(ClassifyResponse):
     sources: Annotated[list[Source], Field(max_length=20)]
     thinking: str | None = None
     instructions_status: InstructionsStatus = "NONE"
+    # 只在串流被停止時出現；未停止時連鍵都不輸出，舊資料與 JSON 端點零差異（streaming-replies D6，探針 P4）。
+    stopped: Literal[True] | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def stopped_is_partial_answer(self):
+        # 契約不變量：停止 ⇒ 路由為雲端或本地、answer 為字串、無來源。
+        if self.stopped and (
+            self.route not in {"CLOUD", "CLOUD_MASKED", "LOCAL"} or self.answer is None or self.sources
+        ):
+            raise ValueError("停止結果的路由或內容不符契約")
+        return self
 
     @model_validator(mode="after")
     def blocked_has_no_instructions(self):
