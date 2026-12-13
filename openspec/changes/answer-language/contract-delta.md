@@ -1,6 +1,6 @@
 # 契約差異：answer-language v0.2
 
-狀態：待負責人批准。依據：負責人 2026-12-13 原話（見 proposal）。
+狀態：負責人 2026-12-13 於對話中選「批准」，已批准；預設值裁「不指定（NONE）」；全量門禁裁「跳過 gate-eval」（只跑 gate-pr，都綠否標 gate-eval 未跑）。依據：負責人 2026-12-13 原話（見 proposal）。
 
 1. `info.version` 0.11.0 → 0.12.0；抬頭補一行「# answer-language：新增 /v1/answer-language（GET／PUT）、AnswerLanguage／AnswerLanguageWrite schema（v0.12.0）」。
 2. 新端點 `/v1/answer-language`：
