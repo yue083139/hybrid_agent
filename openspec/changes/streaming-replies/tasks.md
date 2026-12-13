@@ -1,4 +1,4 @@
-# Tasks v0.2.1
+# Tasks v0.2.2
 
 ## 0. 提案期（本批）
 
@@ -17,14 +17,14 @@
 
 ## 2. 先寫驗收（全部先紅）
 
-- [ ] 2.1 gateway `tests/test_streaming_buffer.py`：D3 `test_release_buffer_properties`（切段窮舉＋固定種子隨機）、`test_stream_consistency_mismatch_is_error`
-- [ ] 2.2 gateway `tests/test_streaming_endpoints.py`：D1 `test_stream_endpoints_classifier_fault_zero_egress`、`test_stream_pre_dispatch_errors_are_json`；D2 `test_stream_event_grammar`；`test_stream_and_json_preflow_equivalent`；D4 `test_dispatch_stream_matches_dispatch`、`test_stream_precheck_errors_are_json`、`test_disabled_between_precheck_and_run`、`test_search_toggle_between_snapshots`、`test_local_midstream_failure`；D6 `test_stopped_turn_contract`、`test_stopped_answer_excludes_pending`、`test_no_stopped_key_when_not_stopped`；D8 `test_stream_logs_have_no_content`
-- [ ] 2.3 gateway `tests/test_streaming_adapters.py`（MockTransport 合成本體，格式同探針 P2）：D4 `test_openai_stream_terminal_events`、`test_anthropic_search_is_buffered`、`test_gemini_is_buffered`、`test_ollama_stream_overflow_notice`、工具 400 降級只在零 `delta` 時發生
-- [ ] 2.4 gateway `tests/test_streaming_disconnect.py`（真 uvicorn）：D5 `test_disconnect_stops_upstream_and_saves`、`test_disconnect_during_local_answer`；每個請求結束後生成工作集合為空
-- [ ] 2.5 gateway `tests/test_egress_failclosed.py` 增兩個串流端點的判定器故障負例（同 2.2 第一條，放在既有 fail-closed 檔以便門禁聚合）
-- [ ] 2.6 gateway `tests/test_architecture.py`：`ADAPTERS` 加 `stream_provider`、守衛擴及呼叫 `get_secret` 的函式、`prepare_stream`／`run_stream` 第一句取快照、`test_no_inline_generation`；各附變異實錄（含 `get_secret` 移到快照前、`plan.target.provider`）
-- [ ] 2.7 web：`api.test.ts`（SSE 解析器任意切段、嚴格錯誤）、`App.test.tsx` 與 `Conversations.test.tsx`（逐段顯示、停止、`error` 丟棄草稿、`stopped` 標示、停止後重新載入 ≤ 3 次、含 `LOCAL_UNAVAILABLE` 失敗輪次的會話能載入）
-- [ ] 2.8 跑一次確認 2.1～2.7 皆紅（原樣輸出貼 PR）
+- [x] 2.1 gateway `tests/test_streaming_buffer.py`：D3 `test_release_buffer_properties`（切段窮舉＋固定種子隨機）、`test_stream_consistency_mismatch_is_error`
+- [x] 2.2 gateway `tests/test_streaming_endpoints.py`：D1 `test_stream_endpoints_classifier_fault_zero_egress`、`test_stream_pre_dispatch_errors_are_json`；D2 `test_stream_event_grammar`；`test_stream_and_json_preflow_equivalent`；D4 `test_dispatch_stream_matches_dispatch`、`test_stream_precheck_errors_are_json`、`test_disabled_between_precheck_and_run`、`test_search_toggle_between_snapshots`、`test_local_midstream_failure`；D6 `test_stopped_turn_contract`、`test_stopped_answer_excludes_pending`、`test_no_stopped_key_when_not_stopped`；D8 `test_stream_logs_have_no_content`
+- [x] 2.3 gateway `tests/test_streaming_adapters.py`（MockTransport 合成本體，格式同探針 P2）：D4 `test_openai_stream_terminal_events`、`test_anthropic_search_is_buffered`、`test_gemini_is_buffered`、`test_ollama_stream_overflow_notice`、工具 400 降級只在零 `delta` 時發生
+- [x] 2.4 gateway `tests/test_streaming_disconnect.py`（真 uvicorn）：D5 `test_disconnect_stops_upstream_and_saves`、`test_disconnect_during_local_answer`；每個請求結束後生成工作集合為空
+- [x] 2.5 gateway `tests/test_egress_failclosed.py` 增兩個串流端點的判定器故障負例（同 2.2 第一條，放在既有 fail-closed 檔以便門禁聚合）
+- [x] 2.6 gateway `tests/test_architecture.py`：`ADAPTERS` 加 `stream_provider`、守衛擴及呼叫 `get_secret` 的函式、`prepare_stream`／`run_stream` 第一句取快照、`test_no_inline_generation`；各附變異實錄（含 `get_secret` 移到快照前、`plan.target.provider`）
+- [x] 2.7 web：`api.test.ts`（SSE 解析器任意切段、嚴格錯誤）、`App.test.tsx` 與 `Conversations.test.tsx`（逐段顯示、停止、`error` 丟棄草稿、`stopped` 標示、停止後重新載入 ≤ 3 次、含 `LOCAL_UNAVAILABLE` 失敗輪次的會話能載入）
+- [x] 2.8 跑一次確認 2.1～2.7 皆紅（原樣輸出貼 PR）——2026-12-13 實錄：gateway 98 紅＋1 收集錯誤（`hybrid_gateway.streaming` 不存在）、web 19 紅；紅因皆為端點 404、`stream_provider`／`answer_stream`／`streamRequest` 不存在。先綠者三條已收緊（`test_ollama_stream_missing_done_is_error` 改核專屬例外 `LocalStreamError`、`unknown_conversation` 核錯誤碼、會話日誌測試核終止事件）；仍先綠的三條屬中介層前置守衛（外來 Origin 403、會話 `text/plain` 415），路由前即生效，保留作回歸守衛。`test_disconnect_during_local_answer` 併入 `test_disconnect_stops_upstream_and_saves[local]`
 
 ## 3. 實作
 

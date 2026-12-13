@@ -1,4 +1,4 @@
-# Design：串流回覆與停止生成 v0.2.1
+# Design：串流回覆與停止生成 v0.2.2
 
 ## Context
 
@@ -129,10 +129,10 @@ data: {"code":"PROVIDER_ERROR"}
 
 ### D4 轉接器與 `dispatch_stream`：同一路由、同一驗證
 
-- 拆兩段：`egress.prepare_stream(decision, original, target, *, vault=None, controls, instructions=NOT_SET) -> StreamPlan`（200 之前，第一句 `snapshot = require_enabled(controls, target.provider)`，取金鑰、定路由與送出內容，把**這份快照的 `web_search`** 存進 `StreamPlan`；`StreamPlan` 只存在該請求記憶體，不入日誌、不持久化）與 `egress.run_stream(plan, target, client, *, controls, sink, stop) -> ChatResponse`（200 之後，`target` 為明文參數且與 `plan` 同一物件；第一句同樣 `snapshot = require_enabled(controls, target.provider)`——與前置檢查之間若被停用即 `error`；轉接器呼叫的第一個參數寫 `target.provider`）。**第二份快照只用來判啟停**：連網搜尋值與 Anthropic 是否緩衝一律取 `plan` 裡第一份快照的值（同 provider-controls「同一請求的啟停與搜尋值出自同一份快照」的口徑，以第一份為準；架構 M2）。路由分支、`answers_locally`、金鑰取用、`message` 選擇與 `dispatch` **共用同一個私有函式**（實作輪把 `dispatch` 的路由前半抽出，三者都呼叫），防止口徑漂移。下文「`dispatch_stream`」統稱這兩段。
+- 拆兩段：`egress.prepare_stream(decision, original, target, *, vault=None, controls, instructions=NOT_SET) -> StreamPlan`（200 之前，第一句 `snapshot = require_enabled(controls, target.provider)`，取金鑰、定路由與送出內容，把**這份快照的 `web_search`** 存進 `StreamPlan`；`StreamPlan` 只存在該請求記憶體，不入日誌、不持久化）與 `egress.run_stream(plan, target, client, *, controls, sink, stop) -> ChatResponse`（200 之後，`target` 為明文參數且與 `plan` 同一物件；第一句同樣 `snapshot = require_enabled(controls, target.provider)`——與前置檢查之間若被停用即 `error`；轉接器呼叫的第一個參數寫 `target.provider`）。**第二份快照只用來判啟停**：連網搜尋值與 Anthropic 是否緩衝一律取 `plan` 裡第一份快照的值（同 provider-controls「同一請求的啟停與搜尋值出自同一份快照」的口徑，以第一份為準；架構 M2）。路由分支、`answers_locally`、`message`／`system`／`mapping` 選擇與 `dispatch` **共用同一個私有函式**（實作輪把 `dispatch` 的路由前半抽出，三者都呼叫），防止口徑漂移；**金鑰取用不進該私有函式**，留在 `dispatch` 與 `prepare_stream` 各自第一句取快照之後（實作輪回改：守衛要求「呼叫 `get_secret` 的函式第一句取快照」，若把 `get_secret` 放進私有函式，該函式就得再取一次快照，違反「同一請求一份快照」）。下文「`dispatch_stream`」統稱這兩段。
 - 雲端：`providers.stream_provider(provider, model, message, secret, *, web_search, reasoning_effort, system, on_text)`：
   - **OpenAI**：`responses.create(stream=True, store=False, max_output_tokens=4096, …)` 其餘參數與現行完全相同；`response.output_text.delta` 交 `on_text`；`response.completed` 的 `response` 跑現行驗證（把 `:124`～`:150` 抽成 `_openai_answer(result, api_key, searched)` 共用）。其他終止事件（`response.failed`、`response.incomplete`、`error`）或串流未見 `response.completed` 即結束 ⇒ PROVIDER_ERROR。模型清單驗證（`models.list`）照舊先做。
-  - **Anthropic**：`messages.stream(...)`，`text_stream` 交 `on_text`；`get_final_message()` 跑現行驗證（抽出共用）。**搜尋開啟時不交 `on_text`**（緩衝模式）：現行規則只取「最後一個搜尋區塊之後」的文字（`anthropic-text-extraction`），逐段時無法預知後面還有沒有搜尋區塊。
+  - **Anthropic**：`messages.stream(...)`，`text_stream` 交 `on_text`；`get_final_message()` 跑現行驗證（抽出共用）。**搜尋開啟時走緩衝模式**：改用現行非串流呼叫（含工具定義與既有驗證），驗證通過後把全文一次交 `on_text`（實作輪回改：原稿只寫「不交 `on_text`」，與 D2「有 `delta` 時 `done.answer` 等於 `delta` 串接」須一致，故同 Gemini 一次交出）。理由：現行規則只取「最後一個搜尋區塊之後」的文字（`anthropic-text-extraction`），逐段時無法預知後面還有沒有搜尋區塊。
   - **Gemini**：本卡一律緩衝模式——非串流呼叫照舊（含現行鉤子的逐欄列舉驗證），驗證通過後把全文一次交 `on_text`（proposal 未決 2）。
   - 工具 HTTP 400 單次降級（`providers.py:247`「async def _with_tool_fallback(send, web_search):」）：400 在任何 `delta` 之前就回，照舊；降級後的第二次呼叫若已有 `delta` 送出則不可能發生（400 不帶文字）。實作輪以測試釘住「降級只在零 `delta` 時發生」。
   - 60 秒上限（`CHAT_TIMEOUT`）涵蓋整個串流；不重試；SDK logger 照舊關閉。
@@ -224,3 +224,10 @@ data: {"code":"PROVIDER_ERROR"}
 | 紅隊 m1 判定器故障 LOCAL 情境與串接不變量衝突 | D1 證偽欄、D2「`done` 是權威結果」條的例外；`specs/streaming-replies/spec.md` 判定器逾時情境 |
 | 外包檢查：`text/plain` 回 415 或 422 未定 | D1 守衛條寫死（會話 415、`/v1/chat/stream` 422） |
 | 外包檢查：會話前置檢查失敗是否記失敗與稽核 | D1「會話前置檢查失敗」條 |
+
+## v0.2.2 實作輪回改（提案品質准入第 5 條：實作偏離回提案）
+
+| 偏離 | 落點 |
+|---|---|
+| 金鑰取用不進共用私有函式（守衛「呼叫 `get_secret` 的函式第一句取快照」與「同一請求一份快照」並存的唯一寫法） | D4 第 1 條末句 |
+| Anthropic 搜尋開啟時改用現行非串流呼叫、驗證後一次交 `on_text`（原稿只寫「不交 `on_text`」，與 D2 串接不變量不一致） | D4 Anthropic 條 |
