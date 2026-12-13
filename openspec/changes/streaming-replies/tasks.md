@@ -40,7 +40,7 @@
 - [x] 4.1 `make gate-pr` 綠；合入前合併態全量 `make gate`（`gate-eval` 須真 Ollama，由負責人跑）——2026-12-13 `make gate-pr` exit 0（gateway 1243、ops 326、web 318 全綠；zh-hant／secrets／openspec／agents 零發現）；全量 `make gate` 的 `gate-eval` 待負責人真 Ollama
 - [ ] 4.2 **負責人真棧實錄（阻塞合入，proposal 未決 1）**：`make dev` 起服務，OpenAI、Anthropic、Ollama 各送一則 SAFE 長回答與一則 SENSITIVE（合成個資）回答，記首字時間與總時間（同題 JSON 端點對照）、遮罩還原正確、中途停止後上游計費停止（供應商用量頁）與輪次保存；Ollama 思考型模型長思考（> 60 秒無 `delta`）不斷線；原樣輸出與截圖貼 PR
 - [x] 4.3 矩陣 M-210～M-219 轉 covered，守門改為實際檔名
-- [ ] 4.4 實作輪對抗通道評審（上限 1 輪）；PR 首屏列「design 決策 → 實作落點」對照表
+- [x] 4.4 實作輪對抗通道評審（上限 1 輪）；PR 首屏列「design 決策 → 實作落點」對照表
 
 ## 5. Followup（不阻塞）
 
@@ -51,5 +51,5 @@
 ## 實作輪評審（4.4，2026-12-13）
 
 - 紅隊 NOT CLEARED(0B/0M/1m)；架構 NOT CLEARED(1B/0M/1m)。
-- 架構 B-1（淨回歸）：`contracts/openapi.yaml` 插入 `stopped` 時切斷 `instructions_status` 的 `default`／`description`，形成重複鍵；`yaml.safe_load` 靜默覆蓋致門禁假綠。修：鍵歸位；`ops/tests/test_contract_schema.py` 加拒重複鍵讀取器與兩欄預設斷言（變異實錄：還原舊契約 ⇒ 2 failed）。待開方通道回驗。
+- 架構 B-1（淨回歸）：`contracts/openapi.yaml` 插入 `stopped` 時切斷 `instructions_status` 的 `default`／`description`，形成重複鍵；`yaml.safe_load` 靜默覆蓋致門禁假綠。修（c14ef1e）：鍵歸位；`ops/tests/test_contract_schema.py` 加拒重複鍵讀取器與兩欄預設斷言（變異實錄：還原舊契約 ⇒ 2 failed）。開方通道定點回驗 CLEARED。
 - followup（不阻塞，主人：作者）：①架構 m-1 `test_no_inline_generation` 對「產生器內 await 本地巢狀函式」與 `streaming.py` 的 `body` 無覆蓋（行為測試 `test_streaming_disconnect` 兜底，變異 5 紅）；②紅隊 m-1 200 之前已斷線仍起生成工作、上游被呼叫一次（內容限可出境者，保存為 stopped 空回答）——建 `generation_response` 前先查 `request.is_disconnected()`；③架構未證實：停止後 3 次載入皆未見保存而顯示「生成結果未知」，之後 3 秒輪詢讀到完成輪次時提示可能殘留。
