@@ -807,11 +807,11 @@ rows:
     卡: edit-question
   - id: M-213
     聲明: 選單列字標為 H、A 結合字形的行內 SVG（currentColor，跟隨主題），不再是文字 H
-    守門: 計畫新增 apps/web/src/BrandMark.test.tsx
-    狀態: uncovered
+    守門: apps/web/src/BrandMark.test.tsx
+    狀態: covered
     卡: brand-mark
   - id: M-214
     聲明: 頁面宣告同字形 SVG 分頁圖示，圖示檔由 Vite 打包（不放 public/ 根目錄），路徑與介面字標同一常數
-    守門: 計畫新增 apps/web/src/BrandMark.test.tsx
-    狀態: uncovered
+    守門: apps/web/src/BrandMark.test.tsx
+    狀態: covered
     卡: brand-mark
