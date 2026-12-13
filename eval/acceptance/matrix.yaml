@@ -730,3 +730,28 @@ rows:
     守門: apps/web/src/themeContrast.test.ts
     狀態: covered
     卡: unified-soft-ui
+  - id: M-195
+    聲明: 回答與每個程式碼區塊可複製；只複製正文或區塊內文字，不含思考、來源、圍欄與語言標籤；剪貼簿被拒不崩潰
+    守門: apps/web/src/CopyButton.test.tsx
+    狀態: covered
+    卡: chat-ergonomics
+  - id: M-196
+    聲明: 等待回覆時輸入框可續打、送出鈕停用並以可見文字說明原因；回覆抵達只清空剛送出的原文
+    守門: apps/web/src/ConversationErgonomics.test.tsx；apps/web/src/TempChatErgonomics.test.tsx
+    狀態: covered
+    卡: chat-ergonomics
+  - id: M-197
+    聲明: 以新請求重試送失敗那輪原文、不以草稿取代；臨時對話失敗可重試或放回輸入框；輸入框下常駐碼位計數
+    守門: apps/web/src/ConversationErgonomics.test.tsx；apps/web/src/TempChatErgonomics.test.tsx
+    狀態: covered
+    卡: chat-ergonomics
+  - id: M-198
+    聲明: 會話欄可依標題搜尋並依 updated_at 分組；會話標題下彙總各輪 gateway 回傳 route 次數
+    守門: apps/web/src/ConversationErgonomics.test.tsx
+    狀態: covered
+    卡: chat-ergonomics
+  - id: M-199
+    聲明: 切頁後會話選取與草稿保留於分頁記憶體，不寫瀏覽器儲存；臨時對話說明每則不帶前文
+    守門: apps/web/src/TempChatErgonomics.test.tsx；apps/web/src/Conversations.test.tsx
+    狀態: covered
+    卡: chat-ergonomics

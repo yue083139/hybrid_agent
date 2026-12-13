@@ -21,3 +21,7 @@ vi.mock("./localModel", async (importOriginal) => {
   const ready = { model: actual.FALLBACK_LOCAL_MODEL, ready: true };
   return { ...actual, useClassifierModel: () => ready };
 });
+
+// chat-ergonomics 決策 7：會話頁的分頁記憶體跨掛載保存；各測試須從空白開始。
+import { resetConversationMemory } from "./conversationMemory";
+beforeEach(() => resetConversationMemory());

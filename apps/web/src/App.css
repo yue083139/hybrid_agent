@@ -203,7 +203,7 @@ input[type="range"]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border-ra
 /* 會話標題靠左、改名與刪除靠右成組，不平均攤開。 */
 /* 往下捲時懸浮在選單列下方，改名／刪除隨時可按；z-index 低於選單列、窄螢幕抽屜與彈窗（負責人 2026-12-11）。 */
 .conversation-head { position: sticky; top: calc(var(--nav-height) + var(--space-2)); z-index: 15; display: flex; align-items: center; flex-wrap: wrap; gap: var(--button-gap); margin: 1rem 0; padding: .6rem .75rem .6rem 1.25rem; background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.conversation-head h2 { margin: 0 auto 0 0; font-size: 1.25rem; overflow-wrap: anywhere; }
+.conversation-head h2 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
 .history-item { width: 100%; margin-top: .75rem; text-align: left; overflow-wrap: anywhere; }
 .history-item[aria-pressed="true"] { background: var(--nav-on-bg); color: var(--text); font-weight: 600; border-color: var(--accent); }
 .history-content { min-width: 0; }
@@ -237,3 +237,29 @@ button.hl { font: inherit; padding: 0; border: 0; margin: 0; cursor: pointer; us
 button.danger { background: var(--danger-bg); border-color: var(--hl-block-border); color: var(--danger-fg); }
 button.danger:disabled { opacity: 0.5; }
 .review-dialog { border: 1px solid var(--hl-block-border); margin-top: 8px; }
+
+/* 回答與程式碼區塊的複製鈕（chat-ergonomics 決策 1）：小鈕、與語言標籤同列靠右。 */
+.code-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); margin-top: .5rem; }
+.code-head .code-label { margin-top: 0; }
+.code-copy, .answer-actions button { padding: .25rem .7rem; font-size: .8rem; }
+.code-head + .code-block { margin-top: .25rem; }
+.answer-actions { display: flex; align-items: center; gap: var(--button-gap); margin-top: .75rem; }
+/* 會話欄搜尋與日期分組（chat-ergonomics 決策 4）。 */
+.history-search { margin-top: var(--space-2); }
+.history-group-label { margin: var(--space-3) 0 0; font-size: .75rem; font-weight: 600; color: var(--muted); letter-spacing: .04em; }
+.history-group .history-item:first-of-type { margin-top: .4rem; }
+/* 會話去向統計、字數、送出原因（chat-ergonomics 決策 1、5、6）。 */
+.route-summary { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: .25rem 0 0; font-size: .8rem; }
+.route-summary li { padding: .1rem .6rem; border-radius: 999px; background: var(--badge-safe-bg); color: var(--badge-safe-fg); }
+.route-summary .route-cloud_masked { background: var(--badge-sensitive-bg); color: var(--badge-sensitive-fg); }
+.route-summary .route-block { background: var(--badge-high-bg); color: var(--badge-high-fg); }
+/* 本地回答＝未出境，不用警示色。 */
+.route-summary .route-local { background: var(--group-bg); color: var(--text); border: 1px solid var(--group-border); }
+.char-count { margin: .25rem 0 0; text-align: right; font-variant-numeric: tabular-nums; font-size: .8rem; }
+.char-count[data-over="true"] { color: var(--alert-fg); }
+.send-reason { margin: .25rem 0 0; text-align: right; font-size: .8rem; }
+.retry-preview { margin: .25rem 0 0; overflow-wrap: anywhere; }
+.actions-inline { display: flex; flex-wrap: wrap; gap: var(--button-gap); margin-top: .5rem; }
+/* 去向統計放在懸浮標題列內，捲動時仍看得到（chat-ergonomics 決策 6）。 */
+.conversation-title { margin-right: auto; min-width: 0; }
+.conversation-title h2 { margin: 0; }

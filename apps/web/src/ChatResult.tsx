@@ -3,18 +3,25 @@ import { MarkEditor, type Review } from "./BlockReview";
 import RiskDialog from "./RiskDialog";
 import type { ReactNode } from "react";
 import { useUiPreferences } from "./uiPreferences";
+import { useCopy } from "./copy";
 
 const FENCE = /```([^\n]*)\n([\s\S]*?)```/g;
 
 // 只切出三反引號區段，全程文字節點，不解析 HTML／Markdown；圍欄行的語言標籤照原字顯示（settings-preferences D5）。
-function AnswerText({ text }: { text: string }) {
+// 每個區塊附複製鈕，只複製區塊內文字（不含圍欄與語言標籤）。
+function AnswerText({ text, onCopy }: { text: string; onCopy: (text: string) => void }) {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(FENCE)) {
     const start = match.index;
     if (start > last) parts.push(text.slice(last, start));
-    if (match[1]) parts.push(<span className="code-label" key={`label-${start}`}>{match[1]}</span>);
-    parts.push(<pre className="code-block" key={start}>{match[2].replace(/\n$/, "")}</pre>);
+    const code = match[2].replace(/\n$/, "");
+    const label = match[1].trim();
+    parts.push(<div className="code-head" key={`head-${start}`}>
+      {label && <span className="code-label">{match[1]}</span>}
+      <button type="button" className="secondary code-copy" aria-label={label ? `複製程式碼（${label}）` : "複製程式碼"} onClick={() => onCopy(code)}>複製</button>
+    </div>);
+    parts.push(<pre className="code-block" key={start}>{code}</pre>);
     last = start + match[0].length;
   }
   if (last < text.length) parts.push(text.slice(last));
@@ -24,6 +31,7 @@ function AnswerText({ text }: { text: string }) {
 // history：已完成的歷史輪次可在卡片內改色，經標記端點持久化，只影響之後的上下文（override-three-choices UI4）。
 export default function ChatResult({ message, result, review, history }: { message: string; result: ChatResponse; review?: Review; history?: { marks: Mark[]; onChange: (marks: Mark[]) => void } }) {
   const [{ thinkingOpen }] = useUiPreferences();
+  const [copyNotice, copy] = useCopy();
   const route = result.route === "LOCAL" ? result.requested_provider === "ollama" ? "本地模型" : result.level === "HIGH_RISK" ? "高危降級・本地回答" : "本地回答"
     : { CLOUD: "送雲端", CLOUD_MASKED: "遮罩後送雲端", BLOCK: "已拒絕" }[result.route];
   return <>
@@ -43,7 +51,11 @@ export default function ChatResult({ message, result, review, history }: { messa
       <summary>思考過程</summary>
       <div className="thinking-body">{result.thinking}</div>
     </details>}
-    {result.answer !== null && <div className="answer"><AnswerText text={result.answer} /></div>}
+    {result.answer !== null && <div className="answer"><AnswerText text={result.answer} onCopy={copy} /></div>}
+    {result.answer !== null && <div className="answer-actions">
+      <button type="button" className="secondary" onClick={() => copy(result.answer ?? "")}>複製回答</button>
+      {copyNotice && <span role="status" className="muted">{copyNotice}</span>}
+    </div>}
     {result.sources.length > 0 && <div className="sources">
       <p>來源</p>
       <ol>{result.sources.map((source) => <li key={source.url}>
