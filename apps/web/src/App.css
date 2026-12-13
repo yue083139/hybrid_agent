@@ -62,6 +62,7 @@ a:visited { color: var(--link-visited); }
 .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 50% 45% at 8% 0%, var(--panel), transparent 70%), radial-gradient(ellipse 45% 50% at 92% 18%, var(--panel), transparent 70%); }
 .brand { display: flex; align-items: center; gap: .6rem; margin-right: auto; font-size: 1.05rem; font-weight: 650; white-space: nowrap; }
 .brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-control); background: var(--button-bg); color: var(--button-fg); font-size: .95rem; font-weight: 700; }
+.brand-mark svg { width: 1.5rem; height: 1.5rem; display: block; }
 .brand-pill { font-size: .75rem; font-weight: 500; color: var(--muted); border: 1px solid var(--pill-border); border-radius: 999px; padding: .15rem .6rem; }
 .muted { color: var(--muted); font-size: .9rem; }
 /* 主選單列任何寬度都黏在頂端（決策 7）；彈窗與窄螢幕覆蓋式會話欄須壓在其上。 */
