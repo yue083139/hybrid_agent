@@ -1,0 +1,23 @@
+# 任務
+
+## 0. 提案
+- [x] 0.1 探針 `probes/answer_language_probe.py`，實錄 `probes/results/2026-12-13-answer-language-probe.txt`
+- [ ] 0.2 提案輪雙通道評審（紅隊＋架構）
+- [ ] 0.3 負責人批准 `contract-delta.md`、裁預設值
+
+## 1. 先寫驗收
+- [ ] 1.1 `services/gateway/tests/test_answer_language.py`：列舉讀寫、檔不存在＝DEFAULT、不合法＝FALLBACK 取 NONE、資料根不可用 503 且生效值不變、422 不回顯、415（M-216）
+- [ ] 1.2 同檔：雲端三家假轉接器收到的 `system` 以語言句開頭、與自訂指示以空行相接；本機假 Ollama `/api/chat` 首則為 `role=system` 同句；NONE 且無指示時不帶 `system`；`/v1/chat` 與會話兩條路徑皆驗（M-217）
+- [ ] 1.3 同檔：判定器故障且無覆寫 ⇒ 轉接器與本機 `/api/chat` 皆 0 次；BLOCK ⇒ 0 次；分類與注入偵測請求不含任何語言句；WITHHELD 時語言句仍附帶；日誌不含句子（M-218）
+- [ ] 1.4 `ops/tests/test_contract_schema.py` 新端點與 schema；`apps/web/src/AnswerLanguage.test.tsx` 單選、PUT 本體只含列舉、失敗保留原選擇、FALLBACK 提示（M-219）
+
+## 2. 實作
+- [ ] 2.1 契約（批准後）；`answer_language.py`、`api/answer_language.py`、`egress.py`、`app.py`、`api/conversations.py`、`api/keys.py`
+- [ ] 2.2 `SettingsPage.tsx`、`api.ts`
+
+## 3. 驗證
+- [ ] 3.1 變異實錄：dispatch 不帶語言句 ⇒ 1.2 紅；語言句併入使用者訊息 ⇒ 1.3 紅；FALLBACK 改回 DEFAULT 值 ⇒ 1.1 紅
+- [ ] 3.2 真棧實錄：`make dev` 下本機模型三種語言各一題
+- [ ] 3.3 實作輪雙通道評審
+- [ ] 3.4 合併態全量 `make gate`（含 `gate-eval`，顯卡一次一件）
+- [ ] 3.5 負責人終審
