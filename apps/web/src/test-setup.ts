@@ -1,5 +1,10 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
 import { vi } from "vitest";
+
+// 整頁測試檔並行時，掛載後的首批請求常晚於 findBy 預設 1 秒才回（dev 079c30f 全套連兩次紅在
+// 「改名表單按 Esc 取消」的 findByRole，單獨跑則綠）；放寬到 3 秒，與 vite.config 放寬 testTimeout 同因。
+configure({ asyncUtilTimeout: 3000 });
 
 // 模型偏好會跨掛載保存；各測試仍須從獨立的瀏覽器儲存開始。
 beforeEach(() => localStorage.clear());
