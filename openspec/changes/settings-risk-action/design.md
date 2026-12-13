@@ -63,7 +63,7 @@ Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `
 - 一個設定一個檔：其他設定卡若也要執行期設定，各用自己的檔，一個檔損毀不會連帶把這個值打成 `BLOCK`，也不會讓別的設定失效。
 - 不進 vault.db：值不是機密；進 SQLite 要加表（資料庫 migration，另一層 S 審查）且讓「金鑰庫不可用」連帶「設定讀不到」。代價：完整性只靠目錄 ACL，與 `.env` 同級。
 
-**證偽欄**：可證偽。`test_patch_persists_across_restart`：PATCH `BLOCK` 回 200 後以同一 `data_dir` 重建 app，GET 回 `BLOCK`／`RUNTIME`。`test_patch_write_failure_keeps_old_value`（參數化）：①monkeypatch `os.replace` 拋 `OSError`；②`app.state.storage_available=False`（模擬第二個程序拿不到 `LifecycleLock`）。兩案皆斷言 503 `SETTINGS_UNAVAILABLE`、檔內容與 GET 皆為舊值、無殘留暫存檔。
+**證偽欄**：可證偽。`test_patch_persists_across_restart`：PATCH `BLOCK` 回 200 後以同一 `data_dir` 重建 app，GET 回 `BLOCK`／`RUNTIME`。`test_patch_write_failure_keeps_old_value`（參數化）：①monkeypatch `os.replace` 拋 `OSError`；②`app.state.settings_available=False`（模擬第二個程序拿不到 `LifecycleLock`；storage-isolation 卡起由 `storage_available` 改為此旗標）。兩案皆斷言 503 `SETTINGS_UNAVAILABLE`、檔內容與 GET 皆為舊值、無殘留暫存檔。
 
 ### D2 優先序：環境變數鎖定＞設定檔＞預設
 
