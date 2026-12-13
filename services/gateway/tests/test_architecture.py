@@ -120,7 +120,14 @@ ACTION_SINKS = {"classify": 2, "prepare_context": 3}
 ACTION_PASSTHROUGH = {("instructions.py", "const:BLOCK"), ("conversation_context.py", "param:action")}
 
 
+def is_state(node):
+    return (isinstance(node, ast.Name) and node.id == "state") or (
+        isinstance(node, ast.Attribute) and node.attr == "state"
+    )
+
+
 def is_current_call(node):
+    # 接收者限 state／*.state：任意物件長成 x.risk_action.current() 不算取值點（評審 m）。
     return (
         isinstance(node, ast.Call)
         and not node.args
@@ -129,7 +136,26 @@ def is_current_call(node):
         and node.func.attr == "current"
         and isinstance(node.func.value, ast.Attribute)
         and node.func.value.attr == "risk_action"
+        and is_state(node.func.value.value)
     )
+
+
+def rebinds(function, name):
+    for node in ast.walk(function):
+        targets = []
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, (ast.AugAssign, ast.AnnAssign, ast.NamedExpr, ast.For, ast.AsyncFor)):
+            targets = [node.target]
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            targets = [item.optional_vars for item in node.items if item.optional_vars]
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            if name in node.names:
+                return True
+        for target in targets:
+            if any(isinstance(n, ast.Name) and n.id == name for n in ast.walk(target)):
+                return True
+    return False
 
 
 def sink_name(func):
@@ -162,8 +188,12 @@ def classify_action_violations(root):
         name = path.relative_to(root).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"))
         functions = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        top = {id(n) for n in tree.body}
         calls = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
         for node in ast.walk(tree):
+            # 以字串取匯點（getattr(risk, "classify")、vars(risk)["classify"]）一律判紅。
+            if isinstance(node, ast.Constant) and node.value in ACTION_SINKS:
+                found.append((name, node.lineno, "string"))
             if isinstance(node, ast.ImportFrom):
                 for alias in node.names:
                     if alias.name in ACTION_SINKS and alias.asname not in (None, alias.name):
@@ -184,7 +214,14 @@ def classify_action_violations(root):
                     for f in functions
                     if f.lineno <= node.lineno <= f.end_lineno and value.id in parameters(f)
                 ]
-                if owner and min(owner, key=lambda f: f.end_lineno - f.lineno).name in ACTION_SINKS:
+                inner = min(owner, key=lambda f: f.end_lineno - f.lineno) if owner else None
+                # 轉交者須是模組頂層的匯點函式本身，且函式內不得重綁該參數（評審 m）。
+                if (
+                    inner is not None
+                    and inner.name in ACTION_SINKS
+                    and id(inner) in top
+                    and not rebinds(inner, value.id)
+                ):
                     continue
             found.append((name, node.lineno, "argument"))
     return found
@@ -214,6 +251,10 @@ CURRENT = "state.risk_action.current()"
         "from hybrid_gateway.risk import classify as judge\n",
         "pick = classify\n",
         "def f(action):\n    return classify(t, c, action)\n",
+        "await getattr(risk, 'classify')(t, c, 'LOCAL')\n",
+        "await vars(risk)['prepare_context'](v, m, c, 'LOCAL')\n",
+        "await classify(t, c, SimpleNamespace(risk_action=fake).risk_action.current())\n",
+        "await classify(t, c, fake.risk_action.current())\n",
     ],
 )
 def test_classify_action_guard_mutations(tmp_path, source):
@@ -239,6 +280,24 @@ def test_classify_action_guard_allows_known_shapes(tmp_path):
         ("other.py", "argument"),
         ("instructions.py", "argument"),
     }
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "    action = 'LOCAL'\n    return await classify(t, c, action)\n",
+        "    action += ''\n    return await classify(t, c, action)\n",
+        "    if (action := 'LOCAL'):\n        return await classify(t, c, action)\n",
+        "    for action in ['LOCAL']:\n        return await classify(t, c, action)\n",
+        "    async def prepare_context(action):\n        return await classify(t, c, action)\n",
+    ],
+)
+def test_classify_action_passthrough_cannot_rebind(tmp_path, body):
+    """例外檔內轉交者不得改寫參數，也不得以同名內層函式冒充（評審 m）。"""
+    (tmp_path / "conversation_context.py").write_text(
+        "async def prepare_context(v, m, c, action):\n" + body, encoding="utf-8"
+    )
+    assert classify_action_violations(tmp_path) != []
 
 
 DATA_CONTROL_BANS = {

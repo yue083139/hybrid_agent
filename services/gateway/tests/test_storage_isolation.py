@@ -171,3 +171,51 @@ def test_healthy_start_positive(stack):
         assert conversations_status(c) == 201
         assert chat_route(c)[0] == "LOCAL"
         assert patch(c, "BLOCK", headers=JSON).status_code == 200
+
+
+# 評審 m：拒絕面目前靠 update() 的 folder 檢查與例外轉換；直接釘住「沒有呼叫寫檔」，
+# 日後若寫檔函式改成遇 None 回退到別的目錄，這裡會紅。
+
+
+@pytest.fixture
+def writes(monkeypatch):
+    from hybrid_gateway import device_fit_setting, provider_controls, runtime_settings
+
+    calls = []
+    for module in (runtime_settings, provider_controls, device_fit_setting):
+        monkeypatch.setattr(module, "write_atomic", lambda path, value, m=module: calls.append(m.__name__))
+    return calls
+
+
+@pytest.mark.parametrize("case", ["設定目錄不可用", "生命週期鎖被占", "未跑 lifespan"])
+def test_refused_writes_never_reach_disk(stack, monkeypatch, writes, case):
+    stack.write(saved("BLOCK"))
+    if case != "未跑 lifespan":
+        break_group(case, stack, monkeypatch)
+        client = stack.client()
+        client.__enter__()
+    else:
+        client = stack.client()
+    try:
+        # 寫入值與已存值不同，「檔案未變」才驗得到東西。
+        assert patch(client, "LOCAL").status_code == 503
+        assert other_writers(client) == (503, 503)
+    finally:
+        if case != "未跑 lifespan":
+            client.__exit__(None, None, None)
+    assert writes == []
+    assert (stack.folder / SETTING).read_bytes() == saved("BLOCK")
+    assert stack.sent == []
+
+
+def test_allowed_writes_do_reach_disk(stack, monkeypatch, writes):
+    """正例：金鑰會話組失敗時三個寫入真的呼叫寫檔，證明上面的空清單不是替身失效。"""
+    break_group("遷移未完成標記", stack, monkeypatch)
+    with stack.client() as c:
+        assert patch(c, "BLOCK").status_code == 200
+        assert other_writers(c) == (200, 200)
+    assert sorted(writes) == [
+        "hybrid_gateway.device_fit_setting",
+        "hybrid_gateway.provider_controls",
+        "hybrid_gateway.runtime_settings",
+    ]
