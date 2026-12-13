@@ -755,6 +755,11 @@ rows:
     守門: apps/web/src/TempChatErgonomics.test.tsx；apps/web/src/Conversations.test.tsx
     狀態: covered
     卡: chat-ergonomics
+  - id: M-202
+    聲明: 根目錄 .env 不論工作目錄皆生效（環境變數 > 工作目錄 .env > 根 .env > 預設）；doctor 同序；範例檔不釘分類模型
+    守門: services/gateway/tests/test_env_file.py；ops/tests/test_doctor.py
+    狀態: covered
+    卡: env-file-root
   - id: M-203
     聲明: 快捷鍵新增會話、聚焦搜尋、聚焦輸入框、開關說明面板；組字中不觸發；輸入框內打「/」照常輸入
     守門: apps/web/src/Shortcuts.test.tsx

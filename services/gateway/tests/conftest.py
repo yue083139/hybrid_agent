@@ -26,3 +26,7 @@ def isolated_master_key(monkeypatch, tmp_path, request):
     # 開發機環境變數會讓高危處置落到「鎖定」分支（settings-risk-action D2）。
     monkeypatch.delenv("HYBRID_HIGH_RISK_ACTION", raising=False)
     monkeypatch.setattr(master_key.keyring, "get_keyring", lambda: None)
+    # 開發機根目錄 .env 不得滲入單元測試（env-file-root）；要測讀檔的測試自行傳 _env_file。
+    from hybrid_gateway.config import Settings
+
+    monkeypatch.setitem(Settings.model_config, "env_file", None)

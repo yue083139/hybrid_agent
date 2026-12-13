@@ -5,9 +5,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from hybrid_gateway.storage_paths import data_paths, profile_root
 
+# 倉庫根目錄的 .env（README「cp .env.example .env」）；make dev 從 services/gateway 啟動，只讀工作目錄會漏讀。
+# 後列者優先：工作目錄的 .env 可覆寫根目錄；環境變數又優先於兩者（pydantic-settings 規則）。
+REPO_ROOT = Path(__file__).resolve().parents[4]
+ENV_FILES = (REPO_ROOT / ".env", ".env")
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="HYBRID_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="HYBRID_", env_file=ENV_FILES, extra="ignore")
 
     ollama_base_url: str = "http://localhost:11434"
     # 分類模型選型屬 S 檔（CLAUDE.md 分檔表），改預設值要走卡
