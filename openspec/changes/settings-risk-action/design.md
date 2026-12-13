@@ -58,8 +58,8 @@ Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `
 
 - 路徑 `<data_dir>/settings/high-risk-action.json`；`DataPaths` 加 `settings` 目錄，lifespan 與其他資料目錄一起 `secure_directory`。
 - 內容固定 `{"version": 1, "value": "LOCAL"|"BLOCK"}`，UTF-8，無其他鍵。
-- 寫入：同目錄暫存檔 → `flush`＋`os.fsync` → `os.replace` → 成功後才更新記憶體值並回 200。任一步拋例外 ⇒ 刪暫存檔、記憶體值不變、回 503 `SETTINGS_UNAVAILABLE`。程序內以 `threading.Lock` 串行化寫入。跨程序：`LifecycleLock` 不會讓第二個程序退出，但會使其 `storage_available=False`；PATCH 在 `storage_available` 為假時一律回 503 `SETTINGS_UNAVAILABLE`、不寫檔（D6），因此同一時間只有持鎖程序能寫。第二個程序讀檔則依 D3：資料根不可用 ⇒ `BLOCK`／`FALLBACK`。
-- `storage_available` 不只表示資料根：`app.py:64`～`:65`「if paths.vault.with_name(paths.vault.name + ".migration-incomplete").exists():」金鑰庫遷移未完成時也會使其為假，高危處置因此連帶落 `BLOCK`／`FALLBACK`、PATCH 回 503。方向保守，接受；實作輪若改用「資料根可用」專屬旗標判斷，於 PR 另行記錄（tasks 5.3）。
+- 寫入：同目錄暫存檔 → `flush`＋`os.fsync` → `os.replace` → 成功後才更新記憶體值並回 200。任一步拋例外 ⇒ 刪暫存檔、記憶體值不變、回 503 `SETTINGS_UNAVAILABLE`。程序內以 `threading.Lock` 串行化寫入。跨程序：`LifecycleLock` 不會讓第二個程序退出，但會使其 `storage_available=False`；PATCH 在 `storage_available` 為假時一律回 503 `SETTINGS_UNAVAILABLE`、不寫檔（D6），因此同一時間只有持鎖程序能寫。（storage-isolation 卡已改：設定寫入改看 `settings_available`，金鑰會話組失敗不再使設定落 `BLOCK`；見該卡 D1、D2）第二個程序讀檔則依 D3：資料根不可用 ⇒ `BLOCK`／`FALLBACK`。
+- `storage_available` 不只表示資料根：`app.py:64`～`:65`「if paths.vault.with_name(paths.vault.name + ".migration-incomplete").exists():」金鑰庫遷移未完成時也會使其為假，高危處置因此連帶落 `BLOCK`／`FALLBACK`、PATCH 回 503。方向保守，接受；實作輪若改用「資料根可用」專屬旗標判斷，於 PR 另行記錄（tasks 5.3）。（storage-isolation 卡已改：設定寫入改看 `settings_available`，金鑰會話組失敗不再使設定落 `BLOCK`；見該卡 D1、D2）
 - 一個設定一個檔：其他設定卡若也要執行期設定，各用自己的檔，一個檔損毀不會連帶把這個值打成 `BLOCK`，也不會讓別的設定失效。
 - 不進 vault.db：值不是機密；進 SQLite 要加表（資料庫 migration，另一層 S 審查）且讓「金鑰庫不可用」連帶「設定讀不到」。代價：完整性只靠目錄 ACL，與 `.env` 同級。
 
@@ -83,7 +83,7 @@ Non-Goals：分類模型仍唯讀（屬風險分級口徑，另卡）；不改 `
 
 ### D3 fail-closed：讀不出或不合法一律 `BLOCK`
 
-- `DEFAULT` 的唯一條件：`storage_available` 為真、`settings` 目錄存在且本次 lifespan 對它 `secure_directory` 成功，且 `open` 拋 `FileNotFoundError`。父目錄不在時 `open` 拋的也是 `FileNotFoundError`，不能單憑例外型別判斷「沒存過」（提案輪紅隊 M1）。資料根不可用（`storage_paths` 或 `secure_directory` 拋 `VaultUnavailable`、`storage_available` 為假）一律 `BLOCK`／`FALLBACK`，`/v1/chat` 與會話照常回 200（`route=BLOCK`），不得 500。
+- `DEFAULT` 的唯一條件：`storage_available` 為真、`settings` 目錄存在且本次 lifespan 對它 `secure_directory` 成功，且 `open` 拋 `FileNotFoundError`。父目錄不在時 `open` 拋的也是 `FileNotFoundError`，不能單憑例外型別判斷「沒存過」（提案輪紅隊 M1）。資料根不可用（`storage_paths` 或 `secure_directory` 拋 `VaultUnavailable`、`storage_available` 為假）一律 `BLOCK`／`FALLBACK`（storage-isolation 卡已改：設定寫入改看 `settings_available`，金鑰會話組失敗不再使設定落 `BLOCK`；見該卡 D1、D2），`/v1/chat` 與會話照常回 200（`route=BLOCK`），不得 500。
 - 「不合法」＝下列任一：`open`／`read` 拋 `FileNotFoundError` 以外的 `OSError`；非 UTF-8；JSON 解析失敗；頂層非物件；鍵集合不等於 `{"version","value"}`；`version` 不是整數 `1`；`value` 不是字串 `LOCAL` 或 `BLOCK`（大小寫敏感，`block` 不合法）；檔大於 1 KiB（不讀全文）。
 - 讀取時機：**lifespan 內**（`secure_directory` 之後、`yield` 之前）讀檔進快取，不做惰性讀檔——避免首次讀檔與 PATCH 競態時舊值蓋回新值（提案輪兩通道 m1）。之後只讀記憶體；PATCH 成功後在寫入鎖內更新快取；重啟重讀。不每請求讀檔。
 - 快取初值為 `BLOCK`／`FALLBACK`：lifespan 沒跑到（如未以 `with` 使用的 `TestClient`）或讀檔拋例外時，取值點回 `BLOCK`／`FALLBACK`，不回 `DEFAULT`。`ENV` 來源不需讀檔，建構時即定。

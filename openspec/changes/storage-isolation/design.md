@@ -14,7 +14,7 @@
 
 ## D2：設定寫入改看 `settings_available`
 - `app.state.settings_available = settings_folder is not None`，於 lifespan 載入前設定；`create_app` 初值為 `False`（未跑 lifespan 時設定目錄未經檢查）。
-- 三個寫入端點改傳 `available=state.settings_available`。`update()` 內的 `folder is None` 檢查保留（雙重防線）。
+- 三個寫入端點改傳 `available=state.settings_available`。旗標的實際作用是**放行**：金鑰會話組失敗時不再拒絕設定寫入。**拒絕**設定目錄不可用時的寫入，實際靠 `update()` 內的 `folder is None` 檢查，以及其後 `write_atomic(None / …)` 拋例外被同一個 `try` 轉為 503 這兩道；變異實錄顯示旗標恆真、或連 `folder is None` 也拿掉，皆仍 503（不紅），所以旗標不能算拒絕面的防線。
 - 跨程序單一寫者不變：另一程序拿不到鎖 ⇒ 資料根組失敗 ⇒ `settings_available=False`。
 - 既有兩支測試（`test_patch_write_failure_keeps_old_value`、`test_write_failure_503_keeps_value` 的 `storage_unavailable` 案）原以 `storage_available=False` 模擬另一程序持鎖，改設 `settings_available=False`；同情境的真實路徑由 `test_lock_held_disables_everything` 以 `LifecycleLock.acquire` 拋例外直接驗證。
 - 證偽：`test_vault_group_failure_keeps_saved_settings` 斷言遷移未完成時三個寫入皆 200；`test_settings_folder_failure_keeps_vault_and_conversations` 與 `test_lock_held_disables_everything` 斷言三個寫入皆 503。
@@ -33,3 +33,10 @@
 ## 有意不改
 - `history_purge` 測試的 `storage_available=False`：該測試驗會話清除不受儲存旗標影響，與設定無關。
 - `docs/secure-storage-operations.md`「服務停用」：仍成立於金鑰庫與會話；設定不在遷移範圍，不另加註。
+
+## 變異實錄（`tests/test_storage_isolation.py`、`test_risk_action_setting.py`、`test_device_fit_setting.py`、`test_architecture.py` 合跑，基準 125 passed）
+- D2 回退（寫入端點改回 `storage_available`）：4 failed。
+- D1 回退半邊（設定組失敗時連帶 `storage_available=False`、`vault=None`）：2 failed。
+- D1 回退另半邊（金鑰會話組失敗時連帶 `settings_folder=None`）：2 failed。
+- D3 守衛放寬（任何寫死值都放行）：5 failed。
+- D2 旗標恆真：125 passed（不紅）；旗標恆真＋拿掉 `update()` 的 `folder is None`：前三檔 81 passed（不紅）。原因見 D2：拒絕面由 `update()` 內的例外轉換守住，旗標只管放行面。
