@@ -1573,11 +1573,11 @@ components:
           description: 本地模型的思考過程，只在 route=LOCAL 時可為字串；超過上限由 gateway 截斷；永不出境、不入日誌
         instructions_status:
           $ref: "#/components/schemas/InstructionsStatus"
+          default: NONE
+          description: 自訂指示這一則是否附帶；舊會話輪次結果缺此欄時讀作 NONE
         stopped:
           const: true
           description: 使用者中斷串流而停止；answer 為已顯示的部分（可為空字串）。未停止時不帶此鍵
-          default: NONE
-          description: 自訂指示這一則是否附帶；舊會話輪次結果缺此欄時讀作 NONE
     Source:
       type: object
       additionalProperties: false

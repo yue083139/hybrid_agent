@@ -47,3 +47,9 @@
 - [ ] 5.1 Gemini 逐段：串流 chunk 的列舉值逐段驗證（proposal 未決 2）。主人：@yue083139
 - [ ] 5.2 本地思考過程逐段顯示（未決 3）。主人：@yue083139
 - [ ] 5.3 「停止後續寫」與結尾驗證失敗時保留草稿供複製的取捨。主人：@yue083139
+
+## 實作輪評審（4.4，2026-12-13）
+
+- 紅隊 NOT CLEARED(0B/0M/1m)；架構 NOT CLEARED(1B/0M/1m)。
+- 架構 B-1（淨回歸）：`contracts/openapi.yaml` 插入 `stopped` 時切斷 `instructions_status` 的 `default`／`description`，形成重複鍵；`yaml.safe_load` 靜默覆蓋致門禁假綠。修：鍵歸位；`ops/tests/test_contract_schema.py` 加拒重複鍵讀取器與兩欄預設斷言（變異實錄：還原舊契約 ⇒ 2 failed）。待開方通道回驗。
+- followup（不阻塞，主人：作者）：①架構 m-1 `test_no_inline_generation` 對「產生器內 await 本地巢狀函式」與 `streaming.py` 的 `body` 無覆蓋（行為測試 `test_streaming_disconnect` 兜底，變異 5 紅）；②紅隊 m-1 200 之前已斷線仍起生成工作、上游被呼叫一次（內容限可出境者，保存為 stopped 空回答）——建 `generation_response` 前先查 `request.is_disconnected()`；③架構未證實：停止後 3 次載入皆未見保存而顯示「生成結果未知」，之後 3 秒輪詢讀到完成輪次時提示可能殘留。

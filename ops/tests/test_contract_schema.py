@@ -688,3 +688,38 @@ def test_streaming_paths_present():
         DOC["paths"]["/v1/conversations/{conversation_id}/chat/stream"]["parameters"]
         == DOC["paths"]["/v1/conversations/{conversation_id}/chat"]["parameters"]
     )
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """safe_load 遇重複鍵靜默以後者覆蓋；契約不得有重複鍵（streaming-replies 實作輪架構 B-1）。"""
+
+
+def _unique_mapping(loader, node, deep=False):
+    keys = [loader.construct_object(key, deep=deep) for key, _ in node.value]
+    duplicated = {key for key in keys if keys.count(key) > 1}
+    if duplicated:
+        raise yaml.constructor.ConstructorError(
+            None, None, f"重複鍵 {sorted(map(str, duplicated))}", node.start_mark
+        )
+    return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
+
+
+_UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping)
+
+
+def test_contract_has_no_duplicate_keys():
+    yaml.load((ROOT / "contracts" / "openapi.yaml").read_text(encoding="utf-8"), Loader=_UniqueKeyLoader)
+
+
+def test_duplicate_key_loader_turns_red():
+    with pytest.raises(yaml.constructor.ConstructorError):
+        yaml.load("a:\n  b: 1\n  b: 2\n", Loader=_UniqueKeyLoader)
+
+
+def test_chat_response_stopped_and_instructions_defaults():
+    props = DOC["components"]["schemas"]["ChatResponse"]["properties"]
+    assert props["instructions_status"].get("default") == "NONE"
+    assert props["stopped"] == {
+        "const": True,
+        "description": props["stopped"]["description"],
+    }
