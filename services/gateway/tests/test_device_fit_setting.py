@@ -116,7 +116,8 @@ def test_write_failure_503_keeps_value(stack, monkeypatch, fault):
 
             monkeypatch.setattr(device_fit_setting.os, "replace", broken)
         else:
-            c.app.state.storage_available = False
+            # 模擬另一程序持鎖：lifespan 此時同時拿不到設定組（storage-isolation D1）。
+            c.app.state.settings_available = False
         r = put(c, {"vram_budget_ratio": 0.8})
         assert (r.status_code, r.json()) == (503, {"code": "SETTINGS_UNAVAILABLE"})
         assert current(c) == {"vram_budget_ratio": 0.6, "source": "RUNTIME"}

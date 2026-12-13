@@ -113,6 +113,134 @@ def test_risk_action_single_source_negative(tmp_path):
     assert {path for path, _ in risk_action_reads(tmp_path)} == {"app.py", "api/conversations.py"}
 
 
+# storage-isolation D3：高危處置流入判定的唯一形狀是 risk_action.current()；
+# 掃匯點參數而非掃讀法，getattr、model_dump、寫死值與改名別名一律在匯點現形。
+ACTION_SINKS = {"classify": 2, "prepare_context": 3}
+# 有意例外：指示判定只取等級不用路由，寫死最嚴的 BLOCK；prepare_context 把參數原樣轉交 classify。
+ACTION_PASSTHROUGH = {("instructions.py", "const:BLOCK"), ("conversation_context.py", "param:action")}
+
+
+def is_current_call(node):
+    return (
+        isinstance(node, ast.Call)
+        and not node.args
+        and not node.keywords
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "current"
+        and isinstance(node.func.value, ast.Attribute)
+        and node.func.value.attr == "risk_action"
+    )
+
+
+def sink_name(func):
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
+
+def action_argument(call, index):
+    for keyword in call.keywords:
+        if keyword.arg == "action":
+            return keyword.value
+        if keyword.arg is None:
+            return keyword.value
+    if any(isinstance(arg, ast.Starred) for arg in call.args[: index + 1]):
+        return call.args[0]
+    return call.args[index] if len(call.args) > index else None
+
+
+def parameters(function):
+    args = function.args
+    return {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+
+
+def classify_action_violations(root):
+    found = []
+    for path in root.rglob("*.py"):
+        name = path.relative_to(root).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        functions = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        calls = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    if alias.name in ACTION_SINKS and alias.asname not in (None, alias.name):
+                        found.append((name, node.lineno, "alias"))
+            elif isinstance(node, (ast.Name, ast.Attribute)) and sink_name(node) in ACTION_SINKS:
+                if isinstance(node.ctx, ast.Load) and id(node) not in calls:
+                    found.append((name, node.lineno, "reference"))
+            if not isinstance(node, ast.Call) or sink_name(node.func) not in ACTION_SINKS:
+                continue
+            value = action_argument(node, ACTION_SINKS[sink_name(node.func)])
+            if is_current_call(value):
+                continue
+            if isinstance(value, ast.Constant) and (name, f"const:{value.value}") in ACTION_PASSTHROUGH:
+                continue
+            if isinstance(value, ast.Name) and (name, f"param:{value.id}") in ACTION_PASSTHROUGH:
+                owner = [
+                    f
+                    for f in functions
+                    if f.lineno <= node.lineno <= f.end_lineno and value.id in parameters(f)
+                ]
+                if owner and min(owner, key=lambda f: f.end_lineno - f.lineno).name in ACTION_SINKS:
+                    continue
+            found.append((name, node.lineno, "argument"))
+    return found
+
+
+def test_risk_action_reaches_classify_only_via_current():
+    root = Path(__file__).resolve().parents[1] / "src" / "hybrid_gateway"
+    assert classify_action_violations(root) == []
+
+
+CURRENT = "state.risk_action.current()"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "await classify(t, c, getattr(settings, 'high_risk_action'))\n",
+        "await classify(t, c, settings.model_dump()['high_risk_action'])\n",
+        "await classify(t, c, 'LOCAL')\n",
+        "await classify(t, c, action='LOCAL')\n",
+        "await classify(t, c, **{'action': 'LOCAL'})\n",
+        "await classify(*args)\n",
+        "await risk.classify(t, c, 'LOCAL')\n",
+        "await classify(t, c, state.risk_action.current(value))\n",
+        "await classify(t, c, state.other.current())\n",
+        "await prepare_context(conv, m, c, 'LOCAL')\n",
+        "from hybrid_gateway.risk import classify as judge\n",
+        "pick = classify\n",
+        "def f(action):\n    return classify(t, c, action)\n",
+    ],
+)
+def test_classify_action_guard_mutations(tmp_path, source):
+    (tmp_path / "app.py").write_text(source, encoding="utf-8")
+    assert classify_action_violations(tmp_path) != []
+
+
+def test_classify_action_guard_allows_known_shapes(tmp_path):
+    (tmp_path / "app.py").write_text(
+        f"await classify(t, c, {CURRENT})\nawait prepare_context(v, m, c, action={CURRENT})\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "instructions.py").write_text("await classify(t, c, 'BLOCK')\n", encoding="utf-8")
+    (tmp_path / "conversation_context.py").write_text(
+        "async def prepare_context(v, m, c, action):\n    return await classify(t, c, action)\n",
+        encoding="utf-8",
+    )
+    assert classify_action_violations(tmp_path) == []
+    # 例外只綁檔名與形狀：同樣寫法換到別檔或換值即紅。
+    (tmp_path / "other.py").write_text("await classify(t, c, 'BLOCK')\n", encoding="utf-8")
+    (tmp_path / "instructions.py").write_text("await classify(t, c, 'LOCAL')\n", encoding="utf-8")
+    assert {(p, k) for p, _, k in classify_action_violations(tmp_path)} == {
+        ("other.py", "argument"),
+        ("instructions.py", "argument"),
+    }
+
+
 DATA_CONTROL_BANS = {
     "history_export.py": (
         "egress",
