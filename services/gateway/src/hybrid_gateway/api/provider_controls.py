@@ -39,7 +39,7 @@ def current_controls(request: Request):
 def update_controls(body: ProviderControlsBody, request: Request):
     state = request.app.state
     try:
-        snapshot = state.provider_controls.update(body.model_dump(), available=state.storage_available)
+        snapshot = state.provider_controls.update(body.model_dump(), available=state.settings_available)
     except ControlsUnavailable:
         return unavailable()
     return JSONResponse(snapshot.view(), headers=NO_STORE)
