@@ -72,10 +72,47 @@ def ollama_status():
         return "UNAVAILABLE"
 
 
+def pinned_openspec(root=ROOT):
+    """CI 釘的 openspec 版本是唯一來源；版本不同時 --strict 判定會漂移（1.6.0 綠、2.x 紅）。"""
+    import re
+
+    try:
+        text = (root / ".github/workflows/gate-pr.yml").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    match = re.search(r"@fission-ai/openspec@(\d+\.\d+\.\d+)", text)
+    return match.group(1) if match else None
+
+
+def check_openspec(root=ROOT):
+    pinned = pinned_openspec(root)
+    package = f"@fission-ai/openspec@{pinned}" if pinned else "@fission-ai/openspec"
+    install = f"npm install -g {package}"
+    command = shutil.which("openspec")
+    if command is None:
+        return False, f"請安裝 OpenSpec CLI：{install}"
+    if pinned is None:
+        return True, ""
+    try:
+        result = subprocess.run(
+            [command, "--version"], capture_output=True, text=True, timeout=10, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False, f"無法執行 openspec --version；請重裝：{install}"
+    found = result.stdout.strip()
+    if found != pinned:
+        found = found or "未知"
+        hint = f"OpenSpec CLI 版本 {found} 與 CI 釘的 {pinned} 不同，門禁結果會不一致"
+        return False, f"{hint}；請執行：{install}"
+    return True, ""
+
+
 def check_item(name, profile, *, root=ROOT):
     if name == "Python 3.12+":
         return (python_312_available(), "請透過 uv 安裝或選用 Python 3.12。")
-    commands = {"uv": "uv", "Node.js": "node", "npm": "npm", "OpenSpec CLI": "openspec"}
+    if name == "OpenSpec CLI":
+        return check_openspec(root)
+    commands = {"uv": "uv", "Node.js": "node", "npm": "npm"}
     if name in commands:
         command = commands[name]
         return (shutil.which(command) is not None, f"請安裝 {command} 並加入 PATH。")

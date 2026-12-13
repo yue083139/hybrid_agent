@@ -90,3 +90,31 @@ def test_make_dev_runs_doctor_before_any_child_process(monkeypatch):
     monkeypatch.setattr(doctor, "main", lambda args: called.append(args) or 1)
     assert doctor.preflight() == 1
     assert called == [["dev"]]
+
+
+def _fake_openspec(monkeypatch, version):
+    import subprocess
+
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/bin/openspec" if name == "openspec" else None)
+    monkeypatch.setattr(
+        doctor.subprocess,
+        "run",
+        lambda *a, **k: subprocess.CompletedProcess(a[0], 0, stdout=version + "\n", stderr=""),
+    )
+
+
+def test_openspec_version_must_match_ci_pin(monkeypatch):
+    pinned = doctor.pinned_openspec()
+    assert pinned and pinned.count(".") == 2
+    _fake_openspec(monkeypatch, pinned)
+    assert doctor.check_item("OpenSpec CLI", "gate-pr") == (True, "")
+    _fake_openspec(monkeypatch, "2.4.0")
+    ok, hint = doctor.check_item("OpenSpec CLI", "gate-pr")
+    assert not ok
+    assert "2.4.0" in hint and f"@fission-ai/openspec@{pinned}" in hint
+
+
+def test_openspec_missing_hint_names_pinned_version(monkeypatch):
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: None)
+    ok, hint = doctor.check_item("OpenSpec CLI", "gate-pr")
+    assert not ok and f"@{doctor.pinned_openspec()}" in hint
