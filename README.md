@@ -29,8 +29,8 @@ make help       # 全部目標
 
 以 `services/gateway/src/hybrid_gateway/app.py` 與 `api/` 下路由為準：
 
-- 判定與對話：`POST /v1/classify`（只判定不回答）、`POST /v1/chat`（判定後經 `egress.dispatch()` 路由回答）。
-- 會話：`/v1/conversations`（POST 新增、GET 列出）、`/v1/conversations/{conversation_id}`（GET 讀取、PATCH、DELETE）、`POST /v1/conversations/{conversation_id}/chat`、`PATCH /v1/conversations/{conversation_id}/turns/{request_id}/marks`（事後改標記）。
+- 判定與對話：`POST /v1/classify`（只判定不回答）、`POST /v1/chat`（判定後經 `egress.dispatch()` 路由回答）、`POST /v1/chat/stream`（同上，回答以 Server-Sent Events 逐段送出）。
+- 會話：`/v1/conversations`（POST 新增、GET 列出）、`/v1/conversations/{conversation_id}`（GET 讀取、PATCH、DELETE）、`POST /v1/conversations/{conversation_id}/chat`（另有 `/chat/stream` 逐段版）、`PATCH /v1/conversations/{conversation_id}/turns/{request_id}/marks`（事後改標記）。
 - 會話資料控制：`GET／PUT /v1/conversations/retention`（保留期限）、`POST /v1/conversations/purge`（刪除全部）、`POST /v1/conversations/export`（匯出）。
 - 供應商：`GET /v1/providers/{provider}/models`（列可用模型）、`POST /v1/providers/{provider}/test`（以已存金鑰測試連線），`provider` 為 `openai`／`gemini`／`anthropic`。
 - 設定與金鑰：`GET／PATCH /v1/settings`、`GET /v1/keys`、`PUT／DELETE /v1/keys/{provider}`。
@@ -69,6 +69,10 @@ make dev 也會重建目前前端、確認持久會話 Redis（預設 16379 未�
 - **仍要送出（人工覆寫）**：被判 HIGH_RISK 且目標為雲端時，前端提供「仍要送出」並以對話框二次確認；目標為 `ollama` 時不收覆寫（422）。請求帶 `override`，內含訊息與標記的 SHA-256、使用者確認過的原因碼與類別；gateway 重新判定後核對，不符回 409 `OVERRIDE_STALE`。類別含 `CREDENTIAL` 時須在對話框逐字輸入確認詞「我確認送出憑證」，缺少或不符回 422 `OVERRIDE_CONFIRMATION_REQUIRED`。
 - **覆寫時仍遮罩的部分**：規則層辨識出的憑證（放行不可扣除）、未在放行範圍內的 PII、黃色片段，以及不出境名單命中與使用者標紅的紅色片段，一律以占位符出境，回答在本機還原；回應原因碼為 `USER_OVERRIDE`。以下不在此列，覆寫後會以原文出境：規則層認不得形狀的憑證，以及語意規則、注入特徵與模型分段判定標出的紅色片段（覆寫即表示使用者推翻這些判定）。要讓這類片段覆寫後只以占位符出境，請先把它標紅或加入不出境名單再送出。
 - **零出境**：覆寫只在重新判定為 HIGH_RISK 時生效；核對不符時回上述錯誤，不發出對外請求；覆寫重算失敗時維持原 HIGH_RISK 決定。因此判定器故障（`CLASSIFIER_UNAVAILABLE`）又沒有有效覆寫時，該則照 HIGH_RISK 路由，不出境。覆寫事件寫入日誌，只記請求 id、原原因碼、類別與路由，不記原文、雜湊與確認詞。
+
+## 串流回覆與停止生成
+
+網頁的對話頁與會話頁一律走串流端點：判定、遮罩與出境前置檢查都在串流開始前完成，之後回答逐段顯示；占位符與金鑰開頭會先扣住，確定不構成占位符或金鑰才送出並在本機還原。完整性檢查（截斷、拒答、含金鑰）仍在回答結束時進行，不通過時已顯示的部分會被收回並顯示錯誤。生成中送出鈕變成「停止」：按下即中斷連線，gateway 停止讀取上游，會話保存已顯示的部分並標示「已停止生成」。Gemini 與開啟連網搜尋的 Claude 需整段驗證，回答會一次出現，但同樣可停止。細節見 `openspec/changes/streaming-replies/design.md` 與 ADR-0006。
 
 ## 本地回答的思考分欄
 

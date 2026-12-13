@@ -10,8 +10,10 @@
 
 ## 1. 契約與文件（先於實作）
 
-- [ ] 1.1 依 `contract-delta.md` 改 `contracts/openapi.yaml`（0.11.0，抬頭補批准註記與原話）；`ops/tests/test_contract_schema.py` 補斷言、版本斷言改 `>=`，附變異實錄（刪新不變量 ⇒ 負例轉紅）
-- [ ] 1.2 訂正落全：`git grep -n -e "不串流" -e "stream=false" -e "stream=False" -e "串流回應" -e "\"stream\": False" -- :/` 逐點改或登記有意不改（`openspec/changes/archive/`、已合入卡的 design、`docs/decisions/owner-2026-10-05-openai-first.md` 為歷史紀錄不改；非串流路徑的 `stream=False` 保留）；`docs/main-proposal.md:55` 刪「串流回應」並註明本卡；README 對話段補一句串流與停止
+- [x] 1.1 依 `contract-delta.md` 改 `contracts/openapi.yaml`（0.11.0，抬頭補批准註記與原話）；`ops/tests/test_contract_schema.py` 補斷言、版本斷言改 `>=`；先紅（10 failed）後綠（174 passed）；變異實錄：暫存複本刪 `stopped` 不變量 ⇒ `stopped`＋`BLOCK`＋`answer: null`、`stopped`＋非空 `sources` 兩條負例轉紅（2 failed）
+- [x] 1.2 訂正落全：`git grep -n -e "不串流" -e "stream=false" -e "stream=False" -e "串流回應" -e "\"stream\": False" -- :/` 逐點改或登記有意不改（`openspec/changes/archive/`、已合入卡的 design、`docs/decisions/owner-2026-10-05-openai-first.md` 為歷史紀錄不改；非串流路徑的 `stream=False` 保留）；`docs/main-proposal.md:55` 刪「串流回應」並註明本卡；README 對話段補一句串流與停止。
+  - 已改：`docs/main-proposal.md:55`、README（端點兩處＋「串流回覆與停止生成」一節）；`apps/web/src/Elapsed.tsx:3` 註解於 3.6 隨程式改。
+  - 有意不改：`openspec/specs/{additional-cloud-providers,cloud-providers}/spec.md`（本卡 delta 於封存時合入）；`openspec/changes/{chat-history-persistence,chat-shortcuts,reply-notify}/`（已合入卡的歷史紀錄）；ADR-0006 兩處（描述修訂前狀態）；`ops/dev.py`、`ops/device_fit.py`、`probes/ollama_*`、`ollama_client.py:52`（分類與量測呼叫，非回答）；`providers.py:115`／`:179`／`:221`／`:553`、`ollama_client.py:130`、`probes/*_sdk_probe.py`、`probes/cloud_web_search_probe.py` 與兩支轉接器測試（非串流 JSON 端點照舊 `stream=False`，cloud-providers 規格 delta 明定）
 
 ## 2. 先寫驗收（全部先紅）
 

@@ -1,3 +1,4 @@
+# streaming-replies：新增 /v1/chat/stream、/v1/conversations/{conversation_id}/chat/stream（text/event-stream）、StreamDelta schema、ChatResponse 選填 stopped 與其不變量、ErrorBody 與 ConversationTurn.error_code 加 LOCAL_UNAVAILABLE（v0.11.0），負責人 2026-12-13 原話「串流回覆＋停止生成：契約提案寫好後不用再等我批，直接進入實作。repo 其他規定照舊，包括只有我能推送。」
 # device-fit-classifier：新增 /v1/device-fit（GET／PUT）、DeviceFit／DeviceFitUpdate schema（v0.10.0），負責人 2026-12-09 原話『契約批准，上限照你傾向的做』；vram_budget_ratio 步距改以 description 表達、不用 multipleOf，負責人 2026-12-09 原話『契約照你建議改』。
 # custom-instructions：新增 /v1/custom-instructions（GET／PUT／DELETE）、CustomInstructions／CustomInstructionsWrite／InstructionsVerdict／InstructionsStatus schema、ChatResponse 選填 instructions_status 與 BLOCK ⇒ NONE 不變量、ErrorBody 加 INSTRUCTIONS_NOT_SET（v0.9.0）；升版備份不經任何 HTTP 端點揭露（協調者裁），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # provider-controls：新增 /v1/provider-controls（GET／PUT）、ProviderControls schema、ProviderControlsUnavailable response，ErrorBody 與 ConversationTurn.error_code 三處列舉加 PROVIDER_DISABLED／PROVIDER_CONTROLS_UNAVAILABLE（v0.8.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
@@ -36,7 +37,7 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.10.0
+  version: 0.11.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
@@ -154,6 +155,34 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorBody" }
         "503":
           description: 金鑰庫停用（VAULT_UNAVAILABLE）或供應商控制設定不可用（PROVIDER_CONTROLS_UNAVAILABLE）
+          content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
+  /v1/chat/stream:
+    post:
+      summary: 同 /v1/chat，回答以 Server-Sent Events 逐段送出
+      description: 判定、覆寫、遮罩與出境前置檢查（供應商停用、金鑰、金鑰庫）在回應 200 之前完成，之前的錯誤以與非串流端點相同的狀態碼與 ErrorBody 回應。200 之後只有三種事件：delta（StreamDelta）、done、error（ErrorBody）；恰好一個終止事件（done 或 error），有 delta 時 done 的回答等於全部 delta.text 依序串接；route=BLOCK 時只有 done。上游錯誤以 error 事件 PROVIDER_ERROR 送；本地模型已送出部分回答後失敗以 error 事件 LOCAL_UNAVAILABLE 送。用戶端中斷連線即停止生成；done 的 data 為 ChatResponse
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatRequest" }
+      responses:
+        "200":
+          description: text/event-stream；事件 delta／done（ChatResponse）／error（ErrorBody）
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "409":
+          description: 已判可出境，但所選雲端供應商未設定金鑰、已停用，或人工覆寫與重新判定不符；未發出任何對外請求，未開始串流
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "422": { $ref: "#/components/responses/ChatUnprocessable" }
+        "503":
+          description: 金鑰庫停用（VAULT_UNAVAILABLE）或供應商控制設定不可用（PROVIDER_CONTROLS_UNAVAILABLE）；未開始串流
           content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } }
   /v1/rules:
     get:
@@ -1135,6 +1164,124 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ConversationChat'
+  /v1/conversations/{conversation_id}/chat/stream:
+    parameters:
+    - name: conversation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    post:
+      summary: 同 /v1/conversations/{conversation_id}/chat，回答以 Server-Sent Events 逐段送出
+      description: 判定、覆寫、遮罩與出境前置檢查（供應商停用、金鑰、金鑰庫）在回應 200 之前完成，之前的錯誤以與非串流端點相同的狀態碼與 ErrorBody 回應。200 之後只有三種事件：delta（StreamDelta）、done、error（ErrorBody）；恰好一個終止事件（done 或 error），有 delta 時 done 的回答等於全部 delta.text 依序串接；route=BLOCK 時只有 done。上游錯誤以 error 事件 PROVIDER_ERROR 送；本地模型已送出部分回答後失敗以 error 事件 LOCAL_UNAVAILABLE 送。用戶端中斷連線即停止生成；done 的 data 為 ConversationChatResponse。同 request_id 已完成時只送一個 done。中斷連線時該輪以 completed、result.stopped=true 保存已送出的部分
+      responses:
+        '200':
+          description: text/event-stream；事件 delta／done（ConversationChatResponse）／error（ErrorBody）
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '403':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '413':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '415':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: ChatUnprocessableBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatUnprocessableBody'
+        '429':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '503':
+          description: ErrorBody
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationChat'
 components:
   responses:
     ProviderMissingKey:
@@ -1401,6 +1548,9 @@ components:
           then: { properties: { sources: { maxItems: 0 } } }
         - if: { properties: { route: { enum: [CLOUD, CLOUD_MASKED, BLOCK] } } }
           then: { properties: { thinking: { type: "null" } } }
+        # streaming-replies：停止只發生在已有模型回答的路由
+        - if: { required: [stopped] }
+          then: { properties: { route: { enum: [CLOUD, CLOUD_MASKED, LOCAL] }, answer: { type: string }, sources: { maxItems: 0 } } }
       properties:
         answer:
           type: [string, "null"]
@@ -1423,6 +1573,9 @@ components:
           description: 本地模型的思考過程，只在 route=LOCAL 時可為字串；超過上限由 gateway 截斷；永不出境、不入日誌
         instructions_status:
           $ref: "#/components/schemas/InstructionsStatus"
+        stopped:
+          const: true
+          description: 使用者中斷串流而停止；answer 為已顯示的部分（可為空字串）。未停止時不帶此鍵
           default: NONE
           description: 自訂指示這一則是否附帶；舊會話輪次結果缺此欄時讀作 NONE
     Source:
@@ -1535,6 +1688,12 @@ components:
       type: string
       enum: [NONE, APPLIED, APPLIED_MASKED, WITHHELD]
       description: 由 gateway 在最終路由定下後算出；雲端與本機回答同口徑。NONE＝未設定、停用或未呼叫任何模型（含本地不可用）；APPLIED＝原文附帶；APPLIED_MASKED＝遮罩後附帶（含標記遮罩命中）；WITHHELD＝判定為高危、判定失敗或命中不出境標記，未附帶
+    StreamDelta:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, description: 已在本機還原的回答片段 }
     ErrorBody:
       type: object
       additionalProperties: false
@@ -1574,6 +1733,7 @@ components:
           - PROVIDER_DISABLED
           - PROVIDER_CONTROLS_UNAVAILABLE
           - INSTRUCTIONS_NOT_SET
+          - LOCAL_UNAVAILABLE
     ChatUnprocessableBody:
       oneOf:
         - $ref: "#/components/schemas/ValidationErrorBody"
@@ -1760,6 +1920,7 @@ components:
             - OVERRIDE_CONFIRMATION_REQUIRED
             - PROVIDER_DISABLED
             - PROVIDER_CONTROLS_UNAVAILABLE
+            - LOCAL_UNAVAILABLE
           - type: 'null'
         created_at:
           type: string
@@ -1820,6 +1981,7 @@ components:
               - OVERRIDE_CONFIRMATION_REQUIRED
               - PROVIDER_DISABLED
               - PROVIDER_CONTROLS_UNAVAILABLE
+              - LOCAL_UNAVAILABLE
     ConversationSummary:
       type: object
       additionalProperties: false

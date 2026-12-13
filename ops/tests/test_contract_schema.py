@@ -616,9 +616,67 @@ def test_device_fit_contract(schema, instance, ok):
 
 
 def test_device_fit_paths_present():
-    assert DOC["info"]["version"] == "0.10.0"
+    assert tuple(int(x) for x in DOC["info"]["version"].split(".")) >= (0, 10, 0)
     item = DOC["paths"]["/v1/device-fit"]
     assert set(item) == {"get", "put"}
     assert set(item["get"]["responses"]) == {"200", "403"}
     assert set(item["put"]["responses"]) == {"200", "403", "415", "422", "503"}
     assert item["get"]["responses"]["200"]["headers"]["Cache-Control"]["schema"]["const"] == "no-store"
+
+
+# streaming-replies（v0.11.0）：兩條串流路徑、ChatResponse.stopped 與其不變量、LOCAL_UNAVAILABLE。
+STOPPED = {**OK_CHAT, "answer": "", "stopped": True}
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance", "ok"),
+    [
+        ("ChatResponse", STOPPED, True),
+        ("ChatResponse", {**STOPPED, "answer": "已顯示的部分", "route": "CLOUD_MASKED", "level": "SENSITIVE"}, True),
+        ("ChatResponse", {**STOPPED, "route": "LOCAL", "requested_provider": "ollama"}, True),
+        ("ChatResponse", OK_CHAT, True),
+        ("ChatResponse", {**STOPPED, "level": "HIGH_RISK", "route": "BLOCK", "answer": None}, False),
+        ("ChatResponse", {**STOPPED, "level": "HIGH_RISK", "route": "BLOCK", "answer": ""}, False),
+        ("ChatResponse", {**STOPPED, "answer": None}, False),
+        ("ChatResponse", {**STOPPED, "sources": [SRC]}, False),
+        ("ChatResponse", {**OK_CHAT, "stopped": False}, False),
+        ("ChatResponse", {**OK_CHAT, "stopped": None}, False),
+        ("StreamDelta", {"text": "片段"}, True),
+        ("StreamDelta", {"text": ""}, False),
+        ("StreamDelta", {}, False),
+        ("StreamDelta", {"text": "片段", "raw": "x"}, False),
+        ("ErrorBody", {"code": "LOCAL_UNAVAILABLE"}, True),
+    ],
+)
+def test_streaming_contract(schema, instance, ok):
+    assert valid(schema, instance) is ok
+
+
+def test_failed_turn_accepts_local_unavailable():
+    turn = DOC["components"]["schemas"]["ConversationTurn"]
+    property_codes = turn["properties"]["error_code"]["anyOf"][0]["enum"]
+    failed = next(rule for rule in turn["allOf"] if rule["if"]["properties"]["status"].get("enum") == ["failed", "unknown"])
+    assert "LOCAL_UNAVAILABLE" in property_codes
+    assert "LOCAL_UNAVAILABLE" in failed["then"]["properties"]["error_code"]["enum"]
+
+
+def test_streaming_paths_present():
+    assert tuple(int(x) for x in DOC["info"]["version"].split(".")) >= (0, 11, 0)
+    for path, base in (
+        ("/v1/chat/stream", "/v1/chat"),
+        ("/v1/conversations/{conversation_id}/chat/stream", "/v1/conversations/{conversation_id}/chat"),
+    ):
+        post = DOC["paths"][path]["post"]
+        ok = post["responses"]["200"]
+        assert set(ok["content"]) == {"text/event-stream"}
+        assert ok["headers"]["Cache-Control"]["schema"]["const"] == "no-store"
+        # 200 之前的錯誤與非串流端點同一組狀態碼；上游錯誤只以 error 事件送，所以沒有 502。
+        expected = set(DOC["paths"][base]["post"]["responses"]) - {"502"}
+        assert set(post["responses"]) == expected
+        assert post["requestBody"] == DOC["paths"][base]["post"]["requestBody"]
+        for code, response in post["responses"].items():
+            if code != "200":
+                assert "text/event-stream" not in str(response)
+    assert DOC["paths"]["/v1/conversations/{conversation_id}/chat/stream"]["parameters"] == DOC["paths"][
+        "/v1/conversations/{conversation_id}/chat"
+    ]["parameters"]
