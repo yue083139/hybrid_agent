@@ -831,7 +831,7 @@ rows:
     狀態: uncovered
     卡: answer-language
   - id: M-218
-    聲明: 固定語言句不改出境判定：判定器故障無覆寫與 BLOCK 皆零呼叫；不進判定與分類請求；日誌不含句子
+    聲明: 固定語言句不改路由：判定器故障時雲端零呼叫、改由本機回答時照附語言句，BLOCK 零呼叫；不進判定與分類請求；扣下的指示不出現；日誌不含句子
     守門: 計畫新增（見 answer-language tasks 1.3）
     狀態: uncovered
     卡: answer-language

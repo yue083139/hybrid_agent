@@ -2,13 +2,13 @@
 
 ## 0. 提案
 - [x] 0.1 探針 `probes/answer_language_probe.py`，實錄 `probes/results/2026-12-13-answer-language-probe.txt`
-- [ ] 0.2 提案輪雙通道評審（紅隊＋架構）
-- [ ] 0.3 負責人批准 `contract-delta.md`、裁預設值
+- [x] 0.2 提案輪雙通道評審：紅隊 NOT CLEARED 0B/1M/3m、架構 NOT CLEARED 0B/2M/1m，v0.2 已落（design「v0.2 返修對照」）
+- [ ] 0.3 負責人批准 `contract-delta.md`（預設值已定 NONE，若要改繁中另裁）
 
 ## 1. 先寫驗收
 - [ ] 1.1 `services/gateway/tests/test_answer_language.py`：列舉讀寫、檔不存在＝DEFAULT、不合法＝FALLBACK 取 NONE、資料根不可用 503 且生效值不變、422 不回顯、415（M-216）
-- [ ] 1.2 同檔：雲端三家假轉接器收到的 `system` 以語言句開頭、與自訂指示以空行相接；本機假 Ollama `/api/chat` 首則為 `role=system` 同句；NONE 且無指示時不帶 `system`；`/v1/chat` 與會話兩條路徑皆驗（M-217）
-- [ ] 1.3 同檔：判定器故障且無覆寫 ⇒ 轉接器與本機 `/api/chat` 皆 0 次；BLOCK ⇒ 0 次；分類與注入偵測請求不含任何語言句；WITHHELD 時語言句仍附帶；日誌不含句子（M-218）
+- [ ] 1.2 同檔：雲端三家假轉接器收到的 `system` 以語言句開頭、與自訂指示以空行相接；本機假 Ollama `/api/chat` 首則為 `role=system` 同句；NONE 且無指示時不帶 `system`、呼叫參數與快照相同；`/v1/chat` 與會話兩條路徑皆驗；ZH_HANS 常數等於探針句；dispatch 對列舉外的值拋錯；架構測試：system 只由常數表與 Attachment 組成（M-217）
+- [ ] 1.3 同檔：判定器故障且無覆寫＋雲端目標＋處置 BLOCK ⇒ 轉接器與本機 `/api/chat` 皆 0 次；處置 LOCAL ⇒ 雲端 0 次、本機 system 為語言句；BLOCK 路由 0 次；分類與注入偵測請求不含任何語言句；WITHHELD 時 system 只含語言句、不含指示文字；日誌不含句子；改 `test_custom_instructions_egress.py` 兩條斷言並加 ZH_HANT 參數化（D9）（M-218）
 - [ ] 1.4 `ops/tests/test_contract_schema.py` 新端點與 schema；`apps/web/src/AnswerLanguage.test.tsx` 單選、PUT 本體只含列舉、失敗保留原選擇、FALLBACK 提示（M-219）
 
 ## 2. 實作
@@ -17,7 +17,7 @@
 
 ## 3. 驗證
 - [ ] 3.1 變異實錄：dispatch 不帶語言句 ⇒ 1.2 紅；語言句併入使用者訊息 ⇒ 1.3 紅；FALLBACK 改回 DEFAULT 值 ⇒ 1.1 紅
-- [ ] 3.2 真棧實錄：`make dev` 下本機模型三種語言各一題
+- [ ] 3.2 真棧實錄：`make dev` 下本機模型三種語言各一題；另加「含合成 email 的遮罩訊息＋EN」一題核占位符還原
 - [ ] 3.3 實作輪雙通道評審
 - [ ] 3.4 合併態全量 `make gate`（含 `gate-eval`，顯卡一次一件）
 - [ ] 3.5 負責人終審

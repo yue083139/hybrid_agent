@@ -1,4 +1,4 @@
-# 契約差異：answer-language v0.1
+# 契約差異：answer-language v0.2
 
 狀態：待負責人批准。依據：負責人 2026-12-13 原話（見 proposal）。
 
