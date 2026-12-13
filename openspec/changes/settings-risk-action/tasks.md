@@ -43,6 +43,6 @@
 
 - [ ] 5.1 設定檔布局對齊：provider-controls 卡原放 `<data_dir>/provider-controls.json`，協調者 2026-12-09 已指示該卡對齊到 `<data_dir>/settings/`；本卡不改。主人：@yue083139
 - [ ] 5.2 `FALLBACK` 成因細分：現行契約 `high_risk_action_source` 只有 `FALLBACK` 一值，分不出「資料根不可用／另一程序持鎖」與「設定檔損毀」，設定頁暫用合併文案（design D7）；若要分開顯示，需另提契約差異加欄位或列舉值。主人：@yue083139
-- [ ] 5.3 `storage_available` 混用：金鑰庫遷移未完成也會使其為假，高危處置連帶落 `BLOCK`（design D1）；實作輪若改用「資料根可用」專屬旗標，於 PR 記錄。主人：@yue083139
-- [ ] 5.4 `secure_directory(paths.settings)` 與金鑰庫在同一個 `try`，設定目錄異常會連帶停用金鑰與會話（`app.py:76`「except VaultUnavailable:」）；另立卡拆開。主人：@yue083139
-- [ ] 5.5 架構守衛 `test_architecture.py:88`「def risk_action_reads(root):」只抓 `.high_risk_action` 屬性，`getattr`、`model_dump` 或把值寫死傳給 `classify` 都抓不到；另立卡改為掃 `classify` 的第三個參數。主人：@yue083139
+- [x] 5.3 （由 storage-isolation 卡處理）`storage_available` 混用：金鑰庫遷移未完成也會使其為假，高危處置連帶落 `BLOCK`（design D1）；實作輪若改用「資料根可用」專屬旗標，於 PR 記錄。主人：@yue083139
+- [x] 5.4 （由 storage-isolation 卡處理）`secure_directory(paths.settings)` 與金鑰庫在同一個 `try`，設定目錄異常會連帶停用金鑰與會話（`app.py:76`「except VaultUnavailable:」）；另立卡拆開。主人：@yue083139
+- [x] 5.5 （由 storage-isolation 卡處理）架構守衛 `test_architecture.py:88`「def risk_action_reads(root):」只抓 `.high_risk_action` 屬性，`getattr`、`model_dump` 或把值寫死傳給 `classify` 都抓不到；另立卡改為掃 `classify` 的第三個參數。主人：@yue083139
