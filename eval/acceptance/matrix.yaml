@@ -820,3 +820,8 @@ rows:
     守門: apps/web/src/LocalModels.test.tsx
     狀態: covered
     卡: local-model-picker
+  - id: M-215
+    聲明: 本機模型選單旁有「探索其他模型」連結，固定開 https://ollama.com/search 新分頁、rel 含 noopener noreferrer，點擊不發請求
+    守門: 計畫新增 apps/web/src/LocalModelExplore.test.tsx
+    狀態: uncovered
+    卡: ollama-explore-link
