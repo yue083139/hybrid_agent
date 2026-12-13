@@ -37,7 +37,7 @@ def current_device_fit(request: Request):
 def update_device_fit(body: DeviceFitUpdate, request: Request):
     state = request.app.state
     try:
-        snapshot = state.device_fit.update(body.vram_budget_ratio, available=state.storage_available)
+        snapshot = state.device_fit.update(body.vram_budget_ratio, available=state.settings_available)
     except SettingsUnavailable:
         return JSONResponse({"code": "SETTINGS_UNAVAILABLE"}, status_code=503, headers=NO_STORE)
     return JSONResponse(view(snapshot), headers=NO_STORE)

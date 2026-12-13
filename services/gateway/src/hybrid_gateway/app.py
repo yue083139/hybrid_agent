@@ -76,24 +76,34 @@ def create_app(
     async def lifespan(app):
         lock = LifecycleLock()
         settings_folder = None
+        # 三組各自失敗（storage-isolation D1、D2）：資料根組壞三組皆停；設定組與金鑰會話組互不拖累。
         try:
             lock.acquire()
             paths = settings.storage_paths
             secure_directory(paths.root)
-            secure_directory(paths.vault.parent)
-            secure_directory(paths.backups)
-            if paths.vault.with_name(paths.vault.name + ".migration-incomplete").exists():
-                raise VaultUnavailable()
-            # 只有本次通過 secure_directory 的設定目錄才可把「檔不存在」視為預設（D3）。
-            settings_folder = secure_directory(paths.settings)
-            try:
-                prune_backups(paths.backups)
-            except HistoryError:
-                app.state.history_backup_error = True
         except VaultUnavailable:
+            paths = None
             app.state.storage_available = False
             app.state.vault = None
-            settings_folder = None
+        if paths is not None:
+            try:
+                # 只有本次通過 secure_directory 的設定目錄才可把「檔不存在」視為預設（D3）。
+                settings_folder = secure_directory(paths.settings)
+            except VaultUnavailable:
+                settings_folder = None
+            try:
+                secure_directory(paths.vault.parent)
+                secure_directory(paths.backups)
+                if paths.vault.with_name(paths.vault.name + ".migration-incomplete").exists():
+                    raise VaultUnavailable()
+                try:
+                    prune_backups(paths.backups)
+                except HistoryError:
+                    app.state.history_backup_error = True
+            except VaultUnavailable:
+                app.state.storage_available = False
+                app.state.vault = None
+        app.state.settings_available = settings_folder is not None
         app.state.risk_action.load(settings_folder)
         app.state.provider_controls.load(settings_folder)
         app.state.answer_language.load(settings_folder)
@@ -146,6 +156,8 @@ def create_app(
     app.state.sweeper = Sweeper()
     app.state.history_backup_error = False
     app.state.storage_available = True
+    # 未跑 lifespan 時設定目錄未經檢查，寫入一律拒絕（settings-risk-action D3）。
+    app.state.settings_available = False
     app.state.history_backend = RedisBackend(settings.history_redis_port)
     app.add_middleware(KeyMediaGuard)
     app.add_middleware(OriginGuard, settings=settings)
