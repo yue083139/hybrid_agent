@@ -150,7 +150,7 @@ def test_write_failure_keeps_old_value(tmp_path, monkeypatch, fault):
 
             monkeypatch.setattr(answer_language.os, "replace", broken)
         else:
-            client.app.state.storage_available = False
+            client.app.state.settings_available = False
         r = put_language(client, "ZH_HANT")
         assert (r.status_code, r.json()) == (503, {"code": "SETTINGS_UNAVAILABLE"})
         assert current(client) == {"language": "EN", "source": "RUNTIME"}

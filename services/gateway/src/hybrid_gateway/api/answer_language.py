@@ -31,7 +31,7 @@ def current_language(request: Request):
 def update_language(body: AnswerLanguageWrite, request: Request):
     state = request.app.state
     try:
-        state.answer_language.update(body.language, available=state.storage_available)
+        state.answer_language.update(body.language, available=state.settings_available)
     except SettingsUnavailable:
         return JSONResponse({"code": "SETTINGS_UNAVAILABLE"}, status_code=503, headers=NO_STORE)
     return JSONResponse(view(state), headers=NO_STORE)

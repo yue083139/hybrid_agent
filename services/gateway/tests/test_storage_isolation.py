@@ -73,10 +73,11 @@ CONTROLS = {"web_search": False, "providers": {"openai": True, "gemini": True, "
 
 
 def other_writers(client):
-    """設定組的另兩個寫入端點；與 PATCH /v1/settings 同一個可寫旗標。"""
+    """設定組的其他寫入端點；與 PATCH /v1/settings 同一個可寫旗標（answer-language 加入回答語言）。"""
     return (
         client.put("/v1/provider-controls", json=CONTROLS, headers=JSON).status_code,
         client.put("/v1/device-fit", json={"vram_budget_ratio": 0.7}, headers=JSON).status_code,
+        client.put("/v1/answer-language", json={"language": "EN"}, headers=JSON).status_code,
     )
 
 
@@ -96,7 +97,7 @@ def test_vault_group_failure_keeps_saved_settings(stack, monkeypatch, case):
         # 設定仍可寫：設定檔不屬金鑰庫遷移的範圍。
         assert patch(c, "BLOCK").status_code == 200
         assert current(c) == ("BLOCK", "RUNTIME")
-        assert other_writers(c) == (200, 200)
+        assert other_writers(c) == (200, 200, 200)
     assert (stack.folder / SETTING).read_bytes() == saved("BLOCK")
     assert stack.sent == []
 
@@ -126,7 +127,7 @@ def test_settings_folder_failure_keeps_vault_and_conversations(stack, monkeypatc
         assert current(c) == ("BLOCK", "FALLBACK")
         r = patch(c, "LOCAL")
         assert (r.status_code, r.json()) == (503, {"code": "SETTINGS_UNAVAILABLE"})
-        assert other_writers(c) == (503, 503)
+        assert other_writers(c) == (503, 503, 503)
         assert controls_refused(c) == "BLOCK"
         # 修正前：金鑰庫與會話被連帶停用。
         assert keys_status(c) == 200
@@ -155,7 +156,7 @@ def test_lock_held_disables_everything(stack, monkeypatch):
     with stack.client() as c:
         assert current(c) == ("BLOCK", "FALLBACK")
         assert patch(c, "LOCAL").status_code == 503
-        assert other_writers(c) == (503, 503)
+        assert other_writers(c) == (503, 503, 503)
         assert keys_status(c) == 503
         assert conversations_status(c) >= 400
         assert controls_refused(c) == "BLOCK"
@@ -179,10 +180,10 @@ def test_healthy_start_positive(stack):
 
 @pytest.fixture
 def writes(monkeypatch):
-    from hybrid_gateway import device_fit_setting, provider_controls, runtime_settings
+    from hybrid_gateway import answer_language, device_fit_setting, provider_controls, runtime_settings
 
     calls = []
-    for module in (runtime_settings, provider_controls, device_fit_setting):
+    for module in (runtime_settings, provider_controls, device_fit_setting, answer_language):
         monkeypatch.setattr(module, "write_atomic", lambda path, value, m=module: calls.append(m.__name__))
     return calls
 
@@ -199,7 +200,7 @@ def test_refused_writes_never_reach_disk(stack, monkeypatch, writes, case):
     try:
         # 寫入值與已存值不同，「檔案未變」才驗得到東西。
         assert patch(client, "LOCAL").status_code == 503
-        assert other_writers(client) == (503, 503)
+        assert other_writers(client) == (503, 503, 503)
     finally:
         if case != "未跑 lifespan":
             client.__exit__(None, None, None)
@@ -213,8 +214,9 @@ def test_allowed_writes_do_reach_disk(stack, monkeypatch, writes):
     break_group("遷移未完成標記", stack, monkeypatch)
     with stack.client() as c:
         assert patch(c, "BLOCK").status_code == 200
-        assert other_writers(c) == (200, 200)
+        assert other_writers(c) == (200, 200, 200)
     assert sorted(writes) == [
+        "hybrid_gateway.answer_language",
         "hybrid_gateway.device_fit_setting",
         "hybrid_gateway.provider_controls",
         "hybrid_gateway.runtime_settings",

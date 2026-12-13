@@ -20,4 +20,5 @@
 - [x] 3.2 真棧實錄：`probes/answer_language_live.py`（真 gateway 進程內＋真本機 Ollama）三輪，實錄 `probes/results/2026-12-13-answer-language-live.txt`；「遮罩訊息＋EN」需真雲端，改由假轉接器單元測試 `test_masked_message_with_language_line_restores` 覆蓋，真雲端未跑
 - [x] 3.3 實作輪雙通道評審：紅隊 CLEARED（0B/0M/0m）、架構 CLEARED（0B/0M/0m）；followup：A-5 措辭改「拒絕非本機 Origin」（不帶 Origin 的請求可過 OriginGuard，屬既有口徑）、資料控制清除不含設定檔一句補進稿
 - [ ] 3.4 合併態 `make gate-pr`（負責人 2026-12-13 裁跳過 `gate-eval`）；aa187de 單卡態 rc=0（gateway 1189 passed、ops 335、web 309、openspec 40、zh-hant 0、agents 0 漂移）
+- [x] 3.6 合入 dev #61（storage-isolation）後跟進：PUT 改看 `settings_available`；`test_storage_isolation.py` 設定寫入矩陣納入回答語言（改測試後 3 failed，改程式後全綠）
 - [ ] 3.5 負責人終審
