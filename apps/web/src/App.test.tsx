@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import App from "./App";
 import { renderChat } from "./renderChat";
+import { openStream, sseResponse, type Event } from "./streamTestUtils";
 
 test("主選單依序為會話、臨時對話、設定，進站預設會話，可切換到設定頁（M-187）", async () => {
   render(<App />);
@@ -187,4 +188,56 @@ test("拒絕把金鑰全文塞入更新時間的回應", async () => {
   expect(await within(group).findByRole("alert")).toHaveTextContent("回應格式不符契約");
   expect(input).toHaveValue("");
   expect(document.body.innerHTML).not.toContain(key);
+});
+
+// streaming-replies D7：臨時對話逐段顯示與停止
+const cloudDone = { ...local, answer: "第一段第二段", route: "LOCAL" };
+function streamFetch(make: (init?: RequestInit) => Response | Promise<Response>) {
+  vi.mocked(fetch).mockImplementation(async (url, init) => url === "/v1/chat/stream" ? make(init) : url === "/v1/settings" ? response(settings) : response({ conversations: [] }));
+}
+
+test("逐段顯示草稿，done 到達以權威結果取代並隱藏等待計時", async () => {
+  let release!: () => void;
+  const hold = new Promise<void>((r) => { release = r; });
+  const events: Event[] = [["delta", { text: "第一段" }], ["delta", { text: "第二段" }], ["done", cloudDone]];
+  const first = "event: delta\ndata: {\"text\":\"第一段\"}\n\n";
+  streamFetch(() => sseResponse(events, [new TextEncoder().encode(first).length], hold));
+  await renderChat();
+  await send();
+  expect(await screen.findByText("第一段")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("生成中");
+  expect(screen.queryByText(/正在等待 gateway/)).not.toBeInTheDocument();
+  await act(async () => release());
+  expect(await screen.findByText("第一段第二段")).toBeInTheDocument();
+  expect(screen.queryByText("生成中")).not.toBeInTheDocument();
+  expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === "/v1/chat")).toHaveLength(0);
+});
+
+test("停止鈕中斷請求，草稿轉為已停止項目", async () => {
+  let signal: AbortSignal | null | undefined;
+  streamFetch((init) => { signal = init?.signal; return openStream([["delta", { text: "已顯示的部分" }]], signal); });
+  await renderChat();
+  await send();
+  await screen.findByText("已顯示的部分");
+  await userEvent.click(screen.getByRole("button", { name: "停止生成" }));
+  expect(signal?.aborted).toBe(true);
+  expect(await screen.findByText("已停止生成")).toBeInTheDocument();
+  expect(screen.getByText("已顯示的部分")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "停止生成" })).not.toBeInTheDocument();
+});
+
+test("error 事件丟棄草稿並顯示錯誤", async () => {
+  streamFetch(() => sseResponse([["delta", { text: "半截草稿" }], ["error", { code: "PROVIDER_ERROR" }]]));
+  await renderChat();
+  await send();
+  expect(await screen.findByRole("alert")).toHaveTextContent("供應商目前無法回答，請稍後重試");
+  expect(screen.queryByText("半截草稿")).not.toBeInTheDocument();
+});
+
+test("done 帶 stopped=true 時標示已停止生成", async () => {
+  streamFetch(() => sseResponse([["delta", { text: "部分" }], ["done", { ...cloudDone, answer: "部分", stopped: true }]]));
+  await renderChat();
+  await send();
+  expect(await screen.findByText("已停止生成")).toBeInTheDocument();
 });

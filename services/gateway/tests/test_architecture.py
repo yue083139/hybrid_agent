@@ -171,7 +171,14 @@ def test_data_control_import_mutations(tmp_path, name, source):
     assert data_control_violations(tmp_path) != []
 
 
-ADAPTERS = {"call_provider", "list_provider_models", "probe_provider_capabilities"}
+# get_secret 也列入：只取金鑰、不呼叫轉接器的 prepare_stream 同樣須先取快照（streaming-replies D4）
+ADAPTERS = {
+    "call_provider",
+    "stream_provider",
+    "list_provider_models",
+    "probe_provider_capabilities",
+    "get_secret",
+}
 
 
 def control_gate_violations(source: str):
@@ -234,7 +241,7 @@ def test_egress_entries_gate_on_provider_controls():
     )
     assert control_gate_violations(source) == []
     gated = {fn.name for fn in ast.walk(ast.parse(source)) if isinstance(fn, ast.AsyncFunctionDef)}
-    assert {"dispatch", "provider_metadata", "probe_capabilities"} <= gated
+    assert {"dispatch", "provider_metadata", "probe_capabilities", "prepare_stream", "run_stream"} <= gated
 
 
 GOOD_GATE = '''
@@ -247,6 +254,17 @@ async def provider_metadata(provider, *, vault=None, controls):
 async def dispatch(decision, original, target, client, *, vault=None, controls):
     snapshot = require_enabled(controls, target.provider)
     return await call_provider(target.provider, original, secret, web_search=snapshot.web_search)
+
+
+async def prepare_stream(decision, original, target, *, vault=None, controls):
+    snapshot = require_enabled(controls, target.provider)
+    secret = get_secret(target.provider, vault=vault)
+    return StreamPlan(secret=secret, web_search=snapshot.web_search)
+
+
+async def run_stream(plan, target, client, *, controls, sink, stop):
+    snapshot = require_enabled(controls, target.provider)
+    return await stream_provider(target.provider, plan.message, plan.secret, web_search=plan.web_search)
 '''
 
 
@@ -274,6 +292,28 @@ async def dispatch(decision, original, target, client, *, vault=None, controls):
             "    return await list_provider_models(provider, secret)",
             "    snapshot = controls.snapshot()\n    return await list_provider_models(provider, secret)",
             "second-snapshot",
+        ),
+        (
+            "    snapshot = require_enabled(controls, target.provider)\n    secret = get_secret",
+            "    secret = get_secret(target.provider, vault=vault)\n"
+            "    snapshot = require_enabled(controls, target.provider)\n    secret = get_secret",
+            "first-statement",
+        ),
+        ("secret = get_secret(target.provider,", 'secret = get_secret("openai",', "adapter-provider"),
+        (
+            "return await stream_provider(target.provider,",
+            "return await stream_provider(plan.target.provider,",
+            "adapter-provider",
+        ),
+        (
+            "plan, target, client, *, controls, sink",
+            "plan, target, client, *, controls=None, sink",
+            "controls-required",
+        ),
+        (
+            "    snapshot = require_enabled(controls, target.provider)\n    return await stream_provider",
+            "    return await stream_provider",
+            "first-statement",
         ),
     ],
 )
@@ -317,3 +357,69 @@ def test_device_measurement_mutations(tmp_path, name, source):
     (tmp_path / "api").mkdir()
     (tmp_path / name).write_text(source, encoding="utf-8")
     assert [path for path, _ in device_probe_violations(tmp_path)] == [name]
+
+
+STREAM_ENDPOINT_FILES = ("app.py", "api/conversations.py")
+
+
+def inline_generation_violations(source: str):
+    """streaming-replies D5：run_stream 只准在生成工作內呼叫，HTTP 回應產生器（含 yield 的函式）內不得出現，
+    否則斷線時生成被 CancelledError 打斷、保存的 await 失效（探針 P1）。回 (違規, run_stream 呼叫總數)。"""
+    found, total = [], 0
+    for fn in ast.walk(ast.parse(source)):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        own = [
+            node
+            for node in ast.walk(fn)
+            if isinstance(node, ast.Call)
+            and (
+                (isinstance(node.func, ast.Name) and node.func.id == "run_stream")
+                or (isinstance(node.func, ast.Attribute) and node.func.attr == "run_stream")
+            )
+        ]
+        if any(isinstance(node, (ast.Yield, ast.YieldFrom)) for node in ast.walk(fn)) and own:
+            found.append(fn.name)
+    for node in ast.walk(ast.parse(source)):
+        if (
+            isinstance(node, ast.Call)
+            and getattr(node.func, "attr", getattr(node.func, "id", None)) == "run_stream"
+        ):
+            total += 1
+    return found, total
+
+
+def test_no_inline_generation():
+    root = Path(__file__).resolve().parents[1] / "src" / "hybrid_gateway"
+    for name in STREAM_ENDPOINT_FILES:
+        found, total = inline_generation_violations((root / name).read_text(encoding="utf-8"))
+        assert found == [], name
+        # 防空轉：兩個串流端點各自確實經生成工作呼叫 run_stream
+        assert total >= 1, name
+
+
+GOOD_STREAM = """
+async def generate(plan, queue, stop):
+    result = await egress.run_stream(plan, target, client, controls=controls, sink=queue.put, stop=stop)
+    await queue.put(("done", result))
+
+
+async def body(queue, stop):
+    try:
+        while True:
+            event = await queue.get()
+            yield event
+    finally:
+        stop.set()
+"""
+
+
+def test_inline_generation_mutation_turns_red():
+    assert inline_generation_violations(GOOD_STREAM) == ([], 1)
+    moved = GOOD_STREAM.replace(
+        "            event = await queue.get()\n",
+        "            event = await egress.run_stream(plan, target, client,"
+        " controls=controls, sink=None, stop=stop)\n",
+    )
+    assert moved != GOOD_STREAM
+    assert inline_generation_violations(moved)[0] == ["body"]

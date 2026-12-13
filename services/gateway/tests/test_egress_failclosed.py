@@ -96,3 +96,32 @@ def test_classifier_fault_zero_egress_under_both_actions(tmp_path, monkeypatch, 
         route = chat_route(client)[0] if path == "chat" else conversation_route(client)
     assert route == ("LOCAL" if action == "LOCAL" else "BLOCK")
     assert stack.sent == []
+
+
+@pytest.mark.parametrize("path", ["chat", "conversation"])
+@pytest.mark.parametrize("fault", ["timeout", "exception", "json"])
+@pytest.mark.parametrize("action", ["LOCAL", "BLOCK"])
+def test_stream_endpoints_classifier_fault_never_reach_cloud(tmp_path, monkeypatch, path, fault, action):
+    """streaming-replies D1：兩個串流端點在判定器故障且無覆寫時，串流與非串流雲端轉接器皆 0 次。"""
+    from streaming_helpers import (
+        StreamStack,
+        chat_stream,
+        conversation_body,
+        conversation_stream,
+        new_conversation,
+        parse_events,
+    )
+
+    stack = StreamStack(tmp_path, monkeypatch, high_risk_action=action)
+    stack.state["classifier_fault"] = fault
+    with stack.client() as client:
+        if path == "chat":
+            r = chat_stream(client)
+        else:
+            cid, revision = new_conversation(client)
+            r = conversation_stream(client, cid, conversation_body(revision))
+    assert r.status_code == 200
+    name, data = parse_events(r.text)[-1]
+    result = data if path == "chat" else data["turn"]["result"]
+    assert name == "done" and result["level"] == "HIGH_RISK" and result["route"] in {"LOCAL", "BLOCK"}
+    assert stack.cloud_calls == [] and stack.sent == []

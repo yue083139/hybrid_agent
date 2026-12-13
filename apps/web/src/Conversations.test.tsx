@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import Conversations from './Conversations';
 import { DEFAULT_PREFERENCES, savePreferences } from './uiPreferences';
+import { openStream, sseResponse } from './streamTestUtils';
 
 beforeEach(()=>vi.stubGlobal('fetch',vi.fn()));
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
@@ -145,3 +146,64 @@ test.each([[true,true],[false,false]])('自動捲動＝%s 時會話更新後捲�
  if(called)expect(scroll).toHaveBeenCalledWith(expect.objectContaining({top:document.documentElement.scrollHeight}));else expect(scroll).not.toHaveBeenCalled();
  localStorage.clear();
 });
+
+// streaming-replies D7
+const baseTurn=(request_id:string,status:string,extra:Record<string,unknown>)=>({request_id,message:'合成問題',target:{provider:'ollama',model:'model-a',reasoning_effort:null},status,result:null,context:null,error_code:null,created_at:'2026-10-10T00:00:01Z',...extra});
+const safeLocal=(answer:string,extra:Record<string,unknown>={})=>({answer,level:'SAFE',categories:['NONE'],spans:[],reason_code:'CLEAN',route:'LOCAL',requested_provider:'ollama',sources:[],thinking:null,...extra});
+const usage={included_turns:0,omitted_turns:0,input_characters:10};
+
+test('含 LOCAL_UNAVAILABLE 失敗輪次的會話能載入並顯示文案',async()=>{
+ const values=setup();
+ values[0].turns=[baseTurn('00000000-0000-4000-8000-0000000000a1','failed',{error_code:'LOCAL_UNAVAILABLE'})];
+ render(<Conversations/>);
+ expect(await screen.findByText('本機模型中途沒有回應，回答未保存')).toBeInTheDocument();
+ expect(screen.queryByText(/回應格式不符契約/)).not.toBeInTheDocument();
+});
+
+test('會話串流逐段顯示，done 後以伺服器保存的輪次為準',async()=>{
+ const values=setup();const normal=vi.mocked(fetch).getMockImplementation()!;
+ vi.mocked(fetch).mockImplementation(async(path,init)=>{
+  if(!String(path).endsWith('/chat/stream'))return normal(path,init);
+  const sent=JSON.parse(String(init?.body));
+  const turn=baseTurn(sent.request_id,'completed',{message:sent.message,result:safeLocal('甲乙'),context:usage});
+  values[0].turns=[turn];values[0].revision=1;
+  return sseResponse([['delta',{text:'甲'}],['delta',{text:'乙'}],['done',{conversation_id:idA,revision:1,turn}]]);
+ });
+ render(<Conversations/>);
+ await screen.findByLabelText('會話訊息');await userEvent.type(screen.getByLabelText('會話訊息'),'合成問題');
+ await userEvent.click(screen.getByRole('button',{name:'送出會話訊息'}));
+ expect(await screen.findByText('甲乙')).toBeInTheDocument();
+ expect(vi.mocked(fetch).mock.calls.filter(([p])=>String(p).endsWith('/chat'))).toHaveLength(0);
+});
+
+test.each([
+ ['保存已完成',1],
+ ['保存仍未完成',3],
+])('停止後重新載入會話（%s），次數 ≤ 3',async(_,pendingLoads)=>{
+ const values=setup();const normal=vi.mocked(fetch).getMockImplementation()!;
+ let requestId='';let stopped=false;let loads=0;
+ vi.mocked(fetch).mockImplementation(async(path,init)=>{
+  const url=String(path);
+  if(url.endsWith('/chat/stream')){requestId=JSON.parse(String(init?.body)).request_id;init?.signal?.addEventListener('abort',()=>{stopped=true;});return openStream([['delta',{text:'已顯示的部分'}]],init?.signal);}
+  if(stopped&&url==='/v1/conversations/'+idA&&(init?.method??'GET')==='GET'){
+   loads+=1;
+   values[0].turns=[loads<pendingLoads||pendingLoads===3?baseTurn(requestId,'pending',{}):baseTurn(requestId,'completed',{result:safeLocal('已顯示的部分',{stopped:true}),context:usage})];
+   values[0].pending_request_id=values[0].turns[0].status==='pending'?requestId as never:null;
+  }
+  return normal(path,init);
+ });
+ render(<Conversations/>);
+ await screen.findByLabelText('會話訊息');await userEvent.type(screen.getByLabelText('會話訊息'),'合成問題');
+ await userEvent.click(screen.getByRole('button',{name:'送出會話訊息'}));
+ await screen.findByText('已顯示的部分');
+ await userEvent.click(screen.getByRole('button',{name:'停止生成'}));
+ if(pendingLoads===1){
+  expect(await screen.findByText('已停止生成')).toBeInTheDocument();
+ }else{
+  expect(await screen.findByText('正在停止…')).toBeInTheDocument();
+  expect(await screen.findByText(/生成結果未知/,{},{timeout:4500})).toBeInTheDocument();
+ }
+ await new Promise(r=>setTimeout(r,50));
+ expect(loads).toBeGreaterThanOrEqual(1);
+ expect(loads).toBeLessThanOrEqual(3);
+},8000);
