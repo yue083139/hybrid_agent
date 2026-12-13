@@ -126,7 +126,7 @@ gateway（本機中介層，只收本機同源請求）
 
 | 項目 | 數字 | 出處 |
 |---|---|---|
-| 合入的 PR | 59 張（#1–#66，其中 #12–#18 為 issue）；期中後 33 張 | `gh pr list --state merged` |
+| 合入的 PR | 60 張（#1–#67；#12、#13 為關閉未合入的 PR，#14–#18 為 issue）；期中後 34 張（#34–#67）。統計截至 2026-12-13，報告前重查 | `gh pr list --state merged --base dev` |
 | 自動化測試 | gateway 1225、ops 335、web 312、openspec 驗證 43 | PR #66 `make gate-pr` 讀數 |
 | 介面契約 | `contracts/openapi.yaml` 0.12.0，每次改版經負責人批准 | PR #66 |
 | 安全相關 PR（`[SECURITY]`，雙通道評審） | 待填（報告前 `gh pr list` 統計） | |
