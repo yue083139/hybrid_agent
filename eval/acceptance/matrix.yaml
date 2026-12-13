@@ -805,6 +805,21 @@ rows:
     守門: apps/web/src/BlockReview.test.tsx
     狀態: covered
     卡: edit-question
+  - id: M-210
+    聲明: /v1/local-models 只列雲端停用下的本機 GGUF、具 completion、ID 合 N13 的模型；雲端未停用整份 503；列清單不載入模型
+    守門: services/gateway/tests/test_local_models.py
+    狀態: covered
+    卡: local-model-picker
+  - id: M-211
+    聲明: 本機模型清單不是放行依據；清單外遠端模型 ID 送出時本機 Ollama /api/chat 0 次且路由 BLOCK
+    守門: services/gateway/tests/test_local_models.py::test_remote_id_outside_list_never_reaches_chat；services/gateway/tests/test_ollama_local_boundary.py
+    狀態: covered
+    卡: local-model-picker
+  - id: M-212
+    聲明: 會話頁與臨時對話的 Ollama 模型為下拉選單、無文字輸入；目前值不在清單仍可見；讀取失敗顯示錯誤與重新載入
+    守門: apps/web/src/LocalModels.test.tsx
+    狀態: covered
+    卡: local-model-picker
   - id: M-220
     聲明: 金鑰庫遷移未完成或備份目錄不可用時，高危處置仍取設定檔所存值且設定可寫；金鑰庫與會話照舊停用、雲端零出境
     守門: services/gateway/tests/test_storage_isolation.py

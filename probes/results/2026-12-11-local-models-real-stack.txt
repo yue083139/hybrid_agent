@@ -1,0 +1,20 @@
+# local-model-picker 真棧實錄（tasks 3.3）
+# 2026-12-11，make dev 單獨執行（期間無其他顯卡工作），分支 feat/local-model-picker @ 528b2db
+
+## Ollama 已安裝（/api/tags）
+['bge-m3:latest', 'hf.co/prithivMLmods/TwIL-8B-GGUF:Q3_K_M', 'qwen3:1.7b', 'qwen3:4b', 'twil-8b:q3_k_m']
+
+## GET /v1/local-models（經 Vite 代理，同源）
+{"models":[{"id":"qwen3:1.7b","parameter_size":"2.0B"},{"id":"qwen3:4b","parameter_size":"4.0B"},{"id":"twil-8b:q3_k_m","parameter_size":"8.79B"}]}
+# bge-m3 無 completion 能力被濾掉；hf.co/... 含「/」不符 N13 被濾掉
+
+## 呼叫後已載入模型（/api/ps）
+['qwen3:1.7b']   # 僅 make dev 預熱的分類模型；端點未載入任何模型
+
+## 會話頁（瀏覽器實測）
+會話供應商＝ollama；「會話模型 ID」為下拉，選項：
+  qwen3:1.7b（2.0B）／qwen3:4b（4.0B）／twil-8b:q3_k_m（8.79B）；目前值 twil-8b:q3_k_m
+  旁有「重新載入本機模型」按鈕
+
+## 臨時對話頁（瀏覽器實測）
+供應商＝ollama；「模型 ID」為下拉，選項同上；目前值 qwen3:1.7b

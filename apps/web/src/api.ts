@@ -63,6 +63,7 @@ export interface ProviderModel {
 export interface ProviderModels { provider: CloudProvider; models: ProviderModel[] }
 // device-fit-classifier：欄位照 contracts/openapi.yaml DeviceFit；只影響下次 make dev 的模型推薦。
 export const DEVICE_FIT_SOURCES = ["DEFAULT", "RUNTIME", "FALLBACK"] as const;
+export interface LocalModel { id: string; parameter_size: string | null }
 export interface DeviceFit { vram_budget_ratio: number; source: typeof DEVICE_FIT_SOURCES[number] }
 // provider-controls：欄位照 contracts/openapi.yaml ProviderControls。
 export interface ProviderControls { web_search: boolean; providers: Record<CloudProvider, boolean> }
@@ -242,6 +243,20 @@ export function parseDeviceFit(value: unknown): DeviceFit {
   const steps = Math.round(ratio * 20);
   if (Math.abs(ratio * 20 - steps) > 1e-9 || steps < 2 || steps > 18) throw invalid();
   return { vram_budget_ratio: steps / 20, source: member(v.source, DEVICE_FIT_SOURCES) };
+}
+
+// local-model-picker D1：只呈現 gateway 篩過的清單；此處只驗形狀，不做任何篩選。
+export function parseLocalModels(value: unknown): LocalModel[] {
+  const v = object(value);
+  if (Object.keys(v).join() !== "models" || !Array.isArray(v.models) || v.models.length > 64) throw invalid();
+  return v.models.map((raw) => {
+    const item = object(raw);
+    if (Object.keys(item).sort().join() !== "id,parameter_size") throw invalid();
+    if (typeof item.id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(item.id)) throw invalid();
+    const size = item.parameter_size;
+    if (size !== null && (typeof size !== "string" || size.length > 16)) throw invalid();
+    return { id: item.id, parameter_size: size };
+  });
 }
 
 export function parseConnection(value: unknown, expected?: CloudProvider): void {

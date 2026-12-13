@@ -1,0 +1,14 @@
+# 指令：uv run --project services/gateway python probes/ollama_local_models_probe.py
+# 時間：2026-12-11T15:52:30+08:00；Ollama ollama version is 0.40.21
+Using CPython 3.12.13
+Creating virtual environment at: services\gateway\.venv
+   Building hybrid-gateway @ file:///C:/workspace/hybrid_agent/.worktrees/local-model-picker/services/gateway
+      Built hybrid-gateway @ file:///C:/workspace/hybrid_agent/.worktrees/local-model-picker/services/gateway
+Installed 62 packages in 9.56s
+status: {"cloud": {"disabled": true, "source": "both"}}
+{"name": "twil-8b:q3_k_m", "id_ok": true, "remote_host": null, "remote_model": null, "format": "gguf", "model_info": true, "capabilities": ["tools", "thinking", "completion"], "parameter_size": "8.79B"}
+{"name": "hf.co/prithivMLmods/TwIL-8B-GGUF:Q3_K_M", "id_ok": false, "remote_host": null, "remote_model": null, "format": "gguf", "model_info": true, "capabilities": ["tools", "thinking", "completion"], "parameter_size": "8.79B"}
+{"name": "bge-m3:latest", "id_ok": true, "remote_host": null, "remote_model": null, "format": "gguf", "model_info": true, "capabilities": ["embedding"], "parameter_size": "566.70M"}
+{"name": "qwen3:1.7b", "id_ok": true, "remote_host": null, "remote_model": null, "format": "gguf", "model_info": true, "capabilities": ["completion", "tools", "thinking"], "parameter_size": "2.0B"}
+{"name": "qwen3:4b", "id_ok": true, "remote_host": null, "remote_model": null, "format": "gguf", "model_info": true, "capabilities": ["completion", "tools", "thinking"], "parameter_size": "4.0B"}
+loaded_after: []
