@@ -170,7 +170,7 @@ data: {"code":"PROVIDER_ERROR"}
 - `api.ts` 新增 `streamRequest(path, init, onDelta)`：`fetch` 帶 `AbortSignal`，`res.ok` 且 `content-type` 為 `text/event-stream` 時以 `ReadableStream` ＋ `TextDecoder` 逐行解析 SSE；非串流回應（200 之前的錯誤）走既有 `request()` 的錯誤處理與文案。不用 `EventSource`：它只支援 GET、不能帶本體。
 - 解析器嚴格：未知事件名、非 JSON `data`、`done` 之後還有事件、串流在終止事件前結束 ⇒ 視為錯誤（文案同「生成結果未知」）。`done` 本體以既有 `parseChat`／`parseConversationReply` 驗證。
 - 草稿：逐段累加 `delta.text`，以與完成回答相同的純文字元件顯示（不另開 HTML 渲染路徑），加「生成中」標示；`done` 到達以權威結果取代；`error` 到達丟棄草稿、顯示錯誤。
-- 停止：生成中送出鈕換成「停止」（`aria-label="停止生成"`），按下 `abort()`；對話頁把草稿轉為「已停止」的本機項目（`/v1/chat` 本就不保存）；會話頁中斷後重新載入會話，以伺服器保存的輪次為準——若最後一輪仍是 `pending`（保存尚未完成），顯示「正在停止…」並於 1 秒、2 秒後各再載入一次，仍未完成則顯示既有「生成結果未知」文案。
+- 停止：生成中送出鈕維持禁用的「處理中…」，旁邊加「停止」鈕（`aria-label="停止生成"`，v0.2.2 回改），按下 `abort()`；對話頁把草稿轉為「已停止」的本機項目（`/v1/chat` 本就不保存）；會話頁中斷後重新載入會話，以伺服器保存的輪次為準——若最後一輪仍是 `pending`（保存尚未完成），顯示「正在停止…」並於 1 秒、2 秒後各再載入一次，仍未完成則顯示既有「生成結果未知」文案。
 - `stopped=true` 的回答下方標示「已停止生成」。
 - 錯誤碼清單（紅隊回驗 M1）：會話輪次解析以寫死清單驗 `error_code`（`apps/web/src/conversationApi.ts:23`「const codes=['ORIGIN_REJECTED',」，不認得即整筆拋錯），清單補 `LOCAL_UNAVAILABLE`；`api.ts:269` 錯誤文案表補「本機模型中途沒有回應，回答未保存」。否則存過一次本地中途失敗的會話整個載入失敗。
 - `notifyReplyDone` 照現行在終止時呼叫一次；停止不發通知。
@@ -182,6 +182,7 @@ data: {"code":"PROVIDER_ERROR"}
 
 - `/v1/chat/stream` 結果行沿用 `/v1/chat` 同格式（`app.py:276`「"id=%s level=%s categories=%s reason_code=%s route=%s instructions=%s",」），結尾加 `stream=true stopped=true|false`。
 - 會話串流：停止時加一行 `id=%s stream=true stopped=true route=%s`（JSON 會話入口成功時本無結果行，不新增成功行）。
+- `/v1/chat/stream` 在 200 之後失敗（`error` 事件）時記一行 `id=%s stream=true error=%s`（JSON 入口的失敗由例外處理器回 JSON、本無結果行；串流的失敗不經例外處理器，不記即無跡可查）。實作輪回改（v0.2.2）。
 - `delta` 內容、`pending`、已釋出長度皆不入日誌；SDK logger 照舊關閉；Ollama 模組照舊不記回應。
 
 **證偽欄**：可證偽。`test_stream_logs_have_no_content`：合成訊息與合成回答各含唯一標記字串，跑完成、停止、`error` 三種結局，`caplog.text` 不含任一標記、不含金鑰，且每行符合現行欄位白名單（`tests/test_block_review.py:475`「def test_override_audit_log_has_only_allowed_fields(stack, caplog):」的作法）加上 `stream`、`stopped` 兩欄。
@@ -231,3 +232,6 @@ data: {"code":"PROVIDER_ERROR"}
 |---|---|
 | 金鑰取用不進共用私有函式（守衛「呼叫 `get_secret` 的函式第一句取快照」與「同一請求一份快照」並存的唯一寫法） | D4 第 1 條末句 |
 | Anthropic 搜尋開啟時改用現行非串流呼叫、驗證後一次交 `on_text`（原稿只寫「不交 `on_text`」，與 D2 串接不變量不一致） | D4 Anthropic 條 |
+| `/v1/chat/stream` 串流失敗加記 `stream=true error=` 一行 | D8 末條；矩陣 M-218 |
+| 生成中送出鈕保留「處理中…」並在旁加「停止」鈕（`aria-label="停止生成"`），不把送出鈕本身換掉：既有「送出中不可連點」測試以送出鈕禁用為判據 | D7 停止條 |
+| 轉接器層亦比對完成物件全文與逐段串接（OpenAI、Anthropic），不只靠 `ReleaseBuffer.finish` | D4 OpenAI／Anthropic 條 |

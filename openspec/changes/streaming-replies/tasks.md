@@ -28,18 +28,18 @@
 
 ## 3. 實作
 
-- [ ] 3.1 `streaming.py`：`ReleaseBuffer`、SSE 編碼、生成工作與停止訊號、`app.state` 生成工作集合
-- [ ] 3.2 `egress.py`：抽出路由前半共用函式；`prepare_stream`、`run_stream`
-- [ ] 3.3 `providers.py`：抽出三家全文驗證函式；`stream_provider`（OpenAI 逐段、Anthropic 逐段／搜尋緩衝、Gemini 緩衝）
-- [ ] 3.4 `ollama_client.py`：`answer_stream`
-- [ ] 3.5 `app.py` 抽 `prepare_chat`、加 `/v1/chat/stream`；`api/conversations.py` 抽 `prepare_turn`、加會話串流端點；`models.py` `ChatResponse.stopped`（`exclude_if`）
-- [ ] 3.6 web：`api.ts` `streamRequest` 與錯誤文案補 `LOCAL_UNAVAILABLE`；`conversationApi.ts` 錯誤碼清單補 `LOCAL_UNAVAILABLE`；`App.tsx`、`Conversations.tsx`、`ChatResult.tsx`（草稿、停止鈕、已停止標示）
+- [x] 3.1 `streaming.py`：`ReleaseBuffer`、SSE 編碼、生成工作與停止訊號、`app.state` 生成工作集合
+- [x] 3.2 `egress.py`：抽出路由前半共用函式；`prepare_stream`、`run_stream`
+- [x] 3.3 `providers.py`：抽出三家全文驗證函式；`stream_provider`（OpenAI 逐段、Anthropic 逐段／搜尋緩衝、Gemini 緩衝）
+- [x] 3.4 `ollama_client.py`：`answer_stream`
+- [x] 3.5 `app.py` 抽 `prepare_chat`、加 `/v1/chat/stream`；`api/conversations.py` 抽 `prepare_turn`、加會話串流端點；`models.py` `ChatResponse.stopped`（`exclude_if`）
+- [x] 3.6 web：`api.ts` `streamRequest` 與錯誤文案補 `LOCAL_UNAVAILABLE`；`conversationApi.ts` 錯誤碼清單補 `LOCAL_UNAVAILABLE`；`App.tsx`、`Conversations.tsx`、`ChatResult.tsx`（草稿、停止鈕、已停止標示）
 
 ## 4. 驗證與收尾
 
-- [ ] 4.1 `make gate-pr` 綠；合入前合併態全量 `make gate`（`gate-eval` 須真 Ollama，由負責人跑）
+- [x] 4.1 `make gate-pr` 綠；合入前合併態全量 `make gate`（`gate-eval` 須真 Ollama，由負責人跑）——2026-12-13 `make gate-pr` exit 0（gateway 1243、ops 326、web 318 全綠；zh-hant／secrets／openspec／agents 零發現）；全量 `make gate` 的 `gate-eval` 待負責人真 Ollama
 - [ ] 4.2 **負責人真棧實錄（阻塞合入，proposal 未決 1）**：`make dev` 起服務，OpenAI、Anthropic、Ollama 各送一則 SAFE 長回答與一則 SENSITIVE（合成個資）回答，記首字時間與總時間（同題 JSON 端點對照）、遮罩還原正確、中途停止後上游計費停止（供應商用量頁）與輪次保存；Ollama 思考型模型長思考（> 60 秒無 `delta`）不斷線；原樣輸出與截圖貼 PR
-- [ ] 4.3 矩陣 M-210～M-219 轉 covered，守門改為實際檔名
+- [x] 4.3 矩陣 M-210～M-219 轉 covered，守門改為實際檔名
 - [ ] 4.4 實作輪對抗通道評審（上限 1 輪）；PR 首屏列「design 決策 → 實作落點」對照表
 
 ## 5. Followup（不阻塞）

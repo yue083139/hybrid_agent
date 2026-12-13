@@ -807,51 +807,51 @@ rows:
     卡: edit-question
   - id: M-210
     聲明: 兩個串流端點在判定器逾時、例外或輸出無法解析時雲端轉接器（串流與非串流）0 次，只回一個 done
-    守門: services/gateway/tests/test_streaming_endpoints.py；services/gateway/tests/test_egress_failclosed.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_streaming_endpoints.py；services/gateway/tests/test_egress_failclosed.py
+    狀態: covered
     卡: streaming-replies
   - id: M-211
     聲明: 判定、覆寫、遮罩與出境前置檢查的錯誤在串流開始前以 JSON 回，狀態碼與非串流端點相同
-    守門: services/gateway/tests/test_streaming_endpoints.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_streaming_endpoints.py
+    狀態: covered
     卡: streaming-replies
   - id: M-212
     聲明: 串流事件只有 delta／done／error、恰好一個終止事件、done 的回答等於 delta 串接、BLOCK 無 delta
-    守門: services/gateway/tests/test_streaming_endpoints.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_streaming_endpoints.py
+    狀態: covered
     卡: streaming-replies
   - id: M-213
     聲明: 任意切段下已送出的 delta 串接不含完整金鑰、不拆開占位符，逐段還原等於整段還原
-    守門: services/gateway/tests/test_streaming_buffer.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_streaming_buffer.py
+    狀態: covered
     卡: streaming-replies
   - id: M-214
     聲明: 結尾全文驗證失敗或完成物件與逐段串接不符時以 error PROVIDER_ERROR 結束、本地已送部分後失敗以 error LOCAL_UNAVAILABLE 結束，會話輪次皆 failed
-    守門: services/gateway/tests/test_streaming_buffer.py；services/gateway/tests/test_streaming_adapters.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_streaming_buffer.py；services/gateway/tests/test_streaming_adapters.py
+    狀態: covered
     卡: streaming-replies
   - id: M-215
     聲明: 串流與非串流送給供應商的內容與參數相同；Gemini 與 Anthropic 搜尋走緩衝模式
-    守門: services/gateway/tests/test_streaming_endpoints.py；services/gateway/tests/test_streaming_adapters.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_streaming_endpoints.py；services/gateway/tests/test_streaming_adapters.py
+    狀態: covered
     卡: streaming-replies
   - id: M-216
     聲明: 用戶端中斷連線即停止上游，輪次以 completed＋stopped 保存已送出部分，不含扣住的尾段
-    守門: services/gateway/tests/test_streaming_disconnect.py（計畫新增）
-    狀態: uncovered
+    守門: services/gateway/tests/test_streaming_disconnect.py
+    狀態: covered
     卡: streaming-replies
   - id: M-217
     聲明: ChatResponse.stopped 只與 CLOUD／CLOUD_MASKED／LOCAL、字串 answer、空 sources 並存；未停止的回應與舊輪次不帶 stopped 鍵
-    守門: ops/tests/test_contract_schema.py（計畫新增）
-    狀態: uncovered
+    守門: ops/tests/test_contract_schema.py；services/gateway/tests/test_streaming_endpoints.py
+    狀態: covered
     卡: streaming-replies
   - id: M-218
-    聲明: 串流日誌不含 delta 內容、使用者原文與金鑰，只多 stream／stopped 兩欄
-    守門: services/gateway/tests/test_streaming_endpoints.py（計畫新增）
-    狀態: uncovered
+    聲明: 串流日誌不含 delta 內容、使用者原文與金鑰，只多 stream／stopped 兩欄（串流失敗另記一行 stream／error）
+    守門: services/gateway/tests/test_streaming_endpoints.py
+    狀態: covered
     卡: streaming-replies
   - id: M-219
     聲明: 對話頁與會話頁逐段顯示、生成中可停止、error 丟棄草稿、已停止標示、SSE 解析嚴格
-    守門: apps/web/src/api.test.ts；apps/web/src/App.test.tsx；apps/web/src/Conversations.test.tsx（計畫新增）
-    狀態: uncovered
+    守門: apps/web/src/api.test.ts；apps/web/src/App.test.tsx；apps/web/src/Conversations.test.tsx
+    狀態: covered
     卡: streaming-replies
