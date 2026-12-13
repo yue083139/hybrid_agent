@@ -1,14 +1,14 @@
-# 串流回覆與停止生成 v0.1
+# 串流回覆與停止生成 v0.2
 
-版本：v0.1（提案初稿，待提案輪雙通道評審）
+版本：v0.2（提案輪雙通道評審返修：架構 M1～M5、m6，紅隊 m1～m3）
 檔位：S（出境路徑的回程、遮罩還原、`contracts/` 變更、雲端與本地轉接器；需 ADR-0006）；主人：@yue083139；狀態：提案中。負責人 2026-12-13 原話「契約提案寫好後不用再等我批，直接進入實作。repo 其他規定照舊，包括只有我能推送。」——即本卡定稿版契約差異（`contract-delta.md`）已預先批准；提案輪評審仍照跑，定稿後才動 `contracts/`。
-評審閉環否：提案輪尚未派單。測試與門禁綠否：提案前探針三支（design「探針實錄」，記錄倉外行為，不是驗收）；`make gate-docs` 待本批跑。
+評審閉環否：提案輪紅隊 NOT CLEARED（0B/0M/3m）、架構 NOT CLEARED（0B/5M/1m），v0.2 已逐條落藥方（design「v0.2 返修對照」），待開方通道回驗。測試與門禁綠否：提案前探針四支（design「探針實錄」，記錄倉外行為，不是驗收）；`make gate-docs` 待本批跑。
 矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-210～M-219，皆 uncovered，守門皆「計畫新增」；不改既有行。
 
 1. 選「新增兩個串流端點（`POST /v1/chat/stream`、`POST /v1/conversations/{id}/chat/stream`），判定、覆寫、遮罩、出境前置檢查（供應商停用、金鑰）、`store.start` 全部在回 200 之前完成，之後才開 `text/event-stream`；既有 JSON 端點一字不改」／代價：契約多兩條路徑、前端兩頁改用新端點／可被「判定器逾時時串流端點的雲端串流轉接器呼叫數不為 0」或「既有 JSON 端點的契約測試轉紅」證偽。
 2. 選「逐段釋出前保留尾端：任何可能是占位符 `〔遮罩_n〕` 或金鑰開頭的尾段都先扣住，釋出段先還原再送；全文檢查（完成狀態、金鑰、區塊型別）照舊在結尾跑，不過就送 `error`、輪次記 failed、前端丟棄草稿」／代價：被截斷或結尾才判失敗的回答，使用者會先看到一段後被收回／可被「任一時刻已送出的 delta 串接後含完整金鑰或殘缺占位符」或「結尾檢查失敗時輪次被記為 completed」證偽。
 3. 選「停止＝用戶端中斷連線（不新增停止端點）；生成跑在獨立工作，HTTP 回應產生器只讀佇列，斷線時發停止訊號，由生成工作取消上游並保存」／代價：前端停止後要重新載入會話才看得到保存結果／可被「斷線後輪次停在 pending／started 直到租約過期」或「斷線後上游串流仍在讀」證偽（探針 P1 已證：生成若直接寫在回應產生器裡，斷線時連保存用的 await 都被取消）。
-4. 選「停止的輪次記 `completed`，`result.stopped=true`、`answer`＝已釋出且已還原的文字（可為空字串）；契約只加 `ChatResponse.stopped` 一個選填欄位，不加輪次狀態」／代價：舊用戶端不認得 `stopped` 會把半截回答當完整回答顯示（本倉前端同批改）／可被「停止的輪次 `answer` 含未釋出的保留尾段」或「`stopped=true` 與 `route=BLOCK` 並存」證偽。
+4. 選「停止的輪次記 `completed`，`result.stopped=true`、`answer`＝已釋出且已還原的文字（可為空字串）；契約加 `ChatResponse.stopped` 一個選填欄位（未停止時省略鍵），不加輪次狀態」／代價：舊用戶端不認得 `stopped` 會把半截回答當完整回答顯示（本倉前端同批改）／可被「停止的輪次 `answer` 含未釋出的保留尾段」或「`stopped=true` 與 `route=BLOCK` 並存」證偽。
 5. 選「Gemini 與 Anthropic（搜尋開啟時）先以緩衝模式上線：端點照樣是串流，但整段答案驗證完才一次送出 delta」／代價：這兩種情況沒有逐字效果，只得到停止鈕／可被「緩衝模式下 delta 早於上游結束事件送出」證偽；屬取捨，理由見 design D4。
 
 ## 負責人原話（批准範圍）
@@ -31,8 +31,8 @@
 
 ## What Changes
 
-- gateway：新增 `streaming.py`（釋出緩衝、SSE 編碼、生成工作與停止訊號）；`egress.py` 新增 `prepare_stream`（200 之前：供應商控制、金鑰、路由）與 `run_stream`（200 之後：逐段生成），與 `dispatch` 共用同一套路由與驗證；`providers.py` 新增 `stream_provider`；`ollama_client.py` 新增 `answer_stream`；`app.py` 與 `api/conversations.py` 各加一個串流端點；守衛（來源、媒體型別、會話）涵蓋新路徑。
-- 契約：新增兩條串流路徑、`StreamDelta`／`StreamError` schema、`ChatResponse.stopped` 選填欄位與不變量（`contract-delta.md`，0.10.0 → 0.11.0）。
+- gateway：新增 `streaming.py`（釋出緩衝、SSE 編碼、生成工作與停止訊號）；`egress.py` 新增 `prepare_stream`（200 之前：供應商控制、金鑰、路由）與 `run_stream`（200 之後：逐段生成），與 `dispatch` 共用同一套路由與驗證；`providers.py` 新增 `stream_provider`；`ollama_client.py` 新增 `answer_stream`；`app.py` 與 `api/conversations.py` 各把前置流程抽成共用函式並各加一個串流端點；守衛（來源、媒體型別、會話）涵蓋新路徑。
+- 契約：新增兩條串流路徑、`StreamDelta` schema、`ChatResponse.stopped` 選填欄位與不變量、`LOCAL_UNAVAILABLE` 錯誤碼（`contract-delta.md`，0.10.0 → 0.11.0）。
 - web：`api.ts` 新增 SSE 讀取器；對話頁與會話頁改走串流端點、逐段顯示草稿、生成中送出鈕換成「停止」；已停止的回答標示「已停止」。
 - 規格：新增能力 `streaming-replies`；修改 `additional-cloud-providers`、`cloud-providers`、`egress-routing` 各一條需求的不串流與還原時點條文；`web-console` 加一條。
 - ADR-0006：回應改為串流，修訂 2026-10-05 範圍取捨與 `docs/main-proposal.md` 範圍外條目。

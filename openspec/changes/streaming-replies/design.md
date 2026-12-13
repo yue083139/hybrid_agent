@@ -1,4 +1,4 @@
-# Design：串流回覆與停止生成 v0.1
+# Design：串流回覆與停止生成 v0.2
 
 ## Context
 
@@ -52,6 +52,16 @@
 
 讀法：Vite 代理逐段轉送 SSE、不整段緩衝；用戶端中斷連線時代理會關掉上游連線，後端收到停止。所以「停止＝中斷連線」在開發棧可行（D5）。
 
+**P4 省略 `stopped` 鍵**（v0.2 新增，回應兩通道次要項）。指令：`cd services/gateway && uv run python ../../probes/streaming_stopped_field_probe.py`。原樣輸出（亦存 `probes/results/2026-12-13-streaming-stopped-field-probe.txt`）：
+
+```
+[探針] 版本: {'pydantic': '2.13.5', 'fastapi': '0.142.2'}
+[探針] model_dump 未停止: {'answer': None, 'thinking': None}
+[探針] model_dump_json 已停止: {"answer":"","thinking":null,"stopped":true}
+[探針] FastAPI 回應 未停止: {'answer': None, 'thinking': None} 已停止: {'answer': 'x', 'thinking': None, 'stopped': True}
+[探針] 讀回舊資料（無鍵）: None
+```
+
 ### 對標（知識時點 2026-06，據公開文件與產品行為，本卡未另存取網頁）
 
 - **OpenAI Responses API**：`stream: true` 以 SSE 送 `response.output_text.delta`，以 `response.completed` 結束並附完整 response。**Anthropic Messages API**：`message_start`…`content_block_delta`（`text_delta`）…`message_delta`（`stop_reason`）…`message_stop`。**Gemini API**：`streamGenerateContent?alt=sse`，每段是一個 `GenerateContentResponse`，末段帶 `finishReason`。三家都是「逐段文字＋結尾完整狀態」——D4 的「逐段送、結尾全驗」對齊這個形狀。
@@ -61,7 +71,7 @@
 
 ## Goals / Non-Goals
 
-Goals：雲端與本地回答逐段顯示；生成中可停止，停止後上游不再讀、已釋出部分保存；判定、遮罩、出境內容與次數完全不變；已送出的片段串接後永不含完整金鑰或殘缺占位符；日誌不含任何回答內容。
+Goals：雲端與本地回答逐段顯示；生成中可停止，停止後上游不再讀、已釋出部分保存；判定、遮罩、出境內容與次數完全不變；已送出的片段串接後永不含完整金鑰，對照表內的占位符不被切開、逐段還原等於整段還原；日誌不含任何回答內容。
 
 Non-Goals：不改既有 JSON 端點；不逐段送思考過程（proposal 未決 3）；不做 Gemini 逐段驗證（未決 2）；不做「停止後續寫」；不新增停止端點；不改 60 秒雲端上限與不重試規則；不改上下文投影規則（停止的輪次照一般已完成輪次進入後續上下文，仍逐則重新判定）。
 
@@ -70,15 +80,17 @@ Non-Goals：不改既有 JSON 端點；不逐段送思考過程（proposal 未�
 ### D1 傳輸：新增兩個串流端點，200 之前完成一切判定
 
 - `POST /v1/chat/stream`：請求本體同 `ChatRequest`；`POST /v1/conversations/{id}/chat/stream`：同 `ConversationChat`。回 200 `text/event-stream; charset=utf-8`，`Cache-Control: no-store`。
-- 回 200 之前完成：來源與媒體型別守衛、本體驗證、（會話）`store.reserve`、判定、覆寫、遮罩、指示附帶、（會話）`store.start`、覆寫稽核。這段的錯誤**照既有 JSON 端點的狀態碼與 `ErrorBody` 回**（403／404／409／413／415／422／503），前端沿用同一套錯誤文案。
+- 回 200 之前完成：來源與媒體型別守衛、本體驗證、（會話）`store.reserve`、判定、覆寫、遮罩、指示附帶、（會話）`store.start`、覆寫稽核。這段的錯誤**照既有 JSON 端點的狀態碼與 `ErrorBody` 回**（`/v1/chat/stream` 照 `/v1/chat`：403／409／422／503；會話串流照會話入口：403／404／409／413／415／503），前端沿用同一套錯誤文案。
+- **前置流程共用**（架構 M3）：實作輪把兩個 JSON 處理函式中「判定→覆寫→標記→指示附帶（含 `will_answer`）→覆寫稽核」整段抽成兩個函式——`app.py` 的 `prepare_chat(state, body)` 與 `api/conversations.py` 的 `prepare_turn(state, store, conversation_id, body)`，JSON 端點與串流端點都只呼叫它們，不各寫一份。
 - 出境前置檢查也在 200 之前：`egress.prepare_stream`（D4）取供應商控制快照、取金鑰、定路由與送出內容，`PROVIDER_DISABLED`、`PROVIDER_CONTROLS_UNAVAILABLE`、`KEY_NOT_CONFIGURED`、`VAULT_UNAVAILABLE` 因此與 `/v1/chat` 一樣以 409／503 JSON 回（契約 `/v1/chat` description「先於路由拒絕」原樣成立）。
 - 200 之後只剩 `egress.run_stream`（D4）與保存；這段的錯誤一律以 `error` 事件送（D2）：`PROVIDER_ERROR`（JSON 端點的 502）、`REQUEST_OUTCOME_UNKNOWN`／`HISTORY_UNAVAILABLE`（會話保存或期限），以及前置檢查與上游呼叫之間供應商被停用的競態（`PROVIDER_DISABLED`／`PROVIDER_CONTROLS_UNAVAILABLE`）。
-- 會話冪等：同 `request_id` 已完成的輪次（`work.token is None`）回 200 串流，只含一個 `done`，內容同 JSON 端點的重送回應。
-- 守衛：`OriginGuard` 已涵蓋 `/v1/*`（`api_guard.py:30`「if scope["type"] == "http" and scope["path"].startswith("/v1/"):」）；會話守衛以 `/v1/conversations` 前綴判斷（`api/conversations.py:43`）已涵蓋；`/v1/chat/stream` 的 JSON 媒體型別判斷與 `/v1/chat` 同（實作輪以測試釘住 `text/plain` 回 415 或 422、雲端 0 次）。
+- 會話前置檢查失敗（`prepare_stream` 拋 `DispatchFailure`）：照 JSON 端點（`api/conversations.py:205`「except DispatchFailure as error:」）先 `audit_refusal`、再 `store.fail(...)`，回同狀態碼 JSON。
+- 會話冪等：同 `request_id` 已完成的輪次（`work.token is None`）回 200 串流，只含一個 `done`（無 `delta`），內容同 JSON 端點的重送回應。
+- 守衛：`OriginGuard` 已涵蓋 `/v1/*`（`api_guard.py:30`「if scope["type"] == "http" and scope["path"].startswith("/v1/"):」）；會話守衛以 `/v1/conversations` 前綴判斷（`api/conversations.py:43`）已涵蓋；非 JSON 本體的結局照各自的 JSON 端點：會話串流由會話守衛回 415 `UNSUPPORTED_MEDIA_TYPE`（`api/conversations.py:56` 起的媒體型別判斷），`/v1/chat/stream` 與 `/v1/chat` 一樣不加 415 守衛、由框架回 422（契約 `/v1/chat` 本無 415）；兩者雲端皆 0 次。
 - 不採「同一路徑以 `Accept` 協商」：既有端點的契約、測試與回應模型零改動，回退只要前端換回舊路徑。不採 WebSocket：單向推送即可，SSE 走同一套 HTTP 守衛與代理（探針 P3）。
 - 屬取捨（兩條新路徑而非協商），理由如上。
 
-**證偽欄**：可證偽。`test_stream_endpoints_classifier_fault_zero_egress`（參數化：兩端點 × 判定器逾時／例外／輸出無法解析 × 雲端目標）：雲端串流轉接器與非串流轉接器呼叫數皆 0，回應為 200 串流且只含一個 `done`（`route` 為 `LOCAL` 或 `BLOCK`）。`test_stream_pre_dispatch_errors_are_json`：外來 Origin 回 403 JSON、缺本體 422 JSON、不存在的會話 404 JSON，皆非 `text/event-stream`、雲端 0 次。既有 `ops/tests/test_contract_schema.py` 對 `/v1/chat`、`/v1/conversations/{id}/chat` 的斷言不改且全綠。
+**證偽欄**：可證偽。`test_stream_endpoints_classifier_fault_zero_egress`（參數化：兩端點 × 判定器逾時／例外／輸出無法解析 × 雲端目標）：雲端串流轉接器與非串流轉接器呼叫數皆 0，回應為 200 串流、以一個 `done` 結束（`route` 為 `LOCAL` 或 `BLOCK`；`LOCAL` 時 `done` 前可有本地 `delta`，`BLOCK` 時沒有）。高危處置分別設為 `LOCAL`、`BLOCK` 各跑一次，兩個分支都有守門。`test_stream_pre_dispatch_errors_are_json`：外來 Origin 回 403 JSON、缺本體 422 JSON、不存在的會話 404 JSON、會話串流 `text/plain` 415 JSON、`/v1/chat/stream` `text/plain` 422 JSON，皆非 `text/event-stream`、雲端 0 次。`test_stream_and_json_preflow_equivalent`（架構 M3）：同一請求本體分別打 JSON 端點與串流端點（判定器樁、覆寫、標記、指示各組合），轉接器樁收到的 `message`／`system`／`model` 與覆寫稽核行相同。既有 `ops/tests/test_contract_schema.py` 對 `/v1/chat`、`/v1/conversations/{id}/chat` 的斷言不改且全綠。
 
 ### D2 事件格式：三種事件，恰好一個終止事件
 
@@ -95,8 +107,8 @@ data: {"code":"PROVIDER_ERROR"}
 
 - `data` 一律單行 JSON（換行經 JSON 跳脫），不用 `id:`／`retry:`。
 - 每條串流**恰好一個終止事件**（`done` 或 `error`），終止事件之後關閉；`delta` 只出現在終止事件之前、且只在 `route ∈ {CLOUD, CLOUD_MASKED, LOCAL}` 時出現；`route=BLOCK` 只有 `done`。
-- **`done` 是權威結果**，且 `done` 的 `answer`（會話為 `turn.result.answer`）MUST 等於所有 `delta.text` 依序串接（D3 的不變量；停止時見 D6）。前端以 `done` 取代草稿。
-- `error.code` 沿用 `ErrorBody.code` 列舉，不新增代碼；`error` 只含 `code`，不轉傳上游訊息。
+- **`done` 是權威結果**，且有 `delta` 時 `done` 的 `answer`（會話為 `turn.result.answer`）MUST 等於所有 `delta.text` 依序串接（D3 的不變量）。例外只有兩種且無 `delta`：會話冪等重送（只送已保存的 `done`）、緩衝前即結束的 `BLOCK`。停止時沒有 `done`（用戶端已離開），保存值見 D6。前端以 `done` 取代草稿。
+- `error.code` 沿用 `ErrorBody.code` 列舉，只新增 `LOCAL_UNAVAILABLE` 一個（本地中途失敗，D4）；`error` 只含 `code`，不轉傳上游訊息。
 - 不送心跳：200 之前的判定階段不開串流；200 之後雲端有 60 秒上限；本地思考階段可能長時間無 `delta`——瀏覽器 `fetch` 無閒置逾時，Vite 代理不斷線（探針 P3 未測長閒置，列 tasks 4.2 真棧實錄）。
 
 **證偽欄**：可證偽。`test_stream_event_grammar`（參數化：CLOUD、CLOUD_MASKED、LOCAL、BLOCK、`error` 五種結局 × 兩端點）：以逐行解析器斷言事件序列符合 `delta* (done|error)`、`done` 之後無位元組、每個 `data` 是單行 JSON、`done` 能以 `ChatResponse`／`ConversationChatResponse` 模型驗證、`delta` 串接等於 `done` 的答案、BLOCK 無 `delta`。
@@ -117,7 +129,7 @@ data: {"code":"PROVIDER_ERROR"}
 
 ### D4 轉接器與 `dispatch_stream`：同一路由、同一驗證
 
-- 拆兩段：`egress.prepare_stream(decision, original, target, *, vault, controls, instructions) -> StreamPlan`（200 之前，第一句 `snapshot = require_enabled(controls, target.provider)`，取金鑰、定路由與送出內容；`StreamPlan` 只存在該請求記憶體，不入日誌、不持久化）與 `egress.run_stream(plan, client, *, controls, sink, stop) -> ChatResponse`（200 之後，第一句同樣取快照——與前置檢查之間若被停用即 `error`，再呼叫轉接器）。路由分支、`answers_locally`、金鑰取用、`message` 選擇與 `dispatch` **共用同一個私有函式**（實作輪把 `dispatch` 的路由前半抽出，三者都呼叫），防止口徑漂移。下文「`dispatch_stream`」統稱這兩段。
+- 拆兩段：`egress.prepare_stream(decision, original, target, *, vault=None, controls=None, instructions=NOT_SET) -> StreamPlan`（200 之前，第一句 `snapshot = require_enabled(controls, target.provider)`，取金鑰、定路由與送出內容，把**這份快照的 `web_search`** 存進 `StreamPlan`；`StreamPlan` 只存在該請求記憶體，不入日誌、不持久化）與 `egress.run_stream(plan, target, client, *, controls=None, sink, stop) -> ChatResponse`（200 之後，`target` 為明文參數且與 `plan` 同一物件；第一句同樣 `snapshot = require_enabled(controls, target.provider)`——與前置檢查之間若被停用即 `error`；轉接器呼叫的第一個參數寫 `target.provider`）。**第二份快照只用來判啟停**：連網搜尋值與 Anthropic 是否緩衝一律取 `plan` 裡第一份快照的值（同 provider-controls「同一請求的啟停與搜尋值出自同一份快照」的口徑，以第一份為準；架構 M2）。路由分支、`answers_locally`、金鑰取用、`message` 選擇與 `dispatch` **共用同一個私有函式**（實作輪把 `dispatch` 的路由前半抽出，三者都呼叫），防止口徑漂移。下文「`dispatch_stream`」統稱這兩段。
 - 雲端：`providers.stream_provider(provider, model, message, secret, *, web_search, reasoning_effort, system, on_text)`：
   - **OpenAI**：`responses.create(stream=True, store=False, max_output_tokens=4096, …)` 其餘參數與現行完全相同；`response.output_text.delta` 交 `on_text`；`response.completed` 的 `response` 跑現行驗證（把 `:124`～`:150` 抽成 `_openai_answer(result, api_key, searched)` 共用）。其他終止事件（`response.failed`、`response.incomplete`、`error`）或串流未見 `response.completed` 即結束 ⇒ PROVIDER_ERROR。模型清單驗證（`models.list`）照舊先做。
   - **Anthropic**：`messages.stream(...)`，`text_stream` 交 `on_text`；`get_final_message()` 跑現行驗證（抽出共用）。**搜尋開啟時不交 `on_text`**（緩衝模式）：現行規則只取「最後一個搜尋區塊之後」的文字（`anthropic-text-extraction`），逐段時無法預知後面還有沒有搜尋區塊。
@@ -125,10 +137,11 @@ data: {"code":"PROVIDER_ERROR"}
   - 工具 HTTP 400 單次降級（`providers.py:247`「async def _with_tool_fallback(send, web_search):」）：400 在任何 `delta` 之前就回，照舊；降級後的第二次呼叫若已有 `delta` 送出則不可能發生（400 不帶文字）。實作輪以測試釘住「降級只在零 `delta` 時發生」。
   - 60 秒上限（`CHAT_TIMEOUT`）涵蓋整個串流；不重試；SDK logger 照舊關閉。
 - 本地：`OllamaClient.answer_stream(message, model, system, on_text)`：`/api/chat` 改 `"stream": true`，其餘參數同 `answer`；逐行 NDJSON，`message.content` 交 `on_text`，`message.thinking` 累積後於結尾 `clip_thinking`；`done:true` 行的 `prompt_eval_count`／`eval_count` 判溢出，溢出時把 `"\n\n" + OVERFLOW_NOTICE` 當最後一段交 `on_text`（維持 D2 串接不變量）。本地只扣占位符（`secret=None`）。
-- `ADAPTERS` 加 `stream_provider`；架構測試照現行規則守 `prepare_stream`、`run_stream`（各自第一句取快照、函式內只取一次）。
+- 架構守衛（架構 M1）：`ADAPTERS` 加 `stream_provider`；守衛範圍由「呼叫轉接器的函式」擴為「呼叫轉接器**或 `get_secret`** 的函式」，所以不呼叫轉接器、但取金鑰的 `prepare_stream` 也必須第一句取快照、`controls` 為必填關鍵字參數、函式內只取一次快照、`get_secret` 第一個參數為 `target.provider`。既有 `dispatch`、`provider_metadata`、`probe_capabilities` 已符合（三者皆先取快照再取金鑰）。
+- **本地中途失敗**（架構 M4）：Ollama 在任何 `delta` 之前失敗 ⇒ 照 `dispatch`（`egress.py:125`～`:127`）`route=BLOCK`、`reason_code=LOCAL_UNAVAILABLE`，以 `done` 結束（無 `delta`，事件文法成立）；已送出至少一個 `delta` 後失敗 ⇒ `error` `LOCAL_UNAVAILABLE`（`ErrorBody.code` 與 `ConversationTurn.error_code` 列舉各加此值，`contract-delta.md` 第 6 項），會話輪次記 `failed`、不保存回答，前端丟棄草稿並顯示「本機模型中途沒有回應」。不採「當作停止保存半截」：`stopped` 的語意是使用者主動停止，混用會讓使用者以為是自己停的。
 - 屬取捨（Gemini、Anthropic 搜尋走緩衝），理由：兩者的現行驗證依賴全文，逐段等價驗證需另做探針與設計；緩衝模式仍提供停止鈕，且不弱於現行。
 
-**證偽欄**：可證偽。`test_dispatch_stream_matches_dispatch`（參數化：SAFE／SENSITIVE／HIGH_RISK × 雲端／本地 × 有無指示）：同一 `Decision` 下 `dispatch_stream` 送給轉接器樁的 `message`、`system`、`model` 與 `dispatch` 完全相同，`done` 的 `ChatResponse` 與 `dispatch` 回傳相等。`test_openai_stream_terminal_events`（MockTransport 合成本體，格式同探針 P2）：`response.completed` 正例、`response.incomplete`／`response.failed`／缺終止事件／含金鑰 ⇒ PROVIDER_ERROR。`test_anthropic_search_is_buffered`：搜尋開啟時 `on_text` 只在 `get_final_message()` 之後被呼叫一次。`test_gemini_is_buffered`：`on_text` 只被呼叫一次且在鉤子驗證之後。`test_ollama_stream_overflow_notice`：NDJSON 合成本體超過 `num_ctx` ⇒ 最後一段是溢出提示、`done.answer` 以其結尾。架構測試變異實錄：暫存複本把 `run_stream` 第一句移走 ⇒ 紅。`test_stream_precheck_errors_are_json`：供應商停用、金鑰未設、金鑰庫故障三案經兩個串流端點皆回與 JSON 端點相同的狀態碼與 JSON、雲端 0 次；`test_disabled_between_precheck_and_run`：前置檢查後、上游呼叫前停用該家 ⇒ `error` `PROVIDER_DISABLED`、雲端 0 次。
+**證偽欄**：可證偽。`test_dispatch_stream_matches_dispatch`（參數化：SAFE／SENSITIVE／HIGH_RISK × 雲端／本地 × 有無指示；限「未中途失敗」的結局）：同一 `Decision` 下 `dispatch_stream` 送給轉接器樁的 `message`、`system`、`model` 與 `dispatch` 完全相同，`done` 的 `ChatResponse` 與 `dispatch` 回傳相等。`test_openai_stream_terminal_events`（MockTransport 合成本體，格式同探針 P2）：`response.completed` 正例、`response.incomplete`／`response.failed`／缺終止事件／含金鑰 ⇒ PROVIDER_ERROR。`test_anthropic_search_is_buffered`：搜尋開啟時 `on_text` 只在 `get_final_message()` 之後被呼叫一次。`test_gemini_is_buffered`：`on_text` 只被呼叫一次且在鉤子驗證之後。`test_ollama_stream_overflow_notice`：NDJSON 合成本體超過 `num_ctx` ⇒ 最後一段是溢出提示、`done.answer` 以其結尾。架構測試變異實錄：暫存複本把 `run_stream` 第一句移走 ⇒ 紅。`test_stream_precheck_errors_are_json`：供應商停用、金鑰未設、金鑰庫故障三案經兩個串流端點皆回與 JSON 端點相同的狀態碼與 JSON、雲端 0 次；`test_disabled_between_precheck_and_run`：前置檢查後、上游呼叫前停用該家 ⇒ `error` `PROVIDER_DISABLED`、雲端 0 次。`test_search_toggle_between_snapshots`：前置檢查時搜尋關、之後打開 ⇒ 上游請求不帶搜尋工具、Anthropic 照逐段模式且不因此判失敗；反向（開→關）⇒ 帶工具、Anthropic 緩衝。`test_local_midstream_failure`：Ollama 樁送 2 段後斷線 ⇒ `error` `LOCAL_UNAVAILABLE`、輪次 `failed`；第 0 段即斷 ⇒ `done` `route=BLOCK`、`reason_code=LOCAL_UNAVAILABLE`、無 `delta`。架構守衛變異實錄另加：`prepare_stream` 把 `get_secret` 移到取快照之前 ⇒ 紅；`run_stream` 第一句改寫成 `plan.target.provider` ⇒ 紅。
 
 ### D5 停止：中斷連線即停止；生成跑在獨立工作
 
@@ -145,12 +158,12 @@ data: {"code":"PROVIDER_ERROR"}
 
 - 會話：停止 ⇒ `store.complete(...)`，`turn.status=completed`，`result` 為完整 `ChatResponse`：`stopped=true`、`answer=restore(已釋出原文, mapping)`（可為空字串）、`sources=[]`、`thinking=null`，其餘判定欄位同 `done` 會給的值。
 - `/v1/chat/stream`：無保存；結果日誌行照記並帶 `stopped=true`（D8）。
-- 契約：`ChatResponse` 加選填 `stopped: {const: true}`；不變量：有 `stopped` ⇒ `route ∈ {CLOUD, CLOUD_MASKED, LOCAL}` 且 `answer` 為字串；`stopped` 與 `sources` 非空不並存。未停止時**不帶此鍵**（舊資料與 JSON 端點零差異）。
+- 契約：`ChatResponse` 加選填 `stopped: {const: true}`；不變量：有 `stopped` ⇒ `route ∈ {CLOUD, CLOUD_MASKED, LOCAL}` 且 `answer` 為字串；`stopped` 與 `sources` 非空不並存。未停止時**不帶此鍵**（舊資料與 JSON 端點零差異）。機制：`ChatResponse.stopped: Literal[True] | None = Field(default=None, exclude_if=lambda v: v is None)`——探針 P4 實錄 pydantic 2.13.5／FastAPI 0.142.2 下 `model_dump`、`model_dump_json` 與 FastAPI 回應皆省略此鍵，已停止時帶 `true`，讀回無鍵的舊資料得 `None`；不用路由層 `response_model_exclude_none`（會連 `answer: null`、`thinking: null` 一起拿掉而違約）。
 - 不加輪次狀態 `stopped`：`ConversationTurn.status` 是封閉列舉，加值會讓嚴格驗證的舊用戶端拒收整個會話；且停止的輪次在上下文、匯出、搜尋上應與已完成輪次同等對待。屬取捨。
 - 上游可能已生成但未釋出的文字（`pending` 與停止後的上游輸出）**丟棄**，不保存——保存的只有使用者實際看到的部分。
 - 停止發生在上游任何文字之前（含仍在 `models.list`）：`answer=""`、`stopped=true`，`route` 照判定值（表示「已判可出境」，不保證已送達上游——與現行 `REQUEST_OUTCOME_UNKNOWN` 同一不確定性）。
 
-**證偽欄**：可證偽。`test_stopped_turn_contract`：停止後 `GET /v1/conversations/{id}` 的最後一輪通過契約 schema（含新不變量）、`stopped=true`、`sources=[]`、`thinking=null`；`test_stopped_answer_excludes_pending`：上游最後一段以金鑰前綴結尾時停止 ⇒ 保存的 `answer` 不含該前綴。`ops/tests/test_contract_schema.py` 負例：`stopped=true`＋`route=BLOCK`、`stopped=true`＋`answer=null` 皆被 schema 拒（變異實錄：刪不變量 ⇒ 負例轉紅）。
+**證偽欄**：可證偽。`test_stopped_turn_contract`：停止後 `GET /v1/conversations/{id}` 的最後一輪通過契約 schema（含新不變量）、`stopped=true`、`sources=[]`、`thinking=null`；`test_stopped_answer_excludes_pending`：上游最後一段以金鑰前綴結尾時停止 ⇒ 保存的 `answer` 不含該前綴。`ops/tests/test_contract_schema.py` 負例：`stopped=true`＋`route=BLOCK`、`stopped=true`＋`answer=null` 皆被 schema 拒（變異實錄：刪不變量 ⇒ 負例轉紅）。`test_no_stopped_key_when_not_stopped`：`/v1/chat`、會話 JSON 入口、`GET /v1/conversations/{id}`（含本卡前存的舊輪次 JSON）回應本體皆不含 `stopped` 鍵，且通過契約 schema。
 
 ### D7 前端
 
@@ -194,3 +207,17 @@ data: {"code":"PROVIDER_ERROR"}
 ## Open Questions
 
 見 proposal「未決呈裁」三項，皆不阻塞提案並已照「我傾向」寫入本稿；未決 1 阻塞合入。
+
+## v0.2 返修對照（提案輪雙通道）
+
+| 藥方 | 落點 |
+|---|---|
+| 架構 M1 `run_stream` 簽名過不了守衛、`prepare_stream` 不在守衛範圍 | D4 第 1 條（`target` 明文參數）、「架構守衛」條（擴及 `get_secret`）、證偽欄兩條變異實錄 |
+| 架構 M2 兩份快照的搜尋值取哪份 | D4 第 1 條「第二份快照只用來判啟停」；證偽欄 `test_search_toggle_between_snapshots` |
+| 架構 M3 前置流程重複兩份 | D1「前置流程共用」條；證偽欄 `test_stream_and_json_preflow_equivalent` |
+| 架構 M4 本地中途失敗未定義 | D4「本地中途失敗」條、D2 `error.code` 條、`contract-delta.md` 第 6 項；證偽欄 `test_local_midstream_failure` |
+| 架構 M5／紅隊 m2 規格「不含 `〔遮罩_`」比設計嚴 | `specs/egress-routing/spec.md`、`specs/streaming-replies/spec.md` 改為「對照表內占位符不被切開、逐段還原等於整段還原」；Goals |
+| 架構 m6／紅隊 m3 未停止時省略鍵的機制 | D6 契約條（`exclude_if`，探針 P4）；`contract-delta.md`「不改」段改寫；證偽欄 `test_no_stopped_key_when_not_stopped` |
+| 紅隊 m1 判定器故障 LOCAL 情境與串接不變量衝突 | D1 證偽欄、D2「`done` 是權威結果」條的例外；`specs/streaming-replies/spec.md` 判定器逾時情境 |
+| 外包檢查：`text/plain` 回 415 或 422 未定 | D1 守衛條寫死（會話 415、`/v1/chat/stream` 422） |
+| 外包檢查：會話前置檢查失敗是否記失敗與稽核 | D1「會話前置檢查失敗」條 |

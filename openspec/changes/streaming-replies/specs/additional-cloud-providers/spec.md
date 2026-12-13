@@ -1,4 +1,4 @@
-# 三家雲端規格 delta v0.1（streaming-replies）
+# 三家雲端規格 delta v0.2（streaming-replies）
 
 ## MODIFIED Requirements
 

@@ -1,10 +1,11 @@
-# Tasks v0.1
+# Tasks v0.2
 
 ## 0. 提案期（本批）
 
-- [x] 0.1 提案前探針 P1 斷線處置、P2 SDK 串流解析、P3 Vite 代理（`probes/streaming_*_probe.py`），原樣輸出入 design「探針實錄」與 `probes/results/2026-12-13-streaming-*.txt`
+- [x] 0.1 提案前探針 P1 斷線處置、P2 SDK 串流解析、P3 Vite 代理（v0.2 加 P4 省略 `stopped` 鍵）（`probes/streaming_*_probe.py`），原樣輸出入 design「探針實錄」與 `probes/results/2026-12-13-streaming-*.txt`
 - [x] 0.2 四件套＋`contract-delta.md`＋ADR-0006 v0.1；矩陣 M-210～M-219（uncovered，守門「計畫新增」）
-- [ ] 0.3 提案輪雙通道評審（紅隊＋架構，全卡掃，上限 1 輪）；依藥方改稿，開方通道回驗
+- [x] 0.3 提案輪雙通道評審：紅隊 NOT CLEARED（0B/0M/3m）、架構 NOT CLEARED（0B/5M/1m）；v0.2 依藥方改稿（design「v0.2 返修對照」），新增探針 P4
+- [ ] 0.3a 開方通道回驗 v0.2 藥方落點
 
 ## 1. 契約與文件（先於實作）
 
@@ -14,11 +15,11 @@
 ## 2. 先寫驗收（全部先紅）
 
 - [ ] 2.1 gateway `tests/test_streaming_buffer.py`：D3 `test_release_buffer_properties`（切段窮舉＋固定種子隨機）、`test_stream_consistency_mismatch_is_error`
-- [ ] 2.2 gateway `tests/test_streaming_endpoints.py`：D1 `test_stream_endpoints_classifier_fault_zero_egress`、`test_stream_pre_dispatch_errors_are_json`；D2 `test_stream_event_grammar`；D4 `test_dispatch_stream_matches_dispatch`、`test_stream_precheck_errors_are_json`、`test_disabled_between_precheck_and_run`；D6 `test_stopped_turn_contract`、`test_stopped_answer_excludes_pending`；D8 `test_stream_logs_have_no_content`
+- [ ] 2.2 gateway `tests/test_streaming_endpoints.py`：D1 `test_stream_endpoints_classifier_fault_zero_egress`、`test_stream_pre_dispatch_errors_are_json`；D2 `test_stream_event_grammar`；`test_stream_and_json_preflow_equivalent`；D4 `test_dispatch_stream_matches_dispatch`、`test_stream_precheck_errors_are_json`、`test_disabled_between_precheck_and_run`、`test_search_toggle_between_snapshots`、`test_local_midstream_failure`；D6 `test_stopped_turn_contract`、`test_stopped_answer_excludes_pending`、`test_no_stopped_key_when_not_stopped`；D8 `test_stream_logs_have_no_content`
 - [ ] 2.3 gateway `tests/test_streaming_adapters.py`（MockTransport 合成本體，格式同探針 P2）：D4 `test_openai_stream_terminal_events`、`test_anthropic_search_is_buffered`、`test_gemini_is_buffered`、`test_ollama_stream_overflow_notice`、工具 400 降級只在零 `delta` 時發生
 - [ ] 2.4 gateway `tests/test_streaming_disconnect.py`（真 uvicorn）：D5 `test_disconnect_stops_upstream_and_saves`、`test_disconnect_during_local_answer`；每個請求結束後生成工作集合為空
 - [ ] 2.5 gateway `tests/test_egress_failclosed.py` 增兩個串流端點的判定器故障負例（同 2.2 第一條，放在既有 fail-closed 檔以便門禁聚合）
-- [ ] 2.6 gateway `tests/test_architecture.py`：`ADAPTERS` 加 `stream_provider`、`prepare_stream`／`run_stream` 第一句取快照、`test_no_inline_generation`；各附變異實錄
+- [ ] 2.6 gateway `tests/test_architecture.py`：`ADAPTERS` 加 `stream_provider`、守衛擴及呼叫 `get_secret` 的函式、`prepare_stream`／`run_stream` 第一句取快照、`test_no_inline_generation`；各附變異實錄（含 `get_secret` 移到快照前、`plan.target.provider`）
 - [ ] 2.7 web：`api.test.ts`（SSE 解析器任意切段、嚴格錯誤）、`App.test.tsx` 與 `Conversations.test.tsx`（逐段顯示、停止、`error` 丟棄草稿、`stopped` 標示、停止後重新載入 ≤ 3 次）
 - [ ] 2.8 跑一次確認 2.1～2.7 皆紅（原樣輸出貼 PR）
 
@@ -28,7 +29,7 @@
 - [ ] 3.2 `egress.py`：抽出路由前半共用函式；`prepare_stream`、`run_stream`
 - [ ] 3.3 `providers.py`：抽出三家全文驗證函式；`stream_provider`（OpenAI 逐段、Anthropic 逐段／搜尋緩衝、Gemini 緩衝）
 - [ ] 3.4 `ollama_client.py`：`answer_stream`
-- [ ] 3.5 `app.py` `/v1/chat/stream`；`api/conversations.py` 會話串流端點；守衛路徑
+- [ ] 3.5 `app.py` 抽 `prepare_chat`、加 `/v1/chat/stream`；`api/conversations.py` 抽 `prepare_turn`、加會話串流端點；`models.py` `ChatResponse.stopped`（`exclude_if`）
 - [ ] 3.6 web：`api.ts` `streamRequest`；`App.tsx`、`Conversations.tsx`、`ChatResult.tsx`（草稿、停止鈕、已停止標示）
 
 ## 4. 驗證與收尾

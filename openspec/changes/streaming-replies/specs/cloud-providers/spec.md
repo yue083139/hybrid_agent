@@ -1,4 +1,4 @@
-# OpenAI 規格 delta v0.1（streaming-replies）
+# OpenAI 規格 delta v0.2（streaming-replies）
 
 ## MODIFIED Requirements
 

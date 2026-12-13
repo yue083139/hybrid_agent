@@ -1,0 +1,5 @@
+[探針] 版本: {'pydantic': '2.13.5', 'fastapi': '0.142.2'}
+[探針] model_dump 未停止: {'answer': None, 'thinking': None}
+[探針] model_dump_json 已停止: {"answer":"","thinking":null,"stopped":true}
+[探針] FastAPI 回應 未停止: {'answer': None, 'thinking': None} 已停止: {'answer': 'x', 'thinking': None, 'stopped': True}
+[探針] 讀回舊資料（無鍵）: None

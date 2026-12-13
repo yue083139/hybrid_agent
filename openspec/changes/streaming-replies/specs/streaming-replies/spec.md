@@ -1,4 +1,4 @@
-# 串流回覆規格 delta v0.1（streaming-replies）
+# 串流回覆規格 delta v0.2（streaming-replies）
 
 ## ADDED Requirements
 
@@ -8,7 +8,7 @@ gateway SHALL 提供 `POST /v1/chat/stream` 與 `POST /v1/conversations/{id}/cha
 
 #### Scenario: 判定器逾時
 - **WHEN** 使用者以雲端目標呼叫任一串流端點，本地分類器逾時
-- **THEN** 回應 MUST 為 200 串流且只含一個 `done`，其 `route` MUST 為 `LOCAL` 或 `BLOCK`，雲端轉接器呼叫次數 MUST 為 0
+- **THEN** 回應 MUST 為 200 串流並以一個 `done` 結束，其 `route` MUST 為 `LOCAL` 或 `BLOCK`（`LOCAL` 時 `done` 前 MAY 有本地 `delta`），雲端轉接器呼叫次數 MUST 為 0
 
 #### Scenario: 外來來源
 - **WHEN** 外來 Origin 呼叫任一串流端點
@@ -16,7 +16,7 @@ gateway SHALL 提供 `POST /v1/chat/stream` 與 `POST /v1/conversations/{id}/cha
 
 ### Requirement: 串流事件必須恰好以一個終止事件結束
 
-串流 MUST 只含 `delta`、`done`、`error` 三種事件，`data` 為單行 JSON；MUST 恰好有一個終止事件（`done` 或 `error`），其後不得再有位元組。`delta` MUST 只出現在終止事件之前、且只在 `route` 為 `CLOUD`、`CLOUD_MASKED` 或 `LOCAL` 時出現。`done` 的回答 MUST 等於全部 `delta.text` 依序串接。`error` MUST 只含 `ErrorBody` 列舉內的 `code`，MUST NOT 含上游訊息。
+串流 MUST 只含 `delta`、`done`、`error` 三種事件，`data` 為單行 JSON；MUST 恰好有一個終止事件（`done` 或 `error`），其後不得再有位元組。`delta` MUST 只出現在終止事件之前、且只在 `route` 為 `CLOUD`、`CLOUD_MASKED` 或 `LOCAL` 時出現。有 `delta` 時 `done` 的回答 MUST 等於全部 `delta.text` 依序串接；會話以同一 `request_id` 重送已完成的輪次時 MUST 只送已保存結果的 `done`、不送 `delta`。`error` MUST 只含 `ErrorBody` 列舉內的 `code`，MUST NOT 含上游訊息。本地模型在送出任何 `delta` 後失敗 MUST 以 `error` `LOCAL_UNAVAILABLE` 結束、會話輪次記 `failed`；在任何 `delta` 之前失敗 MUST 以 `route=BLOCK`、`reason_code=LOCAL_UNAVAILABLE` 的 `done` 結束。
 
 #### Scenario: 拒絕路由
 - **WHEN** 判定結果 `route=BLOCK`
@@ -24,11 +24,11 @@ gateway SHALL 提供 `POST /v1/chat/stream` 與 `POST /v1/conversations/{id}/cha
 
 ### Requirement: 逐段釋出不得洩漏金鑰或拆開占位符
 
-gateway MUST 扣住上游文字中可能是未閉合占位符開頭或該家金鑰前綴的最短尾段，只釋出其餘部分，並 MUST 在釋出前以本次請求的對照表還原。任一時刻已送出的 `delta` 串接 MUST NOT 含完整金鑰；上游文字出現完整金鑰時 MUST 立即以 `error` `PROVIDER_ERROR` 結束。上游結束後 MUST 以與非串流端點相同的全文驗證檢查完成物件，且完成物件全文 MUST 等於逐段收到的原文串接；任一不通過 MUST 以 `error` `PROVIDER_ERROR` 結束，會話輪次 MUST 記為 `failed`。
+gateway MUST 扣住上游文字中可能是未閉合占位符開頭或該家金鑰前綴的最短尾段，只釋出其餘部分，並 MUST 在釋出前以本次請求的對照表還原；對照表內的占位符 MUST NOT 被切在兩個 `delta` 之間，逐段還原的串接 MUST 等於對全文一次還原的結果（對照表外的占位符形字樣照非串流端點原樣保留）。任一時刻已送出的 `delta` 串接 MUST NOT 含完整金鑰；上游文字出現完整金鑰時 MUST 立即以 `error` `PROVIDER_ERROR` 結束。上游結束後 MUST 以與非串流端點相同的全文驗證檢查完成物件，且完成物件全文 MUST 等於逐段收到的原文串接；任一不通過 MUST 以 `error` `PROVIDER_ERROR` 結束，會話輪次 MUST 記為 `failed`。
 
 #### Scenario: 占位符被切開
 - **WHEN** `SENSITIVE` 請求的雲端回應把 `〔遮罩_1〕` 切成 `〔遮` 與 `罩_1〕` 兩段送達
-- **THEN** 使用者收到的 `delta` 串接 MUST 含還原後的原片段，MUST NOT 含 `〔遮罩_1〕` 或其任何部分
+- **THEN** 使用者收到的 `delta` 串接 MUST 含還原後的原片段，MUST NOT 含 `〔遮罩_1〕`，且 MUST 等於對全文一次還原的結果
 
 #### Scenario: 回應含金鑰
 - **WHEN** 雲端回應逐段送出該家金鑰全文
@@ -40,7 +40,7 @@ gateway MUST 扣住上游文字中可能是未閉合占位符開頭或該家金�
 
 ### Requirement: 用戶端中斷連線即停止生成並保存已釋出部分
 
-用戶端中斷連線時，gateway MUST 停止讀取上游（雲端與本地），MUST NOT 再釋出扣住的尾段。會話輪次 MUST 記為 `completed`，`result.stopped` 為 `true`、`answer` 為已釋出且已還原的文字（可為空字串）、`sources` 為空陣列、`thinking` 為 `null`。保存 MUST 不因 HTTP 層取消而中斷：生成與保存 MUST 在獨立於回應產生器的工作中執行。
+用戶端中斷連線時，gateway MUST 停止讀取上游（雲端與本地），MUST NOT 再釋出扣住的尾段。會話輪次 MUST 記為 `completed`，`result.stopped` 為 `true`、`answer` 為已釋出且已還原的文字（可為空字串）、`sources` 為空陣列、`thinking` 為 `null`。保存 MUST 不因 HTTP 層取消而中斷：生成與保存 MUST 在獨立於回應產生器的工作中執行。未停止的回應與輪次 MUST NOT 帶 `stopped` 鍵。
 
 #### Scenario: 雲端回答中途停止
 - **WHEN** 使用者在會話中收到 3 個 `delta` 後中斷連線

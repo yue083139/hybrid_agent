@@ -826,7 +826,7 @@ rows:
     狀態: uncovered
     卡: streaming-replies
   - id: M-214
-    聲明: 結尾全文驗證失敗或完成物件與逐段串接不符時以 error PROVIDER_ERROR 結束，會話輪次 failed
+    聲明: 結尾全文驗證失敗或完成物件與逐段串接不符時以 error PROVIDER_ERROR 結束、本地已送部分後失敗以 error LOCAL_UNAVAILABLE 結束，會話輪次皆 failed
     守門: services/gateway/tests/test_streaming_buffer.py；services/gateway/tests/test_streaming_adapters.py（計畫新增）
     狀態: uncovered
     卡: streaming-replies
@@ -841,7 +841,7 @@ rows:
     狀態: uncovered
     卡: streaming-replies
   - id: M-217
-    聲明: ChatResponse.stopped 只與 CLOUD／CLOUD_MASKED／LOCAL、字串 answer、空 sources 並存
+    聲明: ChatResponse.stopped 只與 CLOUD／CLOUD_MASKED／LOCAL、字串 answer、空 sources 並存；未停止的回應與舊輪次不帶 stopped 鍵
     守門: ops/tests/test_contract_schema.py（計畫新增）
     狀態: uncovered
     卡: streaming-replies
