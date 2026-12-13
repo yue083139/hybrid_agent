@@ -7,6 +7,16 @@
 - 總體設計：[docs/main-proposal.md](docs/main-proposal.md)
 - 工程規範（分檔、評審、門禁）：[CLAUDE.md](CLAUDE.md)
 - 進行中的卡：`openspec/changes/`
+- 報告：[期中素材](docs/reports/2026-10-13-midterm.md)、[期末簡報大綱](docs/reports/2026-12-final-outline.md)
+
+## 功能一覽
+
+- **會話與臨時對話**：「會話」加密保存在本機、重開可續聊；「臨時對話」只留在當前分頁，每則獨立判定。每個會話可分別選擇供應商（Ollama／OpenAI／Gemini／Claude）與模型；本機模型以下拉清單列出本機已下載且可用的模型，旁附「探索其他模型」連到 Ollama 模型庫。
+- **判定與標示**：每則訊息顯示風險等級、命中類別與去向（送雲端／遮罩後出境／本地回答），訊息上以紅黃綠標出判定位置，懸停可看原因並改色存成規則。
+- **被擋之後由使用者決定**：高危訊息可三選一——自動替換為占位符後送出、本機處理、原文照送（憑證仍遮罩），或改標記後重新送出（見下方「人工審閱出境與出境名單」）。
+- **出境名單**：白名單放行、遮罩名單、黑名單，全域生效。
+- **設定**：雲端金鑰加密保管（只顯示末四碼）與連線測試、停用個別雲端供應商與連網搜尋、高危預設處置、回答語言、自訂指示、會話保留期限、匯出與刪除全部、介面偏好與鍵盤快捷鍵（Ctrl／⌘＋/）。
+- **其他**：編輯問題後重送、背景分頁回覆完成提示、本地回答的思考過程分欄收合。
 
 ## 本機開發
 
@@ -35,6 +45,8 @@ make help       # 全部目標
 - 供應商：`GET /v1/providers/{provider}/models`（列可用模型）、`POST /v1/providers/{provider}/test`（以已存金鑰測試連線），`provider` 為 `openai`／`gemini`／`anthropic`。
 - 設定與金鑰：`GET／PATCH /v1/settings`、`GET /v1/keys`、`PUT／DELETE /v1/keys/{provider}`。
 - 供應商與搜尋開關：`GET／PUT /v1/provider-controls`；自訂指示：`GET／PUT／DELETE /v1/custom-instructions`；裝置適配：`GET／PUT /v1/device-fit`。
+- 回答語言：`GET／PUT /v1/answer-language`（`NONE`／`ZH_HANT`／`ZH_HANS`／`EN`，預設 `NONE`）。選定後由 `egress.dispatch()` 在送往雲端與本機的系統欄位附一句固定語言提示（在自訂指示之前）；這句不進風險判定，設定讀不出時視同 `NONE`。
+- 本機模型清單：`GET /v1/local-models`，只列雲端功能已停用、本機 GGUF、具 completion 能力的 Ollama 模型；Ollama 雲端功能未停用時回 503。清單只是選項來源，送出前仍逐則做本機檢查。
 - 出境名單：`GET /v1/rules`（列出）、`POST /v1/rules`（新增，`list` 為 `allow`／`mask`／`deny`）、`DELETE /v1/rules/{rule_id}`。
 - 探活：`/healthz`、`/readyz`。
 
@@ -58,7 +70,7 @@ make dev 也會重建目前前端、確認持久會話 Redis（預設 16379 未�
 
 分類每段有 30 秒逾時；判定器逾時、故障或輸出無法解析一律轉 HIGH_RISK，請勿以延長逾時取代評估延遲門檻。本機 Ollama「回答」則不設生成時長限制（與分類逾時無關），連線、寫入仍各有 30 秒上限。
 
-合成評估集與真本機 Ollama 門禁為 `make gate-eval`（`make gate` 包含它）；完整安全與延遲門檻尚未全部通過，已列 follow-up（[#16](https://github.com/yue083139/hybrid_agent/issues/16)），分類門禁收斂仍在進行中。
+合成評估集與真本機 Ollama 門禁為 `make gate-eval`（`make gate` 包含它），門檻見 `ops/gate_eval.py`。最近一次（2026-12-12，180 筆、qwen3:4b）：憑證與注入召回 1.00、安全誤判高危 0.094、短文 p95 2.04 秒、長文分段 p95 5.79 秒達標；高危召回 0.948（門檻 0.95）、遮罩後送雲端比例 0.77（門檻 0.80），以及長文、英文、遮罩殘留共 5 筆判得太鬆，尚未通過。分類收斂追蹤於 [#14](https://github.com/yue083139/hybrid_agent/issues/14)、[#15](https://github.com/yue083139/hybrid_agent/issues/15)、[#16](https://github.com/yue083139/hybrid_agent/issues/16)。
 
 ## 人工審閱出境與出境名單
 
@@ -66,7 +78,7 @@ make dev 也會重建目前前端、確認持久會話 Redis（預設 16379 未�
 
 - **逐則標記**：送出前或被擋之後，可在訊息上選取文字標為遮罩、不出境或放行，隨 `marks` 一起送出。標紅使整則判 HIGH_RISK（`USER_BLOCK`）；放行片段不送憑證以外的偵測層，其餘文字照跑全鏈。
 - **出境名單**：放行、遮罩、不出境三種字面量名單，以 `/v1/rules` 管理，在設定頁「出境名單」區塊編輯，或在標記後按「存成規則」。名單加密存於金鑰庫 `vault.db` 的 `exposure_rules` 表、全域生效，上限 500 條；放行名單不收憑證形狀的文字。金鑰庫存在但名單讀不出時，該則判 HIGH_RISK（`RULES_UNAVAILABLE`）。
-- **仍要送出（人工覆寫）**：被判 HIGH_RISK 且目標為雲端時，前端提供「仍要送出」並以對話框二次確認；目標為 `ollama` 時不收覆寫（422）。請求帶 `override`，內含訊息與標記的 SHA-256、使用者確認過的原因碼與類別；gateway 重新判定後核對，不符回 409 `OVERRIDE_STALE`。類別含 `CREDENTIAL` 時須在對話框逐字輸入確認詞「我確認送出憑證」，缺少或不符回 422 `OVERRIDE_CONFIRMATION_REQUIRED`。
+- **人工覆寫（三選一）**：被判 HIGH_RISK 且目標為雲端時，前端提供「自動替換為占位符後送出」（預設；紅、黃、個資與憑證片段一律換成占位符）、「本機處理」（改由本機 Ollama 回答）與「原文照送（憑證仍遮罩）」三種處置，雲端兩種皆以對話框確認；改了標記則改按「依標記重新送出」。目標為 `ollama` 時不收覆寫（422）。請求帶 `override`，內含訊息與標記的 SHA-256、使用者確認過的原因碼與類別；gateway 重新判定後核對，不符回 409 `OVERRIDE_STALE`。類別含 `CREDENTIAL` 時須在對話框逐字輸入確認詞「我確認送出憑證」，缺少或不符回 422 `OVERRIDE_CONFIRMATION_REQUIRED`。
 - **覆寫時仍遮罩的部分**：規則層辨識出的憑證（放行不可扣除）、未在放行範圍內的 PII、黃色片段，以及不出境名單命中與使用者標紅的紅色片段，一律以占位符出境，回答在本機還原；回應原因碼為 `USER_OVERRIDE`。以下不在此列，覆寫後會以原文出境：規則層認不得形狀的憑證，以及語意規則、注入特徵與模型分段判定標出的紅色片段（覆寫即表示使用者推翻這些判定）。要讓這類片段覆寫後只以占位符出境，請先把它標紅或加入不出境名單再送出。
 - **零出境**：覆寫只在重新判定為 HIGH_RISK 時生效；核對不符時回上述錯誤，不發出對外請求；覆寫重算失敗時維持原 HIGH_RISK 決定。因此判定器故障（`CLASSIFIER_UNAVAILABLE`）又沒有有效覆寫時，該則照 HIGH_RISK 路由，不出境。覆寫事件寫入日誌，只記請求 id、原原因碼、類別與路由，不記原文、雜湊與確認詞。
 
