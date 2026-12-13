@@ -1,0 +1,14 @@
+## 變異 1：is_local_model 恆真
+FAILED tests/test_local_models.py::test_remote_id_outside_list_never_reaches_chat
+FAILED tests/test_local_models.py::test_only_local_chat_models_listed - Asser...
+2 failed in 20.50s
+## 變異 2：拿掉雲端停用檢查
+2 failed, 3 passed, 8 deselected in 18.45s
+## 變異 3：拿掉 completion 檢查
+1 failed in 18.50s
+## 還原後
+21 passed in 19.26s
+## 變異 4（web）：新增未入庫檔含本機 Ollama 埠號
+# 指令：echo 'const x = "http://127.0.0.1:<埠>";' > apps/web/src/zz_mut.ts; npx vitest run src/LocalModels.test.tsx -t 直連
+# 首版（git grep 未帶 --untracked）：Tests 1 passed | 4 skipped（假綠，已修）
+# 加 --untracked 後：Tests 1 failed | 4 skipped

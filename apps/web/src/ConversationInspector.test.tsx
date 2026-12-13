@@ -34,24 +34,21 @@ test("臨時對話頁右側欄含供應商、模型與四項偏好；模型欄�
   await renderChat();
   const panel = inspector();
   expect(within(panel).getByRole("combobox", { name: "供應商" })).toBeInTheDocument();
-  const model = within(panel).getByRole("textbox", { name: "模型 ID" }) as HTMLInputElement;
+  const model = within(panel).getByRole("combobox", { name: "模型 ID" }) as HTMLSelectElement;
   expectPreferences(panel);
   const form = screen.getByRole("textbox", { name: "訊息" }).closest("form")!;
   expect(within(form).queryByRole("combobox", { name: "供應商" })).not.toBeInTheDocument();
   expect(model.form).toBe(form);
   expect(model).toBeRequired();
-  await userEvent.clear(model);
-  await userEvent.type(model, "不合格 模型");
-  expect(model.validity.patternMismatch).toBe(true);
-  expect(form.checkValidity()).toBe(false);
-  expect(screen.getByText(/目前目標：Ollama（本地）・不合格 模型/)).toBeInTheDocument();
+  await userEvent.selectOptions(model, "qwen3:1.7b");
+  expect(screen.getByText(/目前目標：Ollama（本地）・qwen3:1.7b/)).toBeInTheDocument();
 });
 
 test("會話頁右側欄含會話供應商、模型、儲存模型與四項偏好（M-181）", async () => {
   render(<App />);
   const panel = inspector();
   expect(await within(panel).findByRole("combobox", { name: "會話供應商" })).toBeInTheDocument();
-  const model = within(panel).getByRole("textbox", { name: "會話模型 ID" }) as HTMLInputElement;
+  const model = within(panel).getByRole("combobox", { name: "會話模型 ID" }) as HTMLSelectElement;
   expect(model.form).toBe(screen.getByRole("textbox", { name: "會話訊息" }).closest("form"));
   expect(within(panel).getByRole("button", { name: "儲存模型" })).toBeInTheDocument();
   expectPreferences(panel);

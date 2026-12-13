@@ -1,4 +1,5 @@
 import { BrandMark } from "./BrandMark";
+import { LocalModelSelect } from "./LocalModelSelect";
 import { useEffect, useRef, useState } from "react";
 import { scrollPageToBottom } from "./autoScroll";
 import { errorText, jsonBody, parseChat, parseModels, parseSettings, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider, type Mark, type Override, type ProviderModel } from "./api";
@@ -175,10 +176,10 @@ export default function App() {
             </article>)}
           </div>
           </div>
-          {/* 模型區移入右側欄；輸入元件以 form 屬性綁回表單，保留原生必填與格式檢查（workspace-sidebars 決策 2）。 */}
+          {/* 模型區移入右側欄；輸入元件以 form 屬性綁回表單，保留原生必填檢查（workspace-sidebars 決策 2）。 */}
           <ConversationInspector id="chat-inspector">
             <div className="model-controls"><label>供應商<select form="chat-composer" disabled={busy} value={provider} onChange={(e) => changeProvider(e.target.value as "ollama" | CloudProvider)}><option value="ollama">Ollama（本地）</option>{PROVIDERS.map((p) => <option key={p} value={p} disabled={controls.shownDisabled(p)}>{PROVIDER_NAMES[p]}（雲端）{controls.shownDisabled(p) ? "（已停用）" : ""}</option>)}</select></label>
-              {provider === "ollama" ? <label>模型 ID<input form="chat-composer" value={model} onChange={(e) => setModel(e.target.value)} pattern="[A-Za-z0-9._:\-]{1,128}" required disabled={busy} /></label> :
+              {provider === "ollama" ? <LocalModelSelect label="模型 ID" form="chat-composer" value={model} onChange={setModel} disabled={busy} /> :
                 <label>{PROVIDER_NAMES[provider]} 模型<select form="chat-composer" value={cloudModel} onChange={(e) => selectCloudModel(e.target.value)} disabled={busy || !models?.length} required><option value="">請選擇模型</option><optgroup label="主力模型">{models?.filter((item) => item.tier === "primary").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</optgroup>{models?.some((item) => item.tier === "other" && item.id === cloudModel) && <optgroup label="目前選取的其他模型">{models.filter((item) => item.id === cloudModel).map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</optgroup>}</select></label>}</div>
             {controls.failed && <p role="alert">{UNAVAILABLE_HINT}</p>}
             {provider !== "ollama" && controls.shownDisabled(provider) && !controls.failed && <p role="alert">{DISABLED_HINT}</p>}

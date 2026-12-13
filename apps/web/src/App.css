@@ -274,3 +274,5 @@ button.danger:disabled { opacity: 0.5; }
 kbd { font-family: Consolas, "Cascadia Mono", monospace; font-size: .8rem; padding: .1rem .4rem; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; background: var(--panel); color: var(--text); white-space: nowrap; }
 .elapsed { color: var(--muted); font-variant-numeric: tabular-nums; }
 .shortcut-open { font-size: .85rem; }
+.local-model-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.local-model-actions p { flex-basis: 100%; margin: 0; font-size: .85rem; }

@@ -616,9 +616,35 @@ def test_device_fit_contract(schema, instance, ok):
 
 
 def test_device_fit_paths_present():
-    assert DOC["info"]["version"] == "0.10.0"
+    assert tuple(int(x) for x in DOC["info"]["version"].split(".")) >= (0, 10, 0)
     item = DOC["paths"]["/v1/device-fit"]
     assert set(item) == {"get", "put"}
     assert set(item["get"]["responses"]) == {"200", "403"}
     assert set(item["put"]["responses"]) == {"200", "403", "415", "422", "503"}
+    assert item["get"]["responses"]["200"]["headers"]["Cache-Control"]["schema"]["const"] == "no-store"
+
+
+@pytest.mark.parametrize(
+    ("schema", "instance", "ok"),
+    [
+        ("LocalModels", {"models": []}, True),
+        ("LocalModels", {"models": [{"id": "qwen3:4b", "parameter_size": "4.0B"}]}, True),
+        ("LocalModels", {"models": [{"id": "qwen3:4b", "parameter_size": None}]}, True),
+        ("LocalModels", {"models": [{"id": "hf.co/x/y:Q3", "parameter_size": None}]}, False),
+        ("LocalModels", {"models": [{"id": "qwen3:4b", "parameter_size": "x" * 17}]}, False),
+        ("LocalModels", {"models": [{"id": "qwen3:4b"}]}, False),
+        ("LocalModels", {"models": [{"id": "qwen3:4b", "parameter_size": None, "remote_host": "h"}]}, False),
+        ("LocalModels", {"models": [{"id": f"m{i}:1", "parameter_size": None} for i in range(65)]}, False),
+        ("ErrorBody", {"code": "LOCAL_MODELS_UNAVAILABLE"}, True),
+    ],
+)
+def test_local_models_contract(schema, instance, ok):
+    assert valid(schema, instance) is ok
+
+
+def test_local_models_paths_present():
+    assert tuple(int(x) for x in DOC["info"]["version"].split(".")) >= (0, 11, 0)
+    item = DOC["paths"]["/v1/local-models"]
+    assert set(item) == {"get"}
+    assert set(item["get"]["responses"]) == {"200", "403", "503"}
     assert item["get"]["responses"]["200"]["headers"]["Cache-Control"]["schema"]["const"] == "no-store"

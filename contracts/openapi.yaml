@@ -1,3 +1,4 @@
+# local-model-picker：新增 /v1/local-models（GET）、LocalModels／LocalModel schema、ErrorBody 加 LOCAL_MODELS_UNAVAILABLE（v0.11.0），負責人 2026-12-11 原話『批准』。
 # device-fit-classifier：新增 /v1/device-fit（GET／PUT）、DeviceFit／DeviceFitUpdate schema（v0.10.0），負責人 2026-12-09 原話『契約批准，上限照你傾向的做』；vram_budget_ratio 步距改以 description 表達、不用 multipleOf，負責人 2026-12-09 原話『契約照你建議改』。
 # custom-instructions：新增 /v1/custom-instructions（GET／PUT／DELETE）、CustomInstructions／CustomInstructionsWrite／InstructionsVerdict／InstructionsStatus schema、ChatResponse 選填 instructions_status 與 BLOCK ⇒ NONE 不變量、ErrorBody 加 INSTRUCTIONS_NOT_SET（v0.9.0）；升版備份不經任何 HTTP 端點揭露（協調者裁），負責人 2026-12-09 原話「一次全部做完 全部批准」。
 # provider-controls：新增 /v1/provider-controls（GET／PUT）、ProviderControls schema、ProviderControlsUnavailable response，ErrorBody 與 ConversationTurn.error_code 三處列舉加 PROVIDER_DISABLED／PROVIDER_CONTROLS_UNAVAILABLE（v0.8.0），負責人 2026-12-09 原話「一次全部做完 全部批准」。
@@ -36,7 +37,7 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.10.0
+  version: 0.11.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
@@ -269,6 +270,16 @@ paths:
         "415": { description: Content-Type 不是 application/json（UNSUPPORTED_MEDIA_TYPE）, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { description: 本體不合法（不回顯輸入與未知鍵名） }
         "503": { description: 設定無法寫入（SETTINGS_UNAVAILABLE），生效值不變, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /v1/local-models:
+    get:
+      summary: 列出本機可用的 Ollama 模型（雲端功能停用、本機 GGUF、具 completion 能力、ID 符合 N13）；只讀模型資訊，不載入模型；清單不是放行依據，送出時仍逐則檢查
+      responses:
+        "200":
+          description: 本機可用模型，依 id 排序，至多 64 項
+          headers: { Cache-Control: { schema: { type: string, const: no-store } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/LocalModels" } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "503": { description: "LOCAL_MODELS_UNAVAILABLE，僅三種情形：/api/status 或 /api/tags 失敗或回應形狀不符、雲端功能未停用、整體逾時 15 秒；單一模型 /api/show 失敗只剔除該項，不回 503", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
   /v1/custom-instructions:
     get:
       summary: 讀取自訂指示與目前快取的判定摘要（不觸發判定）
@@ -1317,6 +1328,25 @@ components:
     Provider:
       type: string
       enum: [openai, gemini, anthropic, ollama]
+    LocalModels:
+      type: object
+      additionalProperties: false
+      required: [models]
+      properties:
+        models:
+          type: array
+          maxItems: 64
+          items: { $ref: "#/components/schemas/LocalModel" }
+    LocalModel:
+      type: object
+      additionalProperties: false
+      required: [id, parameter_size]
+      properties:
+        id: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
+        parameter_size:
+          anyOf:
+            - { type: string, maxLength: 16 }
+            - { type: "null" }
     CloudProvider:
       type: string
       enum: [openai, gemini, anthropic]
@@ -1574,6 +1604,7 @@ components:
           - PROVIDER_DISABLED
           - PROVIDER_CONTROLS_UNAVAILABLE
           - INSTRUCTIONS_NOT_SET
+          - LOCAL_MODELS_UNAVAILABLE
     ChatUnprocessableBody:
       oneOf:
         - $ref: "#/components/schemas/ValidationErrorBody"

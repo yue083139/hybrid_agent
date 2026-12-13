@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import Conversations from './Conversations';
@@ -32,10 +32,10 @@ test('恢復會話、模型及草稿按 ID 隔離，內容不寫瀏覽器儲存'
  setup(); const spy=vi.spyOn(Storage.prototype,'setItem');
  render(<Conversations/>);
  await screen.findByRole('button',{name:'會話甲'});
- expect(await screen.findByLabelText('會話模型 ID')).toHaveValue('model-a');
+ await waitFor(()=>expect(screen.getByLabelText('會話模型 ID')).toHaveValue('model-a'));
  await userEvent.type(screen.getByLabelText('會話訊息'),'甲的草稿');
  await userEvent.click(screen.getByRole('button',{name:'會話乙'}));
- expect(await screen.findByLabelText('會話模型 ID')).toHaveValue('model-b');
+ await waitFor(()=>expect(screen.getByLabelText('會話模型 ID')).toHaveValue('model-b'));
  expect(screen.getByLabelText('會話訊息')).toHaveValue('');
  await userEvent.click(screen.getByRole('button',{name:'會話甲'}));
  expect(screen.getByLabelText('會話訊息')).toHaveValue('甲的草稿');
@@ -92,13 +92,13 @@ test('保存失敗保留草稿並明示未確認保存',async()=>{
 test('儲存模型後重新掛載仍使用該會話模型',async()=>{
  setup();const view=render(<Conversations/>);
  const input=await screen.findByLabelText('會話模型 ID');
- await userEvent.clear(input);await userEvent.type(input,'saved-model');
+ await userEvent.selectOptions(input,'qwen3:1.7b');
  await userEvent.click(screen.getByRole('button',{name:'儲存模型'}));
- await screen.findByDisplayValue('saved-model');
+ await waitFor(()=>expect(vi.mocked(fetch).mock.calls.some(([,init])=>init?.method==='PATCH')).toBe(true));
  const call=vi.mocked(fetch).mock.calls.find(([,init])=>init?.method==='PATCH');
- expect(JSON.parse(String(call?.[1]?.body)).target.model).toBe('saved-model');
+ expect(JSON.parse(String(call?.[1]?.body)).target.model).toBe('qwen3:1.7b');
  view.unmount();render(<Conversations/>);
- expect(await screen.findByLabelText('會話模型 ID')).toHaveValue('saved-model');
+ await waitFor(()=>expect(screen.getByLabelText('會話模型 ID')).toHaveValue('qwen3:1.7b'));
 });
 
 test('未知結果不自動重送，明確操作才使用新請求 ID',async()=>{
