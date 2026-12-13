@@ -4,12 +4,13 @@ import { vi } from "vitest";
 import { renderChat } from "./renderChat";
 import Conversations from "./Conversations";
 import { DEFAULT_PREFERENCES, savePreferences, type UiPreferences } from "./uiPreferences";
+import { streamed } from "./streamTestUtils";
 
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const local = { answer: "合成正文", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "LOCAL", requested_provider: "ollama", sources: [] };
-const chats = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/chat")).length;
+const chats = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/chat/stream")).length;
 
-beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => response(local))));
+beforeEach(() => vi.stubGlobal("fetch", vi.fn(async (url: string) => String(url).endsWith("/chat/stream") ? streamed(response(local)) : response(local))));
 afterEach(() => vi.unstubAllGlobals());
 
 async function typed(sendKey: UiPreferences["sendKey"]) {
@@ -55,7 +56,7 @@ test("會話頁輸入框同樣依送出鍵送出、組字中不送出", async ()
   vi.mocked(fetch).mockImplementation(async (path) => {
     const url = String(path);
     if (url === "/v1/conversations") { const { turns: _turns, ...summary } = row; void _turns; return response({ conversations: [summary] }); }
-    if (url.endsWith("/chat")) return response({ code: "INTERNAL" }, 500);
+    if (url.endsWith("/chat/stream")) return response({ code: "INTERNAL" }, 500);
     return response(row);
   });
   savePreferences({ ...DEFAULT_PREFERENCES, sendKey: "enter" });

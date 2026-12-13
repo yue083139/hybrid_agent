@@ -2,6 +2,7 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { renderChat } from "./renderChat";
+import { streamed } from "./streamTestUtils";
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 const list = (provider: string) => ({ provider, models: [
@@ -11,7 +12,7 @@ const list = (provider: string) => ({ provider, models: [
 
 beforeEach(() => { localStorage.clear(); vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
   if (path.endsWith("/models")) return json(list(path.split("/")[3]));
-  if (path === "/v1/chat") return json({ answer: "合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: JSON.parse(init!.body as string).target.provider, sources: [] });
+  if (path === "/v1/chat/stream") return streamed(json({ answer: "合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: JSON.parse(init!.body as string).target.provider, sources: [] }));
   if (path === "/v1/conversations") return json({ conversations: [] });
   return json({ keys: [] });
 })); });
@@ -29,7 +30,7 @@ test("主力自動選 medium，其他模型預設收合並可由鍵盤展開", a
   expect(screen.getByRole("option", { name: "openai-other" })).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
-  expect(fetch).toHaveBeenLastCalledWith("/v1/chat", expect.objectContaining({ body: JSON.stringify({ message: "合成問題", target: { provider: "openai", model: "openai-primary", reasoning_effort: "medium" } }) }));
+  expect(fetch).toHaveBeenLastCalledWith("/v1/chat/stream", expect.objectContaining({ body: JSON.stringify({ message: "合成問題", target: { provider: "openai", model: "openai-primary", reasoning_effort: "medium" } }) }));
 });
 
 test("舊廠商延遲清單不得覆蓋新廠商主力", async () => {
@@ -61,7 +62,7 @@ test("重載期間不得以舊選項省略 medium 送出", async () => {
   vi.mocked(fetch).mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
   await userEvent.click(screen.getByRole("button", { name: "重新載入模型" }));
   expect(screen.getByRole("button", { name: "送出訊息" })).toBeDisabled();
-  expect(fetch).not.toHaveBeenCalledWith("/v1/chat", expect.anything());
+  expect(fetch).not.toHaveBeenCalledWith("/v1/chat/stream", expect.anything());
   await act(async () => resolve(json(list("openai"))));
   expect(screen.getByRole("button", { name: "送出訊息" })).toBeEnabled();
 });
@@ -97,7 +98,7 @@ test("保存模型失效時允許主力回退並送出 medium", async () => {
   expect(screen.getByLabelText("OpenAI 模型")).toHaveValue("openai-primary");
   await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
-  expect(fetch).toHaveBeenLastCalledWith("/v1/chat", expect.objectContaining({ body: JSON.stringify({ message: "合成問題", target: { provider: "openai", model: "openai-primary", reasoning_effort: "medium" } }) }));
+  expect(fetch).toHaveBeenLastCalledWith("/v1/chat/stream", expect.objectContaining({ body: JSON.stringify({ message: "合成問題", target: { provider: "openai", model: "openai-primary", reasoning_effort: "medium" } }) }));
 });
 
 test("保存模型失效且沒有主力時仍等待手選", async () => {
@@ -120,5 +121,5 @@ test("瀏覽器儲存不可用時仍可手選並送訊息", async () => {
   await userEvent.selectOptions(screen.getByLabelText("其他模型選擇"), "openai-other");
   await userEvent.type(screen.getByLabelText("訊息"), "合成問題");
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
-  expect(fetch).toHaveBeenLastCalledWith("/v1/chat", expect.objectContaining({ body: JSON.stringify({ message: "合成問題", target: { provider: "openai", model: "openai-other" } }) }));
+  expect(fetch).toHaveBeenLastCalledWith("/v1/chat/stream", expect.objectContaining({ body: JSON.stringify({ message: "合成問題", target: { provider: "openai", model: "openai-other" } }) }));
 });

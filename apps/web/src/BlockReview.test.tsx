@@ -5,6 +5,7 @@ import { renderChat } from "./renderChat";
 import Conversations from "./Conversations";
 import { contentDigest } from "./BlockReview";
 import SettingsPage from "./SettingsPage";
+import { streamed } from "./streamTestUtils";
 
 const response = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), { status });
 const blocked = {
@@ -26,9 +27,9 @@ function install(extra: (url: string, init?: RequestInit) => Response | undefine
     const body = init?.body ? JSON.parse(init.body as string) : null;
     calls.push({ url, body, method: init?.method ?? "GET" });
     const custom = extra(url, init);
-    if (custom) return custom;
+    if (custom) return url.endsWith("/chat/stream") ? streamed(custom) : custom;
     if (url === "/v1/providers/openai/models") return response(models);
-    if (url === "/v1/chat") return response(chatReplies.shift() ?? ok);
+    if (url === "/v1/chat/stream") return streamed(response(chatReplies.shift() ?? ok));
     if (url === "/v1/rules" && init?.method === "POST") return response({ id: "0".repeat(32), list: body.list, text: body.text, created_at: "2026-12-05T00:00:00Z" }, 201);
     return response({});
   }));
@@ -86,8 +87,8 @@ test("選取後改標記並依標記重新送出", async () => {
   select(editor, 5, 8);
   await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "遮罩" }));
   await userEvent.click(screen.getByRole("button", { name: "依標記重新送出" }));
-  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
-  const resent = calls.filter((c) => c.url === "/v1/chat")[1].body!;
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat/stream")).toHaveLength(2));
+  const resent = calls.filter((c) => c.url === "/v1/chat/stream")[1].body!;
   expect(resent.message).toBe(MESSAGE);
   expect(resent.marks).toEqual([{ start: 5, end: 8, action: "MASK" }]);
   expect(resent.override).toBeUndefined();
@@ -101,8 +102,8 @@ test("送出前可在預覽標記", async () => {
   select(screen.getByLabelText("標記原文"), 0, 3);
   await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "標為高危" }));
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
-  await waitFor(() => expect(calls.some((c) => c.url === "/v1/chat")).toBe(true));
-  expect(calls.find((c) => c.url === "/v1/chat")!.body!.marks).toEqual([{ start: 0, end: 3, action: "BLOCK" }]);
+  await waitFor(() => expect(calls.some((c) => c.url === "/v1/chat/stream")).toBe(true));
+  expect(calls.find((c) => c.url === "/v1/chat/stream")!.body!.marks).toEqual([{ start: 0, end: 3, action: "BLOCK" }]);
 });
 
 test("被擋輪三按鈕依序且主按鈕在前", async () => {
@@ -122,10 +123,10 @@ test("確定性層擋下時自動替換先開框並明示未標示的部分以�
   await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
   const dialog = screen.getByRole("dialog", { name: "確認送出" });
   expect(dialog).toHaveTextContent("本地模型沒有判定其餘文字，未標示的部分以原文送出");
-  expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(1);
+  expect(calls.filter((c) => c.url === "/v1/chat/stream")).toHaveLength(1);
   await userEvent.click(within(dialog).getByRole("button", { name: "確認送出" }));
-  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
-  const body = calls.filter((c) => c.url === "/v1/chat")[1].body!;
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat/stream")).toHaveLength(2));
+  const body = calls.filter((c) => c.url === "/v1/chat/stream")[1].body!;
   expect(body.override).toEqual({
     mode: "MASK_ALL", content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"],
   });
@@ -138,7 +139,7 @@ test.each(["USER_BLOCK", "PROMPT_INJECTION", "INPUT_TOO_LONG", "CLASSIFIER_UNAVA
   await sendCloud();
   await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
   expect(screen.getByRole("dialog", { name: "確認送出" })).toBeInTheDocument();
-  expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(1);
+  expect(calls.filter((c) => c.url === "/v1/chat/stream")).toHaveLength(1);
 });
 
 test("反例：模型完整判過的 MODEL_FLAGGED 自動替換直接以 MASK_ALL 送出", async () => {
@@ -146,9 +147,9 @@ test("反例：模型完整判過的 MODEL_FLAGGED 自動替換直接以 MASK_AL
   install();
   await sendCloud();
   await userEvent.click(screen.getByRole("button", { name: "自動替換為占位符後送出" }));
-  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat/stream")).toHaveLength(2));
   expect(screen.queryByRole("dialog", { name: "確認送出" })).not.toBeInTheDocument();
-  expect((calls.filter((c) => c.url === "/v1/chat")[1].body!.override as Record<string, unknown>).mode).toBe("MASK_ALL");
+  expect((calls.filter((c) => c.url === "/v1/chat/stream")[1].body!.override as Record<string, unknown>).mode).toBe("MASK_ALL");
 });
 
 test("原文照送開對話框列出原文項目並以 RAW 送出", async () => {
@@ -162,8 +163,8 @@ test("原文照送開對話框列出原文項目並以 RAW 送出", async () => 
   expect(dialog).toHaveTextContent("會遮罩的只有系統認得的憑證");
   expect(dialog).toHaveTextContent("先前輪次的高危內容也會以原文送出");
   await userEvent.click(within(dialog).getByRole("button", { name: "確認送出" }));
-  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
-  expect((calls.filter((c) => c.url === "/v1/chat")[1].body!.override as Record<string, unknown>).mode).toBe("RAW");
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat/stream")).toHaveLength(2));
+  expect((calls.filter((c) => c.url === "/v1/chat/stream")[1].body!.override as Record<string, unknown>).mode).toBe("RAW");
 });
 
 test("標記改了未送時三按鈕停用", async () => {
@@ -180,8 +181,8 @@ test("本機處理以分類模型重送且不帶覆寫", async () => {
   install((url) => url === "/v1/settings" ? response({ high_risk_action: "BLOCK", high_risk_action_source: "RUNTIME", classifier_model: "qwen3:14b" }) : undefined);
   await sendCloud();
   await userEvent.click(screen.getByRole("button", { name: "本機處理" }));
-  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
-  const body = calls.filter((c) => c.url === "/v1/chat")[1].body!;
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat/stream")).toHaveLength(2));
+  const body = calls.filter((c) => c.url === "/v1/chat/stream")[1].body!;
   expect(body.target).toEqual({ provider: "ollama", model: "qwen3:14b" });
   expect(body.override).toBeUndefined();
 });
@@ -223,8 +224,8 @@ test("憑證類未輸入確認詞時停用", async () => {
   await userEvent.type(within(dialog).getByRole("textbox", { name: /確認詞/ }), "我確認送出憑證");
   expect(confirm).toBeEnabled();
   await userEvent.click(confirm);
-  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat")).toHaveLength(2));
-  expect((calls.filter((c) => c.url === "/v1/chat")[1].body!.override as Record<string, unknown>).credential_phrase).toBe("我確認送出憑證");
+  await waitFor(() => expect(calls.filter((c) => c.url === "/v1/chat/stream")).toHaveLength(2));
+  expect((calls.filter((c) => c.url === "/v1/chat/stream")[1].body!.override as Record<string, unknown>).credential_phrase).toBe("我確認送出憑證");
 });
 
 test("名單無法讀取與整則紅色的固定文案", async () => {
@@ -300,7 +301,7 @@ test("會話最後一輪可覆寫，使用新請求識別碼並帶 override", as
     turns: [turn("00000000-0000-4000-8000-0000000000a0", "先前本地", { ...blocked, answer: "本地", route: "LOCAL" }, "LOCAL"), turn(blockedId, MESSAGE, blocked)] };
   install((url, init) => {
     if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: row.title, target, revision: row.revision, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
-    if (url === `/v1/conversations/${cid}/chat`) {
+    if (url === `/v1/conversations/${cid}/chat/stream`) {
       const body = JSON.parse(init!.body as string);
       return response({ conversation_id: cid, revision: 2, turn: { ...turn(body.request_id, body.message, ok, "CLOUD"), marks: body.marks ?? [] } });
     }
@@ -313,8 +314,8 @@ test("會話最後一輪可覆寫，使用新請求識別碼並帶 override", as
   const dialog = screen.getByRole("dialog", { name: "確認送出" });
   expect(dialog).toHaveTextContent("先前未出境的 1 輪不會一起送出");
   await userEvent.click(within(dialog).getByRole("button", { name: "確認送出" }));
-  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/chat"))).toBe(true));
-  const body = calls.find((c) => c.url.endsWith("/chat"))!.body!;
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/chat/stream"))).toBe(true));
+  const body = calls.find((c) => c.url.endsWith("/chat/stream"))!.body!;
   expect(body.request_id).not.toBe(blockedId);
   expect(body.message).toBe(MESSAGE);
   expect(body.override).toEqual({ mode: "RAW", content_sha256: await contentDigest(MESSAGE, []), acknowledged_reason: "SEMANTIC_RULE", acknowledged_categories: ["CONTRACT"] });
@@ -326,7 +327,7 @@ test("會話送出前可標記，請求帶 marks", async () => {
   const row = { id: cid, title: "會話", target, revision: 0, created_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", pending_request_id: null, turns: [] };
   install((url, init) => {
     if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: "會話", target, revision: 0, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
-    if (url === `/v1/conversations/${cid}/chat`) {
+    if (url === `/v1/conversations/${cid}/chat/stream`) {
       const body = JSON.parse(init!.body as string);
       return response({ conversation_id: cid, revision: 1, turn: { request_id: body.request_id, message: body.message, target, marks: body.marks ?? [], status: "completed", result: ok, context: { included_turns: 0, omitted_turns: 0, input_characters: 20 }, error_code: null, created_at: row.created_at } });
     }
@@ -340,8 +341,8 @@ test("會話送出前可標記，請求帶 marks", async () => {
   select(screen.getByLabelText("標記原文"), 0, 3);
   await userEvent.click(within(screen.getByRole("toolbar", { name: "標記工具列" })).getByRole("button", { name: "遮罩" }));
   await userEvent.click(screen.getByRole("button", { name: "送出會話訊息" }));
-  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/chat"))).toBe(true));
-  expect(calls.find((c) => c.url.endsWith("/chat"))!.body!.marks).toEqual([{ start: 0, end: 3, action: "MASK" }]);
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith("/chat/stream"))).toBe(true));
+  expect(calls.find((c) => c.url.endsWith("/chat/stream"))!.body!.marks).toEqual([{ start: 0, end: 3, action: "MASK" }]);
 });
 
 test("原因碼被改寫為本地無法使用時，仍依 RULES 標示顯示名單警示", async () => {
@@ -365,7 +366,7 @@ test("會話本機處理後把會話目標改回原雲端目標", async () => {
   install((url, init) => {
     if (url === "/v1/settings") return response({ high_risk_action: "BLOCK", high_risk_action_source: "RUNTIME", classifier_model: "qwen3:14b" });
     if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: row.title, target: row.target, revision: row.revision, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
-    if (url === `/v1/conversations/${cid}/chat`) {
+    if (url === `/v1/conversations/${cid}/chat/stream`) {
       const body = JSON.parse(init!.body as string);
       const done = turn(body.request_id, body.message, { ...blocked, route: "LOCAL", answer: "本地回答", requested_provider: "ollama" }, local);
       Object.assign(row, { target: local, revision: 2, turns: [...row.turns, done] });
@@ -383,7 +384,7 @@ test("會話本機處理後把會話目標改回原雲端目標", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "編輯風險" }));
   await userEvent.click(screen.getByRole("button", { name: "本機處理" }));
   await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
-  const sent = calls.find((c) => c.url.endsWith("/chat"))!.body!;
+  const sent = calls.find((c) => c.url.endsWith("/chat/stream"))!.body!;
   expect(sent.target).toEqual({ provider: "ollama", model: "qwen3:14b" });
   expect(sent.override).toBeUndefined();
   expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ expected_revision: 2, target: cloud });
@@ -432,7 +433,7 @@ test("覆寫重送失敗後，以一般送出重送同一原文不得沿用覆�
   const row = { id: cid, title: "會話", target, revision: 1, created_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", pending_request_id: null, turns: [blockedTurn] };
   install((url) => {
     if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: row.title, target, revision: 1, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
-    if (url === `/v1/conversations/${cid}/chat`) return response({ code: "PROVIDER_ERROR" }, 502);
+    if (url === `/v1/conversations/${cid}/chat/stream`) return response({ code: "PROVIDER_ERROR" }, 502);
     if (url === `/v1/conversations/${cid}`) return response(row);
     return undefined;
   });
@@ -441,13 +442,13 @@ test("覆寫重送失敗後，以一般送出重送同一原文不得沿用覆�
   await userEvent.click(await screen.findByRole("button", { name: "編輯風險" }));
   await userEvent.click(screen.getByRole("button", { name: "原文照送（憑證仍遮罩）" }));
   await userEvent.click(within(screen.getByRole("dialog", { name: "確認送出" })).getByRole("button", { name: "確認送出" }));
-  await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/chat"))).toHaveLength(1));
+  await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/chat/stream"))).toHaveLength(1));
   await userEvent.keyboard("{Escape}");
   await userEvent.click(screen.getByRole("button", { name: "編輯問題" }));
   expect(screen.getByLabelText("會話訊息")).toHaveValue(MESSAGE);
   await userEvent.click(screen.getByRole("button", { name: "送出會話訊息" }));
-  await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/chat"))).toHaveLength(2));
-  const [first, second] = calls.filter((c) => c.url.endsWith("/chat")).map((c) => c.body!);
+  await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/chat/stream"))).toHaveLength(2));
+  const [first, second] = calls.filter((c) => c.url.endsWith("/chat/stream")).map((c) => c.body!);
   expect((first.override as Record<string, unknown>).mode).toBe("RAW");
   expect(second.override).toBeUndefined();
   expect(second.request_id).not.toBe(first.request_id);
@@ -459,7 +460,7 @@ test("無覆寫的一般送出失敗後，同文重送沿用同一請求識別�
   const row = { id: cid, title: "會話", target, revision: 0, created_at: "2026-12-05T00:00:00Z", updated_at: "2026-12-05T00:00:00Z", pending_request_id: null, turns: [] };
   install((url) => {
     if (url === "/v1/conversations") return response({ conversations: [{ id: cid, title: "會話", target, revision: 0, created_at: row.created_at, updated_at: row.updated_at, pending_request_id: null }] });
-    if (url === `/v1/conversations/${cid}/chat`) return response({ code: "HISTORY_UNAVAILABLE" }, 503);
+    if (url === `/v1/conversations/${cid}/chat/stream`) return response({ code: "HISTORY_UNAVAILABLE" }, 503);
     if (url === `/v1/conversations/${cid}`) return response(row);
     return undefined;
   });
@@ -467,11 +468,11 @@ test("無覆寫的一般送出失敗後，同文重送沿用同一請求識別�
   await screen.findByRole("option", { name: /m1/ });
   await userEvent.type(screen.getByLabelText("會話訊息"), "合成的一般問題");
   await userEvent.click(screen.getByRole("button", { name: "送出會話訊息" }));
-  await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/chat"))).toHaveLength(1));
+  await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/chat/stream"))).toHaveLength(1));
   await waitFor(() => expect(screen.getByRole("button", { name: "送出會話訊息" })).toBeEnabled());
   await userEvent.click(screen.getByRole("button", { name: "送出會話訊息" }));
-  await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/chat"))).toHaveLength(2));
-  const [first, second] = calls.filter((c) => c.url.endsWith("/chat")).map((c) => c.body!);
+  await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/chat/stream"))).toHaveLength(2));
+  const [first, second] = calls.filter((c) => c.url.endsWith("/chat/stream")).map((c) => c.body!);
   expect(second.request_id).toBe(first.request_id);
   expect(second.override).toBeUndefined();
 });

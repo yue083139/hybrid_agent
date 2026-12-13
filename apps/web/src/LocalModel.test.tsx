@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import App from "./App";
 import { resetClassifierModel } from "./localModel";
 import { renderChat } from "./renderChat";
+import { streamed } from "./streamTestUtils";
 
 // test-setup 預設以固定 qwen3:4b 替身取代讀取點；本檔驗真實讀取（workspace-sidebars 決策 3，M-182）。
 vi.unmock("./localModel");
@@ -26,7 +27,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (url === "/v1/settings") return settingsReply();
-    if (url === "/v1/chat") return json(local);
+    if (url === "/v1/chat/stream") return streamed(json(local));
     const match = /^\/v1\/providers\/(\w+)\/models$/.exec(url);
     if (match) return json(models(match[1]));
     if (url === "/v1/conversations" && method === "POST") {
@@ -37,11 +38,11 @@ beforeEach(() => {
     }
     if (url === "/v1/conversations") return json({ conversations: rows.map(({ turns: _turns, ...summary }) => { void _turns; return summary; }) });
     const row = rows.find((r) => url.startsWith(`/v1/conversations/${r.id}`));
-    if (row && url.endsWith("/chat")) {
+    if (row && url.endsWith("/chat/stream")) {
       const body = JSON.parse(String(init!.body));
       const turn = { request_id: body.request_id, message: body.message, target: body.target, marks: [], status: "completed", result: local, context: { included_turns: 0, omitted_turns: 0, input_characters: 4 }, error_code: null, created_at: "2026-12-09T00:00:01Z" };
       row.turns.push(turn); row.revision += 1;
-      return json({ conversation_id: row.id, revision: row.revision, turn });
+      return streamed(json({ conversation_id: row.id, revision: row.revision, turn }));
     }
     if (row) return json(row);
     return json({ keys: [] });
@@ -50,7 +51,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const settingsCalls = () => vi.mocked(fetch).mock.calls.filter(([url, init]) => url === "/v1/settings" && !init?.method).length;
-const chatBodies = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/chat")).map(([, init]) => JSON.parse(String(init!.body)));
+const chatBodies = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/chat/stream")).map(([, init]) => JSON.parse(String(init!.body)));
 
 test("classifier_model 為 qwen3:1.7b 時臨時對話本地預設送 qwen3:1.7b", async () => {
   await renderChat();

@@ -37,6 +37,8 @@ export interface ChatResponse {
   sources: Source[];
   thinking: string | null;
   instructions_status: InstructionsStatus;
+  // 只在串流被停止時出現（streaming-replies D6）；未停止時不帶此鍵。
+  stopped?: true;
 }
 // custom-instructions：欄位照 contracts/openapi.yaml CustomInstructions／InstructionsVerdict／InstructionsStatus。
 export const INSTRUCTIONS_LIMIT = 1500;
@@ -125,7 +127,10 @@ export function parseChat(value: unknown): ChatResponse {
   // 舊版 gateway 不帶 instructions_status，視為 NONE；拒絕路由必為 NONE（契約不變式）。
   const instructionsStatus = member(v.instructions_status ?? "NONE", INSTRUCTIONS_STATUSES);
   if (route === "BLOCK" && instructionsStatus !== "NONE") throw invalid();
+  // 契約不變量：停止 ⇒ 雲端或本地路由、answer 為字串、無來源。
+  if (v.stopped !== undefined && (v.stopped !== true || route === "BLOCK" || typeof v.answer !== "string" || (Array.isArray(v.sources) && v.sources.length > 0))) throw invalid();
   return {
+    ...(v.stopped === true ? { stopped: true as const } : {}),
     answer: v.answer, level, route, requested_provider: provider, spans, highlights, sources: parseSources(v.sources, route), thinking, instructions_status: instructionsStatus,
     categories: v.categories.map((c) => member(c, Object.keys(CATEGORIES) as (keyof typeof CATEGORIES)[])),
     reason_code: member(v.reason_code, Object.keys(REASONS) as (keyof typeof REASONS)[]),
@@ -250,6 +255,27 @@ export function parseConnection(value: unknown, expected?: CloudProvider): void 
   if ((expected && provider !== expected) || v.connected !== true) throw invalid();
 }
 
+// 錯誤碼文案；會話輪次的 error_code 與串流 error 事件共用（streaming-replies D7）。
+export const LOCAL_UNAVAILABLE_TEXT = "本機模型中途沒有回應，回答未保存";
+const CODE_MESSAGES: Record<string, string> = { OVERRIDE_STALE: "判定已變更，請重新檢視後再確認送出", OVERRIDE_CONFIRMATION_REQUIRED: "請逐字輸入確認詞後再送出", RULES_UNAVAILABLE: "出境名單目前無法讀取，請檢查本機金鑰庫", RULE_DUPLICATE: "名單已有相同規則", RULE_LIMIT: "名單已達 500 條上限", RULE_NOT_FOUND: "規則已不存在，請重新載入", SETTING_LOCKED: "高危處置由環境變數 HYBRID_HIGH_RISK_ACTION 鎖定，無法在此修改", SETTINGS_UNAVAILABLE: "資料目錄無法存取，請檢查後重啟", CONVERSATION_NOT_FOUND: "會話已刪除或不存在，請重新載入", REVISION_CONFLICT: "會話已被更新，已重新讀取；請確認後再送出", CONVERSATION_BUSY: "此會話仍在處理其他請求，請稍後確認", REQUEST_CONFLICT: "相同請求識別碼的內容不同，請重新載入", REQUEST_OUTCOME_UNKNOWN: "生成結果未知；不會自動重送，請明確以新請求重試", CONTEXT_LIMIT: "完整訊息超過上下文限額，請縮短後重試", HISTORY_LIMIT: "會話儲存已達上限：此會話已滿時請開新會話繼續；會話總數或儲存容量已滿時請刪除不需要的會話", HISTORY_UNAVAILABLE: "未確認保存，會話儲存目前無法使用；請恢復後重新確認", HISTORY_KEY_UNAVAILABLE: "會話金鑰不可用，未確認保存；請檢查本機金鑰設定", HISTORY_CORRUPT: "會話資料無法驗證，已停止讀寫；請檢查備份", HISTORY_CONFIRMATION_REQUIRED: "需要先確認才能執行此操作", PROVIDER_DISABLED: "此供應商已停用，請改選或到設定頁啟用", PROVIDER_CONTROLS_UNAVAILABLE: "無法讀取供應商設定，雲端暫停；請到設定頁重新儲存", LOCAL_UNAVAILABLE: LOCAL_UNAVAILABLE_TEXT };
+const OUTCOME_UNKNOWN = CODE_MESSAGES.REQUEST_OUTCOME_UNKNOWN;
+// 串流 error 事件沒有 HTTP 狀態可對照；與上方狀態文案同字。
+const STREAM_CODE_MESSAGES: Record<string, string> = { PROVIDER_ERROR: "供應商目前無法回答，請稍後重試", VAULT_UNAVAILABLE: "金鑰庫目前無法使用，請稍後重試", KEY_NOT_CONFIGURED: "所選供應商尚未設定金鑰" };
+export const codeText = (code: string) => CODE_MESSAGES[code] ?? STREAM_CODE_MESSAGES[code] ?? "請求未完成，請稍後重試";
+
+async function failure(res: Response): Promise<ApiError> {
+  const messages: Record<number, string> = {
+    403: "請求來源未獲允許，請從本機介面操作", 404: "此功能尚未在 gateway 啟用",
+    409: "所選供應商尚未設定金鑰", 415: "請求格式不受支援", 422: "輸入格式不符，請確認後重試",
+    502: "供應商目前無法回答，請稍後重試", 503: "服務目前無法使用，請稍後重試",
+  };
+  let code: unknown;
+  try { code = object(await res.json()).code; } catch { /* 不呈現無法解析的回應。 */ }
+  if (code === "INSTRUCTIONS_NOT_SET") return new InstructionsNotSet("尚未設定自訂指示");
+  if (typeof code === "string" && CODE_MESSAGES[code]) return new ApiError(CODE_MESSAGES[code]);
+  return new ApiError(code === "VAULT_UNAVAILABLE" ? "金鑰庫目前無法使用，請稍後重試" : messages[res.status] ?? "請求未完成，請稍後重試");
+}
+
 // 固定端點，不接受使用者輸入 URL；錯誤本體與例外內容永不直接呈現。
 export async function request(path: string, init?: RequestInit): Promise<unknown> {
   let res: Response;
@@ -258,21 +284,70 @@ export async function request(path: string, init?: RequestInit): Promise<unknown
   } catch {
     throw new ApiError("無法連線至 gateway，請確認服務已啟動");
   }
-  if (!res.ok) {
-    const messages: Record<number, string> = {
-      403: "請求來源未獲允許，請從本機介面操作", 404: "此功能尚未在 gateway 啟用",
-      409: "所選供應商尚未設定金鑰", 415: "請求格式不受支援", 422: "輸入格式不符，請確認後重試",
-      502: "供應商目前無法回答，請稍後重試", 503: "服務目前無法使用，請稍後重試",
-    };
-    let code: unknown;
-    try { code = object(await res.json()).code; } catch { /* 不呈現無法解析的回應。 */ }
-    const historyMessages: Record<string,string> = { OVERRIDE_STALE: "判定已變更，請重新檢視後再確認送出", OVERRIDE_CONFIRMATION_REQUIRED: "請逐字輸入確認詞後再送出", RULES_UNAVAILABLE: "出境名單目前無法讀取，請檢查本機金鑰庫", RULE_DUPLICATE: "名單已有相同規則", RULE_LIMIT: "名單已達 500 條上限", RULE_NOT_FOUND: "規則已不存在，請重新載入", SETTING_LOCKED: "高危處置由環境變數 HYBRID_HIGH_RISK_ACTION 鎖定，無法在此修改", SETTINGS_UNAVAILABLE: "資料目錄無法存取，請檢查後重啟", CONVERSATION_NOT_FOUND: "會話已刪除或不存在，請重新載入", REVISION_CONFLICT: "會話已被更新，已重新讀取；請確認後再送出", CONVERSATION_BUSY: "此會話仍在處理其他請求，請稍後確認", REQUEST_CONFLICT: "相同請求識別碼的內容不同，請重新載入", REQUEST_OUTCOME_UNKNOWN: "生成結果未知；不會自動重送，請明確以新請求重試", CONTEXT_LIMIT: "完整訊息超過上下文限額，請縮短後重試", HISTORY_LIMIT: "會話儲存已達上限：此會話已滿時請開新會話繼續；會話總數或儲存容量已滿時請刪除不需要的會話", HISTORY_UNAVAILABLE: "未確認保存，會話儲存目前無法使用；請恢復後重新確認", HISTORY_KEY_UNAVAILABLE: "會話金鑰不可用，未確認保存；請檢查本機金鑰設定", HISTORY_CORRUPT: "會話資料無法驗證，已停止讀寫；請檢查備份", HISTORY_CONFIRMATION_REQUIRED: "需要先確認才能執行此操作", PROVIDER_DISABLED: "此供應商已停用，請改選或到設定頁啟用", PROVIDER_CONTROLS_UNAVAILABLE: "無法讀取供應商設定，雲端暫停；請到設定頁重新儲存" };
-    if (code === "INSTRUCTIONS_NOT_SET") throw new InstructionsNotSet("尚未設定自訂指示");
-    if (typeof code === "string" && historyMessages[code]) throw new ApiError(historyMessages[code]);
-    throw new ApiError(code === "VAULT_UNAVAILABLE" ? "金鑰庫目前無法使用，請稍後重試" : messages[res.status] ?? "請求未完成，請稍後重試");
-  }
+  if (!res.ok) throw await failure(res);
   if (res.status === 204) return null;
   try { return await res.json(); } catch { throw invalid(); }
 }
 export const jsonBody = (method: string, body: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 export const errorText = (error: unknown) => error instanceof ApiError ? error.message : "請求未完成，請稍後重試";
+
+// 使用者按停止（AbortSignal）時拋出；不是錯誤，呼叫端轉為「已停止」。
+export class StreamStopped extends Error {}
+const aborted = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
+
+// streaming-replies D7：fetch＋ReadableStream 解析 SSE；200 之前的錯誤走 request 的文案。
+// 嚴格：未知事件、非 JSON、終止事件後還有內容、終止前結束一律視為生成結果未知。回傳 done 的 data。
+export async function streamRequest(path: string, init: RequestInit, onDelta: (text: string) => void): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetch(path, { cache: "no-store", credentials: "same-origin", ...init });
+  } catch (e) {
+    if (aborted(e)) throw new StreamStopped();
+    throw new ApiError("無法連線至 gateway，請確認服務已啟動");
+  }
+  if (!res.ok) throw await failure(res);
+  if (!res.body || !(res.headers.get("content-type") ?? "").startsWith("text/event-stream")) throw invalid();
+  const unknown = () => new ApiError(OUTCOME_UNKNOWN);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  // 以物件持有：閉包內賦值時 TypeScript 不會把外層變數窄化為 null。
+  const state: { terminal: { done: unknown } | { error: string } | null } = { terminal: null };
+  const handle = (block: string) => {
+    if (state.terminal) throw unknown();
+    const lines = block.split("\n");
+    if (lines.length !== 2 || !lines[0].startsWith("event: ") || !lines[1].startsWith("data: ")) throw unknown();
+    let data: unknown;
+    try { data = JSON.parse(lines[1].slice(6)); } catch { throw unknown(); }
+    const name = lines[0].slice(7);
+    if (name === "delta") {
+      const text = (data as { text?: unknown } | null)?.text;
+      if (typeof text !== "string" || !text) throw unknown();
+      onDelta(text);
+    } else if (name === "done") state.terminal = { done: data };
+    else if (name === "error") {
+      const code = (data as { code?: unknown } | null)?.code;
+      state.terminal = { error: typeof code === "string" ? code : "" };
+    } else throw unknown();
+  };
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      let cut: number;
+      while ((cut = buffer.indexOf("\n\n")) >= 0) {
+        handle(buffer.slice(0, cut));
+        buffer = buffer.slice(cut + 2);
+      }
+      if (done) break;
+    }
+  } catch (e) {
+    if (aborted(e) || init.signal?.aborted) throw new StreamStopped();
+    if (e instanceof ApiError) throw e;
+    throw unknown();
+  }
+  const terminal = state.terminal;
+  if (buffer !== "" || !terminal) throw unknown();
+  if ("error" in terminal) throw new ApiError(codeText(terminal.error));
+  return terminal.done;
+}

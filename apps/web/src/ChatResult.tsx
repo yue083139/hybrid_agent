@@ -54,6 +54,7 @@ export default function ChatResult({ message, result, review, history, edit }: {
       <div className="thinking-body">{result.thinking}</div>
     </details>}
     {result.answer !== null && <div className="answer"><AnswerText text={result.answer} onCopy={copy} /></div>}
+    {result.stopped && <p className="muted stopped-note">已停止生成</p>}
     {(result.answer !== null || edit) && <div className="answer-actions">
       {result.answer !== null && <button type="button" className="secondary" onClick={() => copy(result.answer ?? "")}>複製回答</button>}
       {edit && <button type="button" className="secondary" onClick={edit.onEdit}>{edit.replacesDraft ? "以此問題取代草稿" : "編輯問題"}</button>}

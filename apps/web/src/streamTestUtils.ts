@@ -26,3 +26,9 @@ export function openStream(first: Event[], signal?: AbortSignal | null): Respons
   });
   return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
 }
+// 既有以 JSON 回應假造對話的測試改走串流端點：200 的 JSON 轉為單一 done 事件，其餘狀態原樣（200 之前的錯誤仍是 JSON）。
+export async function streamed(source: Response | Promise<Response>): Promise<Response> {
+  const res = await source;
+  if (!res.ok) return res;
+  return sseResponse([["done", await res.json()]]);
+}

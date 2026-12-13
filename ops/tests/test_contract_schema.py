@@ -513,7 +513,6 @@ def test_provider_controls_paths_present():
     assert set(put) == {"200", "403", "422", "503"}
 
 
-
 # custom-instructions（v0.9.0）：自訂指示端點、InstructionsStatus 與 BLOCK ⇒ NONE 不變量；不得有備份端點。
 WRITE_OK = {"text": "回答一律使用繁體中文。", "enabled": True}
 BLOCKED = {**OK_CHAT, "level": "HIGH_RISK", "route": "BLOCK", "answer": None}
@@ -632,7 +631,11 @@ STOPPED = {**OK_CHAT, "answer": "", "stopped": True}
     ("schema", "instance", "ok"),
     [
         ("ChatResponse", STOPPED, True),
-        ("ChatResponse", {**STOPPED, "answer": "已顯示的部分", "route": "CLOUD_MASKED", "level": "SENSITIVE"}, True),
+        (
+            "ChatResponse",
+            {**STOPPED, "answer": "已顯示的部分", "route": "CLOUD_MASKED", "level": "SENSITIVE"},
+            True,
+        ),
         ("ChatResponse", {**STOPPED, "route": "LOCAL", "requested_provider": "ollama"}, True),
         ("ChatResponse", OK_CHAT, True),
         ("ChatResponse", {**STOPPED, "level": "HIGH_RISK", "route": "BLOCK", "answer": None}, False),
@@ -655,7 +658,11 @@ def test_streaming_contract(schema, instance, ok):
 def test_failed_turn_accepts_local_unavailable():
     turn = DOC["components"]["schemas"]["ConversationTurn"]
     property_codes = turn["properties"]["error_code"]["anyOf"][0]["enum"]
-    failed = next(rule for rule in turn["allOf"] if rule["if"]["properties"]["status"].get("enum") == ["failed", "unknown"])
+    failed = next(
+        rule
+        for rule in turn["allOf"]
+        if rule["if"]["properties"]["status"].get("enum") == ["failed", "unknown"]
+    )
     assert "LOCAL_UNAVAILABLE" in property_codes
     assert "LOCAL_UNAVAILABLE" in failed["then"]["properties"]["error_code"]["enum"]
 
@@ -677,6 +684,7 @@ def test_streaming_paths_present():
         for code, response in post["responses"].items():
             if code != "200":
                 assert "text/event-stream" not in str(response)
-    assert DOC["paths"]["/v1/conversations/{conversation_id}/chat/stream"]["parameters"] == DOC["paths"][
-        "/v1/conversations/{conversation_id}/chat"
-    ]["parameters"]
+    assert (
+        DOC["paths"]["/v1/conversations/{conversation_id}/chat/stream"]["parameters"]
+        == DOC["paths"]["/v1/conversations/{conversation_id}/chat"]["parameters"]
+    )

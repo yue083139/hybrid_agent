@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import Conversations from './Conversations';
 import { DEFAULT_PREFERENCES, savePreferences } from './uiPreferences';
-import { openStream, sseResponse } from './streamTestUtils';
+import { openStream, sseResponse, streamed } from './streamTestUtils';
 
 beforeEach(()=>vi.stubGlobal('fetch',vi.fn()));
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
@@ -64,12 +64,12 @@ test('新增、改名、確認刪除與收合會話欄',async()=>{
 test('甲的延遲回答只更新甲，重新掛載後從 API 恢復',async()=>{
  const values=setup();const normal=vi.mocked(fetch).getMockImplementation()!;
  let finish!:(r:Response)=>void;
- vi.mocked(fetch).mockImplementation((path,init)=>String(path).endsWith('/chat')?new Promise(r=>{finish=r;}):normal(path,init));
+ vi.mocked(fetch).mockImplementation((path,init)=>String(path).endsWith('/chat/stream')?streamed(new Promise<Response>(r=>{finish=r;})):normal(path,init));
  const view=render(<Conversations/>);
  await screen.findByLabelText('會話訊息');await userEvent.type(screen.getByLabelText('會話訊息'),'甲的問題');
  await userEvent.click(screen.getByRole('button',{name:'送出會話訊息'}));
  await userEvent.click(screen.getByRole('button',{name:'會話乙'}));
- const submitted=JSON.parse(String(vi.mocked(fetch).mock.calls.find(([path])=>String(path).endsWith('/chat'))![1]?.body));
+ const submitted=JSON.parse(String(vi.mocked(fetch).mock.calls.find(([path])=>String(path).endsWith('/chat/stream'))![1]?.body));
  const turn={request_id:submitted.request_id,message:'甲的問題',target:values[0].target,status:'completed',result:{answer:'甲的答案',level:'SAFE',categories:[],spans:[],reason_code:'CLEAN',route:'LOCAL',requested_provider:'ollama',sources:[]},context:{included_turns:0,omitted_turns:0,input_characters:50},error_code:null,created_at:'2026-10-10T00:00:01Z'};
  values[0].turns=[turn];values[0].revision=3;
  await act(async()=>finish(reply({conversation_id:idA,revision:3,turn})));
@@ -81,7 +81,7 @@ test('甲的延遲回答只更新甲，重新掛載後從 API 恢復',async()=>{
 
 test('保存失敗保留草稿並明示未確認保存',async()=>{
  setup();const normal=vi.mocked(fetch).getMockImplementation()!;
- vi.mocked(fetch).mockImplementation((path,init)=>String(path).endsWith('/chat')?Promise.resolve(reply({code:'HISTORY_UNAVAILABLE'},503)):normal(path,init));
+ vi.mocked(fetch).mockImplementation((path,init)=>String(path).endsWith('/chat/stream')?Promise.resolve(reply({code:'HISTORY_UNAVAILABLE'},503)):normal(path,init));
  render(<Conversations/>);await screen.findByLabelText('會話訊息');
  await userEvent.type(screen.getByLabelText('會話訊息'),'保留此草稿');
  await userEvent.click(screen.getByRole('button',{name:'送出會話訊息'}));
@@ -107,7 +107,7 @@ test('未知結果不自動重送，明確操作才使用新請求 ID',async()=>
  values[0].turns=[{request_id:oldId,message:'合成未知問題',target:values[0].target,status:'unknown',result:null,context:null,error_code:'REQUEST_OUTCOME_UNKNOWN',created_at:'2026-10-10T00:00:00Z'}];
  const normal=vi.mocked(fetch).getMockImplementation()!;const posted:string[]=[];
  vi.mocked(fetch).mockImplementation(async(path,init)=>{
-  if(!String(path).endsWith('/chat'))return normal(path,init);
+  if(!String(path).endsWith('/chat/stream'))return normal(path,init);
   const operation=JSON.parse(String(init?.body));posted.push(operation.request_id);
   const turn={...operation,status:'completed',result:{answer:'新請求答案',level:'SAFE',categories:[],spans:[],reason_code:'CLEAN',route:'LOCAL',requested_provider:'ollama',sources:[]},context:{included_turns:0,omitted_turns:0,input_characters:50},error_code:null,created_at:'2026-10-10T00:00:01Z'};
   delete turn.expected_revision;values[0].turns.push(turn);values[0].revision=3;
@@ -180,6 +180,8 @@ test.each([
  ['保存已完成',1],
  ['保存仍未完成',3],
 ])('停止後重新載入會話（%s），次數 ≤ 3',async(_,pendingLoads)=>{
+ // 只數停止觸發的重新載入：既有的 pending 每 3 秒輪詢（Conversations.tsx）另計，此處以 setInterval 樁隔離。
+ vi.spyOn(globalThis,'setInterval').mockImplementation((()=>0) as never);
  const values=setup();const normal=vi.mocked(fetch).getMockImplementation()!;
  let requestId='';let stopped=false;let loads=0;
  vi.mocked(fetch).mockImplementation(async(path,init)=>{
@@ -188,7 +190,7 @@ test.each([
   if(stopped&&url==='/v1/conversations/'+idA&&(init?.method??'GET')==='GET'){
    loads+=1;
    values[0].turns=[loads<pendingLoads||pendingLoads===3?baseTurn(requestId,'pending',{}):baseTurn(requestId,'completed',{result:safeLocal('已顯示的部分',{stopped:true}),context:usage})];
-   values[0].pending_request_id=values[0].turns[0].status==='pending'?requestId as never:null;
+   values[0].pending_request_id=(values[0].turns[0] as {status:string}).status==='pending'?requestId as never:null;
   }
   return normal(path,init);
  });

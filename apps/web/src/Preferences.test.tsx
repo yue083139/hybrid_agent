@@ -7,6 +7,7 @@ import ChatResult from "./ChatResult";
 import Conversations from "./Conversations";
 import { parseChat } from "./api";
 import { DEFAULT_PREFERENCES, savePreferences, UI_PREFERENCES_KEY } from "./uiPreferences";
+import { streamed } from "./streamTestUtils";
 
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const settings = { high_risk_action: "LOCAL", classifier_model: "qwen3:14b" };
@@ -15,7 +16,7 @@ const local = { answer: "合成正文", level: "SAFE", categories: [], spans: []
 const root = () => document.documentElement;
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => response(url === "/v1/settings" ? settings : url === "/v1/chat" ? local : url === "/v1/conversations" ? { conversations: [] } : keys)));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url === "/v1/chat/stream" ? streamed(response(local)) : response(url === "/v1/settings" ? settings : url === "/v1/conversations" ? { conversations: [] } : keys)));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

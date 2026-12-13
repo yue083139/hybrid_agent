@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { scrollPageToBottom } from "./autoScroll";
-import { errorText, jsonBody, parseChat, parseModels, parseSettings, PROVIDERS, PROVIDER_NAMES, request, type ChatResponse, type CloudProvider, type Mark, type Override, type ProviderModel } from "./api";
+import { errorText, jsonBody, parseChat, parseModels, parseSettings, PROVIDERS, PROVIDER_NAMES, request, streamRequest, StreamStopped, type ChatResponse, type CloudProvider, type Mark, type Override, type ProviderModel } from "./api";
 import { MARK_HINT, MarkEditor } from "./BlockReview";
 import ChatResult from "./ChatResult";
 import ConversationInspector from "./ConversationInspector";
@@ -44,7 +44,9 @@ export default function App() {
   const [modelError, setModelError] = useState("");
   const [modelReload, setModelReload] = useState(0);
   type Target = { provider: "ollama" | CloudProvider; model: string; reasoning_effort?: string };
-  const [entries, setEntries] = useState<{ message: string; marks: Mark[]; target: Target; result?: ChatResponse; error?: string }[]>([]);
+  // draft＝串流中已收到的逐段文字；stopped＝使用者按停止，草稿轉為本機項目（/v1/chat 本就不保存，streaming-replies D7）。
+  const [entries, setEntries] = useState<{ message: string; marks: Mark[]; target: Target; result?: ChatResponse; error?: string; draft?: string; stopped?: boolean }[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
   const [marking, setMarking] = useState(false);
   const [draftMarks, setDraftMarks] = useState<Mark[]>([]);
   const [busy, setBusy] = useState(false);
@@ -66,7 +68,7 @@ export default function App() {
     root.dataset.fontSize = preferences.fontSize;
     root.dataset.codeWrap = String(preferences.codeWrap);
   }, [theme, preferences.fontSize, preferences.codeWrap]);
-  const settled = entries.filter((entry) => entry.result || entry.error).length;
+  const settled = entries.filter((entry) => entry.result || entry.error || entry.stopped).length;
   useEffect(() => {
     if (preferences.autoScroll && settled > 0) scrollPageToBottom();
   }, [settled, preferences.autoScroll]);
@@ -131,15 +133,24 @@ export default function App() {
     const index = entries.length;
     setBusy(true);
     setEntries((previous) => [...previous, { message: text, marks, target }]);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const update = (change: (entry: typeof entries[number]) => typeof entries[number]) =>
+      setEntries((previous) => previous.map((entry, i) => i === index ? change(entry) : entry));
     try {
       const body = { message: text, target, ...(marks.length ? { marks } : {}), ...(override ? { override } : {}) };
-      const result = parseChat(await request("/v1/chat", jsonBody("POST", body)));
-      setEntries((previous) => previous.map((entry, i) => i === index ? { ...entry, result } : entry));
+      const done = await streamRequest("/v1/chat/stream", { ...jsonBody("POST", body), signal: controller.signal }, (delta) => update((entry) => ({ ...entry, draft: (entry.draft ?? "") + delta })));
+      const result = parseChat(done);
+      update((entry) => ({ ...entry, result, draft: undefined }));
       notifyReplyDone(true);
     } catch (e) {
-      setEntries((previous) => previous.map((entry, i) => i === index ? { ...entry, error: errorText(e) } : entry));
-      notifyReplyDone(false);
-    } finally { setBusy(false); }
+      // 停止不是失敗：保留已顯示的草稿、不發通知（D7）。
+      if (e instanceof StreamStopped) update((entry) => ({ ...entry, stopped: true }));
+      else {
+        update((entry) => ({ ...entry, draft: undefined, error: errorText(e) }));
+        notifyReplyDone(false);
+      }
+    } finally { abortRef.current = null; setBusy(false); }
   }
   // 本機處理＝改以分類用的本地模型重送同一則，不帶覆寫；gateway 對本地目標一律本地回答（override-three-choices D4）。
   async function processLocally(text: string, marks: Mark[]) {
@@ -170,7 +181,7 @@ export default function App() {
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}
             {entries.map((entry, i) => <article className="panel" key={i} aria-label={`第 ${i + 1} 則訊息`}>
               <h2>你</h2>
-              {entry.result ? <ChatResult message={entry.message} result={entry.result} review={{ judgedMarks: entry.marks, disabled: busy, cloudBlocked: entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider) ? DISABLED_HINT : undefined, onResend: (marks, override) => dispatch(entry.message, marks, entry.target, override), onLocal: () => processLocally(entry.message, entry.marks) }} edit={{ replacesDraft: message.trim() !== "" && message !== entry.message, onEdit: () => putBack(entry.message) }} /> : <><p className="message">{entry.message}</p>{entry.error ? <><p role="alert">{entry.error}</p><div className="actions-inline"><button type="button" className="secondary" disabled={busy || (entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider))} onClick={() => void dispatch(entry.message, entry.marks, entry.target)}>重試</button><button type="button" className="secondary" onClick={() => putBack(entry.message)}>放回輸入框</button></div></> : <p role="status">正在等待 gateway…<Elapsed /></p>}</>}
+              {entry.result ? <ChatResult message={entry.message} result={entry.result} review={{ judgedMarks: entry.marks, disabled: busy, cloudBlocked: entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider) ? DISABLED_HINT : undefined, onResend: (marks, override) => dispatch(entry.message, marks, entry.target, override), onLocal: () => processLocally(entry.message, entry.marks) }} edit={{ replacesDraft: message.trim() !== "" && message !== entry.message, onEdit: () => putBack(entry.message) }} /> : <><p className="message">{entry.message}</p>{entry.stopped ? <><div className="answer"><p className="answer-text">{entry.draft ?? ""}</p></div><p className="muted stopped-note">已停止生成</p></> : entry.error ? <><p role="alert">{entry.error}</p><div className="actions-inline"><button type="button" className="secondary" disabled={busy || (entry.target.provider !== "ollama" && !controls.enabled(entry.target.provider))} onClick={() => void dispatch(entry.message, entry.marks, entry.target)}>重試</button><button type="button" className="secondary" onClick={() => putBack(entry.message)}>放回輸入框</button></div></> : entry.draft ? <><div className="answer draft"><p className="answer-text">{entry.draft}</p></div><p role="status" className="muted">生成中…</p></> : <p role="status">正在等待 gateway…<Elapsed /></p>}</>}
             </article>)}
           </div>
           </div>
@@ -203,7 +214,7 @@ export default function App() {
             <label htmlFor="message">訊息</label>
             <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} onKeyDown={(e) => submitOnKey(e, preferences.sendKey)} rows={1} required placeholder="輸入想詢問的內容…" />
             {marking && message && <div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={message} highlights={[]} spans={[]} marks={draftMarks} onChange={setDraftMarks} /></div>}
-            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={Boolean(blockedReason)} aria-describedby={blockedReason ? "chat-send-reason" : undefined}>{busy ? "處理中…" : "送出訊息"}</button></div>
+            <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={Boolean(blockedReason)} aria-describedby={blockedReason ? "chat-send-reason" : undefined}>{busy ? "處理中…" : "送出訊息"}</button>{busy && <button type="button" className="secondary" aria-label="停止生成" onClick={() => abortRef.current?.abort()}>停止</button>}</div>
             <p className="muted char-count" data-over={messageLength > 11000}>{messageLength.toLocaleString("en-US")}／11,000</p>
             {blockedReason && <p id="chat-send-reason" className="muted send-reason">{blockedReason}</p>}
             <p className="muted target-summary">目前目標：{provider === "ollama" ? `Ollama（本地）・${model}` : `${PROVIDER_NAMES[provider]}・${cloudModel || "尚未選擇模型"}`}</p>

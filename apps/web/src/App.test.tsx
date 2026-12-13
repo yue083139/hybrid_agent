@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import App from "./App";
 import { renderChat } from "./renderChat";
-import { openStream, sseResponse, type Event } from "./streamTestUtils";
+import { openStream, sseResponse, streamed, type Event } from "./streamTestUtils";
 
 test("主選單依序為會話、臨時對話、設定，進站預設會話，可切換到設定頁（M-187）", async () => {
   render(<App />);
@@ -64,7 +64,7 @@ test.each([
   ["HIGH_RISK", [], "BLOCK", "ollama", "高危", "已拒絕"],
 ])("呈現 gateway 的 %s 與路由 %s", async (level, categories, route, requested_provider, badge, label) => {
   // 同一個 Response 本體只能讀一次；進站的會話列表讀取另回，依路徑回應。
-  vi.mocked(fetch).mockImplementation(async (url) => url === "/v1/chat" ? response({ ...local, level, categories, route, requested_provider, answer: route === "BLOCK" ? null : "回答", reason_code: route === "BLOCK" ? "PROMPT_INJECTION" : "CLEAN" }) : response({ conversations: [] }));
+  vi.mocked(fetch).mockImplementation(async (url) => url === "/v1/chat/stream" ? streamed(response({ ...local, level, categories, route, requested_provider, answer: route === "BLOCK" ? null : "回答", reason_code: route === "BLOCK" ? "PROMPT_INJECTION" : "CLEAN" })) : response({ conversations: [] }));
   await renderChat();
   await send();
   expect(await screen.findByText(label, { exact: true })).toBeInTheDocument();
@@ -74,7 +74,7 @@ test.each([
 });
 
 test("只送當則訊息、保留切頁紀錄，重新掛載清空", async () => {
-  vi.mocked(fetch).mockImplementation(async (url) => response(url === "/v1/chat" ? local : url === "/v1/settings" ? settings : keys));
+  vi.mocked(fetch).mockImplementation(async (url) => url === "/v1/chat/stream" ? streamed(response(local)) : response(url === "/v1/settings" ? settings : keys));
   const view = await renderChat();
   await send("第一則");
   await screen.findByText(local.answer);
@@ -83,7 +83,7 @@ test("只送當則訊息、保留切頁紀錄，重新掛載清空", async () =>
   // 卡片上的唯讀原文可見；「編輯風險」彈窗（hidden 保留掛載）內另有一份。
   expect(screen.getAllByText("第一則")[0]).toBeVisible();
   await send("第二則");
-  const calls = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/v1/chat");
+  const calls = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/v1/chat/stream");
   expect(calls).toHaveLength(2);
   expect(JSON.parse(calls[1][1]!.body as string)).toEqual({ message: "第二則", target: { provider: "ollama", model: "qwen3:4b" } });
   expect(localStorage.length).toBe(0);
@@ -94,7 +94,7 @@ test("只送當則訊息、保留切頁紀錄，重新掛載清空", async () =>
 });
 
 test("片段使用 Unicode 碼位並合併重疊位置，回答當純文字呈現", async () => {
-  vi.mocked(fetch).mockImplementation(async (url) => url === "/v1/chat" ? response({ ...local, answer: "<img src=x onerror=alert(1)>", spans: [{ start: 1, end: 4, type: "EMAIL" }, { start: 2, end: 3, type: "PASSWORD" }] }) : response({ conversations: [] }));
+  vi.mocked(fetch).mockImplementation(async (url) => url === "/v1/chat/stream" ? streamed(response({ ...local, answer: "<img src=x onerror=alert(1)>", spans: [{ start: 1, end: 4, type: "EMAIL" }, { start: 2, end: 3, type: "PASSWORD" }] })) : response({ conversations: [] }));
   const { container } = await renderChat();
   await send("😀abc尾");
   await screen.findByText("<img src=x onerror=alert(1)>");
@@ -108,9 +108,9 @@ test("送出中不可連點重送", async () => {
   await renderChat();
   await send();
   expect(screen.getByRole("button", { name: "處理中…" })).toBeDisabled();
-  // 進站多一次會話列表讀取；只數 /v1/chat。
-  expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === "/v1/chat")).toHaveLength(1);
-  await act(async () => resolve(response(local)));
+  // 進站多一次會話列表讀取；只數 /v1/chat/stream。
+  expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === "/v1/chat/stream")).toHaveLength(1);
+  await act(async () => resolve(await streamed(response(local))));
 });
 
 test.each([200, 503])("金鑰等待中立即清空且 %s 後不恢復，不回顯錯誤原文", async (status) => {

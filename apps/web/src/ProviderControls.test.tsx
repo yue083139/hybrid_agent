@@ -60,7 +60,7 @@ test("控制載入前已選的供應商：載入前不請求模型清單，載�
   expect(await screen.findByText("此供應商已停用，請改選或到設定頁啟用")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "送出訊息" })).toBeDisabled();
   expect(urls(fetchMock)).not.toContain("/v1/providers/gemini/models");
-  expect(urls(fetchMock)).not.toContain("/v1/chat");
+  expect(urls(fetchMock)).not.toContain("/v1/chat/stream");
 });
 
 test("讀取控制失敗時三家皆不可選並提示雲端暫停", async () => {
@@ -88,7 +88,7 @@ test("會話目標為停用者：送出與歷史輪重送皆停用、提示，�
   expect(screen.getByRole("button", { name: "原文照送（憑證仍遮罩）" })).toBeDisabled();
   expect(screen.getByRole("option", { name: "Gemini（已停用）" })).toBeDisabled();
   await waitFor(() => expect(urls(fetchMock)).toContain("/v1/provider-controls"));
-  expect(urls(fetchMock).some((url) => url === "/v1/providers/gemini/models" || url.endsWith("/chat"))).toBe(false);
+  expect(urls(fetchMock).some((url) => url === "/v1/providers/gemini/models" || url.endsWith("/chat/stream"))).toBe(false);
   // 不自動改選：會話供應商仍顯示 gemini。
   expect((screen.getByLabelText("會話供應商") as HTMLSelectElement).value).toBe("gemini");
 });

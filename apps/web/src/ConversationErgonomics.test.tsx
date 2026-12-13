@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import Conversations from './Conversations';
+import { streamed } from './streamTestUtils';
 
 beforeEach(()=>vi.stubGlobal('fetch',vi.fn()));
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();vi.useRealTimers();});
@@ -18,7 +19,7 @@ function serve(rows:ReturnType<typeof row>[],onChat?:(body:Record<string,unknown
  vi.mocked(fetch).mockImplementation(async(path,init)=>{
   const url=String(path);
   if(url==='/v1/conversations')return reply({conversations:rows.map(r=>{const rest:Record<string,unknown>={...r};delete rest.turns;return rest;})});
-  if(url.endsWith('/chat')&&onChat)return onChat(JSON.parse(String(init?.body)));
+  if(url.endsWith('/chat/stream')&&onChat)return streamed(onChat(JSON.parse(String(init?.body))));
   const found=rows.find(r=>url.includes(r.id));return found?reply(found):reply({code:'CONVERSATION_NOT_FOUND'},404);
  });
 }

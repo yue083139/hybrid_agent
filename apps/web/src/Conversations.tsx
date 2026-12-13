@@ -1,6 +1,6 @@
 import { scrollPageToBottom } from './autoScroll';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError,errorText,jsonBody,parseModels,parseSettings,PROVIDERS,PROVIDER_NAMES,request,type Mark,type Override,type ProviderModel } from './api';
+import { ApiError,codeText,errorText,jsonBody,parseModels,parseSettings,PROVIDERS,PROVIDER_NAMES,request,streamRequest,StreamStopped,type Mark,type Override,type ProviderModel } from './api';
 import { parseConversation,parseConversationReply,parseConversations,type Conversation,type Summary,type Target } from './conversationApi';
 import ChatResult from './ChatResult';
 import ConversationInspector from './ConversationInspector';
@@ -25,6 +25,8 @@ export default function Conversations(){
  const [draftMarks,setDraftMarks]=useState<Record<string,Mark[]>>({});const [marking,setMarking]=useState<Record<string,boolean>>({});
  const [open,setOpen]=useState(()=>loadPreferences().sidebarOpen);const [rename,setRename]=useState(false);const [name,setName]=useState('');const [deleting,setDeleting]=useState(false);
  const [preferences]=useUiPreferences();const draftsRef=useRef(drafts);draftsRef.current=drafts;useEffect(()=>{tabMemory.selected=selected;tabMemory.drafts=drafts;},[selected,drafts]);const [query,setQuery]=useState('');const searchRef=useRef<HTMLInputElement>(null);
+ // 串流中已收到的逐段文字（按會話）；stopping＝已按停止、等伺服器保存（streaming-replies D7）。
+ const [streams,setStreams]=useState<Record<string,{text:string;stopping:boolean}>>({});const aborts=useRef<Record<string,AbortController>>({});
  const alive=useRef(true);const deleted=useRef(new Set<string>());const inflight=useRef(new Set<string>());
  const pendingIDs=useRef(new Set<string>());const versions=useRef<Record<string,number>>({});
  const retries=useRef<Record<string,{request_id:string;message:string;target:Target;marks?:Mark[];override?:Override}>>({});
@@ -79,6 +81,19 @@ export default function Conversations(){
   try{await request('/v1/conversations/'+cid+'?expected_revision='+current.revision,{method:'DELETE'});deleted.current.add(cid);setDeleting(false);const list=await refresh();setSelected(list.find(row=>row.id!==cid)?.id??'');}
   catch(e){setErrors(previous=>({...previous,[cid]:errorText(e)}));setDeleting(false);await load(cid).catch(()=>{});}
  }
+function clearStream(cid:string){setStreams(previous=>{const next={...previous};delete next[cid];return next;});}
+ // 停止後以伺服器保存的輪次為準：最多載入 3 次（立即、1 秒、2 秒後），仍未保存即顯示生成結果未知；停止不發通知（D7）。
+ async function settleStopped(cid:string,requestId:string){
+  setStreams(previous=>previous[cid]?{...previous,[cid]:{...previous[cid],stopping:true}}:{...previous,[cid]:{text:'',stopping:true}});
+  for(const wait of [0,1000,2000]){
+   if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
+   if(!alive.current||deleted.current.has(cid))return;
+   const row=await load(cid).catch(()=>null);
+   const turn=row?.turns.find(t=>t.request_id===requestId);
+   if(row&&turn&&turn.status!=='pending'){clearStream(cid);await refresh().catch(()=>{});return;}
+  }
+  clearStream(cid);setErrors(previous=>({...previous,[cid]:codeText('REQUEST_OUTCOME_UNKNOWN')}));
+ }
  async function send(confirmPending=false,fresh=false,review?:{message:string;marks:Mark[];override?:Override;target?:Target}){
   if(!current||!target||inflight.current.has(current.id))return;
   const cid=current.id;const pending=confirmPending?current.turns.find(turn=>turn.request_id===current.pending_request_id):undefined;
@@ -98,12 +113,18 @@ export default function Conversations(){
   // 已存檔後的重新載入失敗不算本輪失敗，提示只發一次（reply-notify 評審 m-1）。
   let saved=false;
   try{
-   const reply=parseConversationReply(await request('/v1/conversations/'+cid+'/chat',jsonBody('POST',{...operation,expected_revision:current.revision})),cid);
+   const controller=new AbortController();aborts.current[cid]=controller;
+   const done=await streamRequest('/v1/conversations/'+cid+'/chat/stream',{...jsonBody('POST',{...operation,expected_revision:current.revision}),signal:controller.signal},delta=>setStreams(previous=>({...previous,[cid]:{text:(previous[cid]?.text??'')+delta,stopping:false}})));
+   clearStream(cid);
+   const reply=parseConversationReply(done,cid);
    if(reply.turn.request_id!==operation.request_id||reply.turn.message!==operation.message||reply.turn.status!=='completed')throw new ApiError('回應與本輪請求不符，未確認保存');
    delete retries.current[cid];saved=true;notifyReplyDone(true);if(alive.current&&!deleted.current.has(cid)){// 等待期間可續打下一則；只有輸入框仍是剛送出的原文時才清空（chat-ergonomics 決策 2）。
    if(!review&&!fresh&&!pending&&(draftsRef.current[cid]??'')===text){setDrafts(previous=>({...previous,[cid]:''}));setDraftMarks(previous=>({...previous,[cid]:[]}));setMarking(previous=>({...previous,[cid]:false}));}await load(cid);await refresh();}
-  }catch(e){if(!saved)notifyReplyDone(false);if(alive.current&&!deleted.current.has(cid)){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}}
-  finally{inflight.current.delete(cid);if(alive.current)setBusy(previous=>({...previous,[cid]:false}));}
+  }catch(e){
+   if(e instanceof StreamStopped){if(alive.current&&!deleted.current.has(cid))await settleStopped(cid,operation.request_id);}
+   else{clearStream(cid);if(!saved)notifyReplyDone(false);if(alive.current&&!deleted.current.has(cid)){setErrors(previous=>({...previous,[cid]:errorText(e)}));await load(cid).catch(()=>{});}}
+  }
+  finally{delete aborts.current[cid];inflight.current.delete(cid);if(alive.current)setBusy(previous=>({...previous,[cid]:false}));}
  }
  const lastTurn=current?.turns[current.turns.length-1];const turnKey=current?current.turns.length+':'+(lastTurn?.status??''):'';
  useEffect(()=>{if(preferences.autoScroll&&turnKey)scrollPageToBottom();},[turnKey,preferences.autoScroll]);
@@ -170,9 +191,10 @@ export default function Conversations(){
      {deleting&&<div role="dialog" aria-modal="true" aria-label="刪除會話確認" className="panel" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();setDeleting(false);}}}><p>刪除後不能續聊此會話。受管冷備份可能保留至下一次成功清理；已送出的生成不能撤回。</p><button type="button" onClick={()=>void remove()}>確認刪除</button><button type="button" autoFocus onClick={()=>setDeleting(false)}>取消刪除</button></div>}
      <div className="conversation" aria-label="持久會話紀錄" aria-live="polite">
       {current.turns.map((turn,index)=><article className="panel" key={turn.request_id}>
-       {turn.result?<ChatResult message={turn.message} result={turn.result} review={index===current.turns.length-1&&turn.status==='completed'&&!current.pending_request_id?{judgedMarks:turn.marks,disabled:busy[selected]||!selectionReady,cloudBlocked:targetBlocked?DISABLED_HINT:undefined,unsentTurns:current.turns.slice(0,-1).filter(t=>t.status==='completed'&&(t.result?.route==='LOCAL'||t.result?.route==='BLOCK')).length,onResend:(marks,override)=>send(false,false,{message:turn.message,marks,override}),onLocal:()=>processLocally(turn.message,turn.marks)}:undefined} history={turn.status==='completed'&&!current.pending_request_id&&!(index===current.turns.length-1)?{marks:turn.revised_marks??turn.marks,onChange:marks=>void updateMarks(turn.request_id,marks)}:undefined} edit={turn.status==='completed'?{replacesDraft:draft.trim()!==''&&draft!==turn.message,onEdit:()=>putBack(selected,turn.message)}:undefined}/>:<><p className="message">{turn.message}</p><p>{turn.status==='pending'?'正在處理，結果尚未確認保存。':turn.status==='unknown'?'生成結果未知，不會自動再送出。':'此輪未完成，未納入後續上下文。'}</p></>}
+       {turn.result?<ChatResult message={turn.message} result={turn.result} review={index===current.turns.length-1&&turn.status==='completed'&&!current.pending_request_id?{judgedMarks:turn.marks,disabled:busy[selected]||!selectionReady,cloudBlocked:targetBlocked?DISABLED_HINT:undefined,unsentTurns:current.turns.slice(0,-1).filter(t=>t.status==='completed'&&(t.result?.route==='LOCAL'||t.result?.route==='BLOCK')).length,onResend:(marks,override)=>send(false,false,{message:turn.message,marks,override}),onLocal:()=>processLocally(turn.message,turn.marks)}:undefined} history={turn.status==='completed'&&!current.pending_request_id&&!(index===current.turns.length-1)?{marks:turn.revised_marks??turn.marks,onChange:marks=>void updateMarks(turn.request_id,marks)}:undefined} edit={turn.status==='completed'?{replacesDraft:draft.trim()!==''&&draft!==turn.message,onEdit:()=>putBack(selected,turn.message)}:undefined}/>:<><p className="message">{turn.message}</p><p>{turn.status==='pending'?'正在處理，結果尚未確認保存。':turn.status==='unknown'?'生成結果未知，不會自動再送出。':turn.error_code==='LOCAL_UNAVAILABLE'?codeText('LOCAL_UNAVAILABLE'):'此輪未完成，未納入後續上下文。'}</p></>}
        {turn.context&&<p className="muted">本輪納入 {turn.context.included_turns} 輪；省略 {turn.context.omitted_turns} 個較舊輪次。</p>}
       </article>)}
+      {streams[selected]&&<article className="panel" aria-label="生成中的回答"><div className="answer draft"><p className="answer-text">{streams[selected].text}</p></div><p role="status" className="muted">{streams[selected].stopping?'正在停止…':'生成中…'}</p></article>}
      </div>
      {current.pending_request_id&&(()=>{const pendingTarget=current.turns.find(turn=>turn.request_id===current.pending_request_id)?.target;const blocked=Boolean(pendingTarget&&pendingTarget.provider!=='ollama'&&!controls.enabled(pendingTarget.provider));return <button type="button" disabled={busy[selected]||blocked} title={blocked?DISABLED_HINT:undefined} onClick={()=>void send(true)}>重新確認請求</button>;})()}
      {!current.pending_request_id&&current.turns.some(turn=>turn.status==='failed'||turn.status==='unknown')&&<button type="button" className="secondary" disabled={busy[selected]||!selectionReady} onClick={()=>void send(false,true)}>以新請求重試</button>}
@@ -193,8 +215,8 @@ export default function Conversations(){
       {draftLength>11000&&<p role="alert">訊息超過 11,000 碼位，請縮短後送出。</p>}
       <p className="muted char-count" data-over={draftLength>11000}>{draftLength.toLocaleString('en-US')}／11,000</p>
       <div className="actions"><span/><button type="button" className="secondary" aria-pressed={Boolean(marking[selected])} disabled={busy[selected]||Boolean(current.pending_request_id)||!(drafts[selected]??'')} onClick={()=>{setMarking(previous=>({...previous,[selected]:!previous[selected]}));setDraftMarks(previous=>({...previous,[selected]:[]}));}}>標記後送出</button>
-      <button type="submit" disabled={Boolean(blockedReason)} aria-describedby={blockedReason?'conversation-send-reason':undefined}>送出會話訊息</button></div>
-      {blockedReason&&<p id="conversation-send-reason" className="muted send-reason">{blockedReason}{busy[selected]&&<Elapsed/>}</p>}
+      <button type="submit" disabled={Boolean(blockedReason)} aria-describedby={blockedReason?'conversation-send-reason':undefined}>送出會話訊息</button>{busy[selected]&&!streams[selected]?.stopping&&<button type="button" className="secondary" aria-label="停止生成" onClick={()=>aborts.current[selected]?.abort()}>停止</button>}</div>
+      {blockedReason&&<p id="conversation-send-reason" className="muted send-reason">{blockedReason}{busy[selected]&&!streams[selected]&&<Elapsed/>}</p>}
       <p className="muted target-summary">目前目標：{target.provider==='ollama'?`Ollama（本地）・${target.model}`:`${PROVIDER_NAMES[target.provider]}・${target.model||'尚未選擇模型'}`}</p>
      </form>}
    </div>

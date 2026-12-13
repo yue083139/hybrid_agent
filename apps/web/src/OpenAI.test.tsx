@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import App from "./App";
 import { renderChat } from "./renderChat";
+import { streamed } from "./streamTestUtils";
 
 const key = "sk-" + "0".repeat(32);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -11,7 +12,7 @@ const keys = { keys: ["openai", "gemini", "anthropic"].map((provider) => ({ prov
 const answer = { answer: "OpenAI 合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: "openai", sources: [] };
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn(async (path: string) => json(path.endsWith("/models") ? models : path === "/v1/chat" ? answer : path === "/v1/conversations" ? { conversations: [] } : path === "/v1/settings" ? { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" } : keys)));
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => path === "/v1/chat/stream" ? streamed(json(answer)) : json(path.endsWith("/models") ? models : path === "/v1/conversations" ? { conversations: [] } : path === "/v1/settings" ? { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" } : keys)));
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -24,7 +25,7 @@ test("選OpenAI動態模型，只送當則訊息並呈現回答", async () => {
   await userEvent.type(screen.getByLabelText("訊息"), "合成問題甲");
   await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
   expect(await screen.findByText(answer.answer)).toBeInTheDocument();
-  expect(fetch).toHaveBeenLastCalledWith("/v1/chat", expect.objectContaining({ body: JSON.stringify({ message: "合成問題甲", target: { provider: "openai", model: "synthetic-model" } }) }));
+  expect(fetch).toHaveBeenLastCalledWith("/v1/chat/stream", expect.objectContaining({ body: JSON.stringify({ message: "合成問題甲", target: { provider: "openai", model: "synthetic-model" } }) }));
   expect(Object.entries(localStorage)).toEqual([["hybrid-agent.model.openai", "synthetic-model"]]);
 });
 

@@ -5,6 +5,7 @@ import App from "./App";
 import Conversations from "./Conversations";
 import { renderChat } from "./renderChat";
 import { DEFAULT_PREFERENCES, savePreferences, UI_PREFERENCES_KEY } from "./uiPreferences";
+import { streamed } from "./streamTestUtils";
 
 const settings = { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" };
 const local = { answer: "本地回答內容", level: "SAFE", categories: ["NONE"], spans: [], reason_code: "CLEAN", route: "LOCAL", requested_provider: "ollama", sources: [] };
@@ -30,7 +31,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function serve(chat: () => Response) {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    if (url === "/v1/chat") return chat();
+    if (url === "/v1/chat/stream") return streamed(chat());
     if (url === "/v1/settings") return json(settings);
     if (url === "/v1/conversations") return json({ conversations: [] });
     return json({});
@@ -110,10 +111,10 @@ test("會話頁：回覆已存檔後即使重新整理列表失敗，仍發成�
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/v1/settings") return json(settings);
     if (url === "/v1/conversations") return ++listCalls > 1 ? json({ code: "STORAGE_UNAVAILABLE" }, 503) : json({ conversations: [row] });
-    if (url === `/v1/conversations/${cid}/chat`) {
+    if (url === `/v1/conversations/${cid}/chat/stream`) {
       const body = JSON.parse(String(init?.body));
       const turn = { request_id: body.request_id, message: body.message, target, marks: [], revised_marks: null, status: "completed", result: local, context: { included_turns: 0, omitted_turns: 0, input_characters: 1 }, error_code: null, created_at: "2026-12-12T00:00:00Z" };
-      return json({ conversation_id: cid, revision: 1, turn });
+      return streamed(json({ conversation_id: cid, revision: 1, turn }));
     }
     if (url === `/v1/conversations/${cid}`) return json({ ...row, turns: [] });
     return json({});

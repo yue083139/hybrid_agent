@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import App from "./App";
 import { renderChat } from "./renderChat";
+import { streamed } from "./streamTestUtils";
 
 const settings = { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" };
 const local = { answer: "本地回答內容", level: "SAFE", categories: ["NONE"], spans: [], reason_code: "CLEAN", route: "LOCAL", requested_provider: "ollama", sources: [] };
@@ -15,7 +16,7 @@ afterEach(() => vi.unstubAllGlobals());
 function serve(chat: (body: Record<string, unknown>) => Promise<Response>) {
   const bodies: Record<string, unknown>[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === "/v1/chat") { const body = JSON.parse(String(init?.body)); bodies.push(body); return chat(body); }
+    if (url === "/v1/chat/stream") { const body = JSON.parse(String(init?.body)); bodies.push(body); return streamed(chat(body)); }
     if (url === "/v1/settings") return json(settings);
     if (url === "/v1/conversations") return json({ conversations: [row] });
     if (url === `/v1/conversations/${id}`) return json({ ...row, turns: [] });

@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import App from "./App";
 import { renderChat } from "./renderChat";
 import { parseConnection, parseModels, type CloudProvider } from "./api";
+import { streamed } from "./streamTestUtils";
 
 const names = { gemini: "Gemini", anthropic: "Claude（Anthropic）" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -14,9 +15,9 @@ const keys = { keys: ["openai", "gemini", "anthropic"].map((provider) => ({ prov
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
     if (path.endsWith("/models")) return json(models(path.split("/")[3] as CloudProvider));
-    if (path === "/v1/chat") {
+    if (path === "/v1/chat/stream") {
       const body = JSON.parse(init!.body as string) as { target: { provider: CloudProvider } };
-      return json({ answer: `${body.target.provider} 合成回答`, level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: body.target.provider, sources: [] });
+      return streamed(json({ answer: `${body.target.provider} 合成回答`, level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: body.target.provider, sources: [] }));
     }
     if (path === "/v1/conversations") return json({ conversations: [] });
     return json(path === "/v1/settings" ? { high_risk_action: "LOCAL", high_risk_action_source: "DEFAULT", classifier_model: "qwen3:4b" } : keys);
@@ -33,7 +34,7 @@ test.each(["gemini", "anthropic"] as const)("%s選型只送當則", async (provi
   for (const message of ["合成問題甲", "合成問題乙"]) {
     await userEvent.type(screen.getByLabelText("訊息"), message);
     await userEvent.click(screen.getByRole("button", { name: "送出訊息" }));
-    expect(fetch).toHaveBeenLastCalledWith("/v1/chat", expect.objectContaining({ body: JSON.stringify({ message, target: { provider, model: `${provider}-synthetic` } }) }));
+    expect(fetch).toHaveBeenLastCalledWith("/v1/chat/stream", expect.objectContaining({ body: JSON.stringify({ message, target: { provider, model: `${provider}-synthetic` } }) }));
   }
   expect(await screen.findAllByText(`${provider} 合成回答`)).toHaveLength(2);
   expect(Object.entries(localStorage)).toEqual([[`hybrid-agent.model.${provider}`, `${provider}-synthetic`]]);
@@ -51,7 +52,7 @@ test("雲端回答未完成時供應商、模型與送出均禁用", async () =>
   expect(screen.getByLabelText("供應商")).toBeDisabled();
   expect(screen.getByLabelText("Gemini 模型")).toBeDisabled();
   expect(screen.getByRole("button", { name: "處理中…" })).toBeDisabled();
-  await act(async () => resolve(json({ answer: "合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: "gemini", sources: [] })));
+  await act(async () => resolve(await streamed(json({ answer: "合成回答", level: "SAFE", categories: [], spans: [], reason_code: "CLEAN", route: "CLOUD", requested_provider: "gemini", sources: [] }))));
   expect(await screen.findByText("合成回答")).toBeInTheDocument();
 });
 

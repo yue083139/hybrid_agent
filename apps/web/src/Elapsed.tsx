@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-// 等待時顯示經過秒數：gateway 不串流，只能讓使用者知道仍在處理（chat-shortcuts 決策 3）。
+// 等待第一段回覆前顯示經過秒數，讓使用者知道仍在處理（chat-shortcuts 決策 3）；第一個 delta 到達即由草稿取代（streaming-replies D7）。
 export default function Elapsed() {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
