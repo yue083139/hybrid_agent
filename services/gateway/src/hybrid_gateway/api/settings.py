@@ -35,7 +35,7 @@ def current_settings(request: Request):
 def update_settings(body: SettingsUpdate, request: Request):
     state = request.app.state
     try:
-        state.risk_action.update(body, available=state.storage_available)
+        state.risk_action.update(body, available=state.settings_available)
     except SettingLocked:
         return JSONResponse({"code": "SETTING_LOCKED"}, status_code=409, headers=NO_STORE)
     except SettingsUnavailable:
