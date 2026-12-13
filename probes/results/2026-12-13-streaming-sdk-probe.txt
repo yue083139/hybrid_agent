@@ -1,0 +1,8 @@
+[探針] 版本: {'openai': '3.24.0', 'anthropic': '1.11.0', 'google-genai': '2.28.0', 'httpx': '0.28.1', 'httpx2': '2.13.1'}
+[探針] openai 請求: [{'method': 'POST', 'path': '/v1/responses', 'query': '', 'stream': True}]
+[探針] openai 事件: ['response.created', 'response.output_text.delta', 'response.output_text.delta', 'response.completed']
+[探針] openai 片段: ['你好〔遮', '罩_1〕。'] 完成物件 status= completed output_text= 你好〔遮罩_1〕。
+[探針] anthropic 請求: [{'method': 'POST', 'path': '/v1/messages', 'query': '', 'stream': True}]
+[探針] anthropic 片段: ['你好〔遮', '罩_1〕。'] 完成物件 stop_reason= end_turn 區塊= ['text']
+[探針] gemini 請求: [{'method': 'POST', 'path': '/v1beta/models/gemini-synthetic:streamGenerateContent', 'query': 'alt=sse', 'stream': None}]
+[探針] gemini 片段與結束原因: [('你好〔遮', 'None'), ('罩_1〕。', 'FinishReason.STOP')]

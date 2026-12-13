@@ -1,0 +1,4 @@
+[探針] 版本: {'starlette': '1.7.0', 'fastapi': '0.142.2', 'uvicorn': '0.54.0', 'httpx': '0.28.1'}
+[探針] /inline: 用戶端讀到 3 則後關閉連線，耗時 0.08s
+[探針] /producer: 用戶端讀到 3 則後關閉連線，耗時 0.06s
+[探針] 斷線一秒後伺服器端狀態: {'inline': '中斷：CancelledError 已送=3', 'inline_finally_await': '失敗：CancelledError', 'producer_body_finally': '執行', 'producer': '停止 已生成=4 保存=完成'}

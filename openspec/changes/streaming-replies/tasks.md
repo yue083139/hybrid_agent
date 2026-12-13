@@ -1,0 +1,45 @@
+# Tasks v0.1
+
+## 0. 提案期（本批）
+
+- [x] 0.1 提案前探針 P1 斷線處置、P2 SDK 串流解析、P3 Vite 代理（`probes/streaming_*_probe.py`），原樣輸出入 design「探針實錄」與 `probes/results/2026-12-13-streaming-*.txt`
+- [x] 0.2 四件套＋`contract-delta.md`＋ADR-0006 v0.1；矩陣 M-210～M-219（uncovered，守門「計畫新增」）
+- [ ] 0.3 提案輪雙通道評審（紅隊＋架構，全卡掃，上限 1 輪）；依藥方改稿，開方通道回驗
+
+## 1. 契約與文件（先於實作）
+
+- [ ] 1.1 依 `contract-delta.md` 改 `contracts/openapi.yaml`（0.11.0，抬頭補批准註記與原話）；`ops/tests/test_contract_schema.py` 補斷言、版本斷言改 `>=`，附變異實錄（刪新不變量 ⇒ 負例轉紅）
+- [ ] 1.2 訂正落全：`git grep -n -e "不串流" -e "stream=false" -e "stream=False" -e "串流回應" -e "\"stream\": False" -- :/` 逐點改或登記有意不改（`openspec/changes/archive/`、已合入卡的 design、`docs/decisions/owner-2026-10-05-openai-first.md` 為歷史紀錄不改；非串流路徑的 `stream=False` 保留）；`docs/main-proposal.md:55` 刪「串流回應」並註明本卡；README 對話段補一句串流與停止
+
+## 2. 先寫驗收（全部先紅）
+
+- [ ] 2.1 gateway `tests/test_streaming_buffer.py`：D3 `test_release_buffer_properties`（切段窮舉＋固定種子隨機）、`test_stream_consistency_mismatch_is_error`
+- [ ] 2.2 gateway `tests/test_streaming_endpoints.py`：D1 `test_stream_endpoints_classifier_fault_zero_egress`、`test_stream_pre_dispatch_errors_are_json`；D2 `test_stream_event_grammar`；D4 `test_dispatch_stream_matches_dispatch`、`test_stream_precheck_errors_are_json`、`test_disabled_between_precheck_and_run`；D6 `test_stopped_turn_contract`、`test_stopped_answer_excludes_pending`；D8 `test_stream_logs_have_no_content`
+- [ ] 2.3 gateway `tests/test_streaming_adapters.py`（MockTransport 合成本體，格式同探針 P2）：D4 `test_openai_stream_terminal_events`、`test_anthropic_search_is_buffered`、`test_gemini_is_buffered`、`test_ollama_stream_overflow_notice`、工具 400 降級只在零 `delta` 時發生
+- [ ] 2.4 gateway `tests/test_streaming_disconnect.py`（真 uvicorn）：D5 `test_disconnect_stops_upstream_and_saves`、`test_disconnect_during_local_answer`；每個請求結束後生成工作集合為空
+- [ ] 2.5 gateway `tests/test_egress_failclosed.py` 增兩個串流端點的判定器故障負例（同 2.2 第一條，放在既有 fail-closed 檔以便門禁聚合）
+- [ ] 2.6 gateway `tests/test_architecture.py`：`ADAPTERS` 加 `stream_provider`、`prepare_stream`／`run_stream` 第一句取快照、`test_no_inline_generation`；各附變異實錄
+- [ ] 2.7 web：`api.test.ts`（SSE 解析器任意切段、嚴格錯誤）、`App.test.tsx` 與 `Conversations.test.tsx`（逐段顯示、停止、`error` 丟棄草稿、`stopped` 標示、停止後重新載入 ≤ 3 次）
+- [ ] 2.8 跑一次確認 2.1～2.7 皆紅（原樣輸出貼 PR）
+
+## 3. 實作
+
+- [ ] 3.1 `streaming.py`：`ReleaseBuffer`、SSE 編碼、生成工作與停止訊號、`app.state` 生成工作集合
+- [ ] 3.2 `egress.py`：抽出路由前半共用函式；`prepare_stream`、`run_stream`
+- [ ] 3.3 `providers.py`：抽出三家全文驗證函式；`stream_provider`（OpenAI 逐段、Anthropic 逐段／搜尋緩衝、Gemini 緩衝）
+- [ ] 3.4 `ollama_client.py`：`answer_stream`
+- [ ] 3.5 `app.py` `/v1/chat/stream`；`api/conversations.py` 會話串流端點；守衛路徑
+- [ ] 3.6 web：`api.ts` `streamRequest`；`App.tsx`、`Conversations.tsx`、`ChatResult.tsx`（草稿、停止鈕、已停止標示）
+
+## 4. 驗證與收尾
+
+- [ ] 4.1 `make gate-pr` 綠；合入前合併態全量 `make gate`（`gate-eval` 須真 Ollama，由負責人跑）
+- [ ] 4.2 **負責人真棧實錄（阻塞合入，proposal 未決 1）**：`make dev` 起服務，OpenAI、Anthropic、Ollama 各送一則 SAFE 長回答與一則 SENSITIVE（合成個資）回答，記首字時間與總時間（同題 JSON 端點對照）、遮罩還原正確、中途停止後上游計費停止（供應商用量頁）與輪次保存；Ollama 思考型模型長思考（> 60 秒無 `delta`）不斷線；原樣輸出與截圖貼 PR
+- [ ] 4.3 矩陣 M-210～M-219 轉 covered，守門改為實際檔名
+- [ ] 4.4 實作輪對抗通道評審（上限 1 輪）；PR 首屏列「design 決策 → 實作落點」對照表
+
+## 5. Followup（不阻塞）
+
+- [ ] 5.1 Gemini 逐段：串流 chunk 的列舉值逐段驗證（proposal 未決 2）。主人：@yue083139
+- [ ] 5.2 本地思考過程逐段顯示（未決 3）。主人：@yue083139
+- [ ] 5.3 「停止後續寫」與結尾驗證失敗時保留草稿供複製的取捨。主人：@yue083139
