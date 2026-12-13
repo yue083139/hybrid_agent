@@ -715,8 +715,83 @@ rows:
     守門: apps/web/src/HighlightCard.test.tsx；apps/web/src/themeContrast.test.ts
     狀態: covered
     卡: edge-anchored-layout
+  - id: M-192
+    聲明: 兩主題非風險色一律灰階（三通道差 ≤ 8）、風險徽章與紅黃綠標示保留彩色；兩主題文字對底色 ≥ 4.5:1
+    守門: apps/web/src/themeContrast.test.ts
+    狀態: covered
+    卡: unified-soft-ui
+  - id: M-193
+    聲明: 未存偏好時預設淺色；樣式表無 data-theme 時即為淺色，首格畫面不閃深色
+    守門: apps/web/src/themeContrast.test.ts；apps/web/src/Preferences.test.tsx；apps/web/src/uiPreferences.test.ts
+    狀態: covered
+    卡: unified-soft-ui
+  - id: M-194
+    聲明: 卡片半透明面圓角 20px 不加毛玻璃；毛玻璃只在頂部選單列，品牌併入該列；材質不透明度 ≥ .9 且選單列文字對最壞捲過內容合成底色 ≥ 4.5:1
+    守門: apps/web/src/themeContrast.test.ts
+    狀態: covered
+    卡: unified-soft-ui
+  - id: M-195
+    聲明: 回答與每個程式碼區塊可複製；只複製正文或區塊內文字，不含思考、來源、圍欄與語言標籤；剪貼簿被拒不崩潰
+    守門: apps/web/src/CopyButton.test.tsx
+    狀態: covered
+    卡: chat-ergonomics
+  - id: M-196
+    聲明: 等待回覆時輸入框可續打、送出鈕停用並以可見文字說明原因；回覆抵達只清空剛送出的原文
+    守門: apps/web/src/ConversationErgonomics.test.tsx；apps/web/src/TempChatErgonomics.test.tsx
+    狀態: covered
+    卡: chat-ergonomics
+  - id: M-197
+    聲明: 以新請求重試送失敗那輪原文、不以草稿取代；臨時對話失敗可重試或放回輸入框；輸入框下常駐碼位計數
+    守門: apps/web/src/ConversationErgonomics.test.tsx；apps/web/src/TempChatErgonomics.test.tsx
+    狀態: covered
+    卡: chat-ergonomics
+  - id: M-198
+    聲明: 會話欄可依標題搜尋並依 updated_at 分組；會話標題下彙總各輪 gateway 回傳 route 次數
+    守門: apps/web/src/ConversationErgonomics.test.tsx
+    狀態: covered
+    卡: chat-ergonomics
+  - id: M-199
+    聲明: 切頁後會話選取與草稿保留於分頁記憶體，不寫瀏覽器儲存；臨時對話說明每則不帶前文
+    守門: apps/web/src/TempChatErgonomics.test.tsx；apps/web/src/Conversations.test.tsx
+    狀態: covered
+    卡: chat-ergonomics
   - id: M-202
     聲明: 根目錄 .env 不論工作目錄皆生效（環境變數 > 工作目錄 .env > 根 .env > 預設）；doctor 同序；範例檔不釘分類模型
     守門: services/gateway/tests/test_env_file.py；ops/tests/test_doctor.py
     狀態: covered
     卡: env-file-root
+  - id: M-203
+    聲明: 快捷鍵新增會話、聚焦搜尋、聚焦輸入框、開關說明面板；組字中不觸發；輸入框內打「/」照常輸入
+    守門: apps/web/src/Shortcuts.test.tsx
+    狀態: covered
+    卡: chat-shortcuts
+  - id: M-204
+    聲明: 等待回覆顯示經過秒數；窄螢幕選完會話即收起會話欄；改名與刪除確認可用 Esc 取消
+    守門: apps/web/src/Shortcuts.test.tsx
+    狀態: covered
+    卡: chat-shortcuts
+  - id: M-205
+    聲明: 介面偏好 notifyDone 為既有偏好鍵內白名單欄位、預設 false；只在設定頁開啟時請求通知權限，被拒時退回只改標題並說明
+    守門: apps/web/src/Notify.test.tsx；apps/web/src/uiPreferences.test.ts
+    狀態: covered
+    卡: reply-notify
+  - id: M-206
+    聲明: 分頁在背景時回覆完成或失敗才提示；系統通知只含固定字樣，不含問題、回答、模型或風險等級；回到分頁還原標題
+    守門: apps/web/src/Notify.test.tsx
+    狀態: covered
+    卡: reply-notify
+  - id: M-207
+    聲明: 已完成輪次可把問題放回輸入框編輯，不自動送出；有不同草稿時標明取代草稿
+    守門: apps/web/src/EditQuestion.test.tsx
+    狀態: covered
+    卡: edit-question
+  - id: M-208
+    聲明: 任何放回輸入框的操作清空草稿標記並結束標記模式，送出不帶舊碼位標記
+    守門: apps/web/src/EditQuestion.test.tsx
+    狀態: covered
+    卡: edit-question
+  - id: M-209
+    聲明: 會話頁帶人工覆寫的失敗請求不被一般送出沿用；同文重送改發新請求識別碼、不帶 override，由 gateway 重新判定
+    守門: apps/web/src/BlockReview.test.tsx
+    狀態: covered
+    卡: edit-question
