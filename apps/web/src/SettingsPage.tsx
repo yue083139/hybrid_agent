@@ -5,6 +5,7 @@ import DataControls from "./DataControls";
 import { LIST_NAMES } from "./HighlightCard";
 import { MAX_ALPHA, MIN_ALPHA, readHighlightAlpha, writeHighlightAlpha } from "./highlightPreferences";
 import { ALL_DISABLED, UNAVAILABLE_HINT, useProviderControls } from "./providerControls";
+import { askNotificationPermission, notificationState } from "./notify";
 import { DEFAULT_PREFERENCES, savePreferences, useUiPreferences, type UiPreferences } from "./uiPreferences";
 
 function KeyForm({ status }: { status: KeyStatus }) {
@@ -149,6 +150,20 @@ const TOGGLES: [keyof Pick<UiPreferences, "thinkingOpen" | "autoScroll" | "codeW
   ["inspectorOpen", "對話設定欄預設展開"],
 ];
 
+// 開啟時才向瀏覽器要通知權限（須在使用者操作內要）；被拒時仍以分頁標題提示（reply-notify 決策 3）。
+function NotifyToggle() {
+  const [preferences, update] = useUiPreferences();
+  const [permission, setPermission] = useState(notificationState);
+  return <>
+    <label className="switch"><input type="checkbox" checked={preferences.notifyDone} onChange={(e) => {
+      const on = e.target.checked;
+      update({ notifyDone: on });
+      if (on) void askNotificationPermission().then(setPermission);
+    }} /><span>背景分頁回覆完成時提示</span></label>
+    {preferences.notifyDone && <p className="muted">{permission === "granted" ? "會顯示系統通知（只寫「回覆已完成」，不含問題或回答）並在分頁標題加註。" : "瀏覽器未允許通知，只在分頁標題加註「（已回覆）」。"}</p>}
+  </>;
+}
+
 function InterfaceSection() {
   const [preferences, update] = useUiPreferences();
   return <section className="panel settings-group" aria-label="介面">
@@ -160,6 +175,7 @@ function InterfaceSection() {
       <label>送出鍵<select value={preferences.sendKey} onChange={(e) => update({ sendKey: e.target.value as UiPreferences["sendKey"] })}>{SEND_KEYS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     </div>
     {TOGGLES.map(([field, label]) => <label className="switch" key={field}><input type="checkbox" checked={preferences[field]} onChange={(e) => update({ [field]: e.target.checked })} /><span>{label}</span></label>)}
+    <NotifyToggle />
     <p className="muted">輸入法選字時按 Enter 不會送出。</p>
     <button type="button" className="secondary" onClick={() => savePreferences(DEFAULT_PREFERENCES)}>還原預設</button>
   </section>;

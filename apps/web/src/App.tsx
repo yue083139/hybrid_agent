@@ -12,6 +12,7 @@ import { submitOnKey, useResolvedTheme, useUiPreferences } from "./uiPreferences
 import { DISABLED_HINT, UNAVAILABLE_HINT, useProviderControls } from "./providerControls";
 import Elapsed from "./Elapsed";
 import ShortcutHelp from "./ShortcutHelp";
+import { notifyReplyDone } from "./notify";
 import { focusComposer, HELP_EVENT, KEYS, useShortcuts } from "./shortcuts";
 import "./App.css";
 
@@ -132,8 +133,10 @@ export default function App() {
       const body = { message: text, target, ...(marks.length ? { marks } : {}), ...(override ? { override } : {}) };
       const result = parseChat(await request("/v1/chat", jsonBody("POST", body)));
       setEntries((previous) => previous.map((entry, i) => i === index ? { ...entry, result } : entry));
+      notifyReplyDone(true);
     } catch (e) {
       setEntries((previous) => previous.map((entry, i) => i === index ? { ...entry, error: errorText(e) } : entry));
+      notifyReplyDone(false);
     } finally { setBusy(false); }
   }
   // 本機處理＝改以分類用的本地模型重送同一則，不帶覆寫；gateway 對本地目標一律本地回答（override-three-choices D4）。

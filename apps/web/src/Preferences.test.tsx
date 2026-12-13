@@ -49,7 +49,7 @@ test("設定頁「介面」區塊八項即時生效並保存", async () => {
   await userEvent.click(section.getByLabelText("對話設定欄預設展開"));
   await userEvent.selectOptions(section.getByLabelText("送出鍵"), "Enter 送出");
   expect(JSON.parse(localStorage.getItem(UI_PREFERENCES_KEY)!)).toEqual({
-    thinkingOpen: true, theme: "light", fontSize: "large", sendKey: "enter", autoScroll: true, codeWrap: false, sidebarOpen: false, inspectorOpen: false,
+    thinkingOpen: true, theme: "light", fontSize: "large", sendKey: "enter", autoScroll: true, codeWrap: false, sidebarOpen: false, inspectorOpen: false, notifyDone: false,
   });
   await userEvent.click(section.getByRole("button", { name: "還原預設" }));
   expect(root().dataset.theme).toBe("light");
