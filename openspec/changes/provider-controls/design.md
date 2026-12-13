@@ -95,7 +95,7 @@ services/gateway/src/hybrid_gateway/egress.py:95:                web_search=True
 | 初值 | `create_app` 建立控制物件時、啟動載入完成前（含 `lifespan` 未執行，如不加 `with` 的 `TestClient`） | 等同不可用態 |
 | 出廠值 | 檔不存在（`FileNotFoundError`），且資料目錄可用 | 三家啟用、`web_search=true`（等同現況，見未決 1） |
 | 正常 | 檔存在、`secure_file` 通過、JSON 嚴格符合上式（鍵集合完全相等、值皆為 `bool`、`version==1`） | 依檔 |
-| 不可用 | 其他一切：讀檔例外、ACL 不合、非 JSON、多鍵或少鍵、型別不符、`version` 不符、`storage_available=False` | 三家一律視為停用、`web_search=false`；雲端入口拒絕 `PROVIDER_CONTROLS_UNAVAILABLE`（503）；GET 回 503；本地照常 |
+| 不可用 | 其他一切：讀檔例外、ACL 不合、非 JSON、多鍵或少鍵、型別不符、`version` 不符、設定目錄未通過啟動檢查（storage-isolation 卡起改看設定組，不再看 `storage_available`） | 三家一律視為停用、`web_search=false`；雲端入口拒絕 `PROVIDER_CONTROLS_UNAVAILABLE`（503）；GET 回 503；本地照常 |
 
 初值寫死為不可用態（三家停用、搜尋關）：只有啟動載入成功才換成檔值或出廠值；不沿用 `create_app` 先填樂觀值、`lifespan` 才載入的先例，避免載入沒跑時停用與損毀全部失效。不可用態下 PUT 仍可執行（全量覆寫），成功即恢復正常；寫入失敗維持不可用。啟動時載入一次，執行中不再讀檔，PUT 成功才換記憶體值（寫檔成功在前）。
 

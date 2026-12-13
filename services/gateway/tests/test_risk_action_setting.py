@@ -198,7 +198,8 @@ def test_patch_write_failure_keeps_old_value(stack, monkeypatch, fault):
 
             monkeypatch.setattr(runtime_settings.os, "replace", broken)
         else:
-            c.app.state.storage_available = False
+            # 模擬另一程序持鎖：lifespan 此時同時拿不到設定組（storage-isolation D1）。
+            c.app.state.settings_available = False
         r = patch(c, "BLOCK")
         assert (r.status_code, r.json()) == (503, {"code": "SETTINGS_UNAVAILABLE"})
         assert current(c) == ("LOCAL", "RUNTIME")
