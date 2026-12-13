@@ -13,6 +13,28 @@ ROOT = Path(__file__).resolve().parents[1]
 PROFILES = ("dev", "gate-pr", "gate-eval")
 
 
+def env_value(key, default, root=ROOT):
+    """與 gateway 同序：環境變數 > 倉庫根目錄 .env > 預設。doctor 跑在系統 Python、未必有 python-dotenv，
+    此處只照 dotenv 的常見寫法解析：`export ` 前綴、引號、未加引號值的「空白＋#」行尾註解；不展開變數。"""
+    if key in os.environ:
+        return os.environ[key]
+    try:
+        lines = (root / ".env").read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return default
+    value = default
+    for line in lines:
+        name, sep, raw = line.strip().removeprefix("export ").partition("=")
+        if not sep or name.strip() != key or name.lstrip().startswith("#"):
+            continue
+        raw = raw.strip()
+        if raw[:1] in {"'", '"'} and raw[:1] in raw[1:]:
+            value = raw[1 : raw.index(raw[0], 1)]
+        else:
+            value = raw.split(" #", 1)[0].split("\t#", 1)[0].strip()
+    return value
+
+
 def check_temp_directory():
     path = None
     try:
@@ -38,7 +60,7 @@ def check_temp_directory():
 
 
 def ollama_status():
-    url = os.environ.get("HYBRID_OLLAMA_BASE_URL", "http://localhost:11434")
+    url = env_value("HYBRID_OLLAMA_BASE_URL", "http://localhost:11434")
     # Only loopback HTTP without credentials is safe to query from this diagnostic.
     from urllib.parse import urlsplit
 
@@ -132,7 +154,7 @@ def check_item(name, profile, *, root=ROOT):
         return (check_temp_directory(), "請確認系統暫存目錄可建立、寫入及清理檔案。")
     if name == "Redis 或 Docker":
         try:
-            port = int(os.environ.get("HYBRID_HISTORY_REDIS_PORT", "16379"))
+            port = int(env_value("HYBRID_HISTORY_REDIS_PORT", "16379", root))
         except ValueError:
             return False, "請設定 1024～65535 的會話 Redis 埠。"
         if not 1024 <= port <= 65535:

@@ -13,7 +13,7 @@
 需求：Python 3.12、[uv](https://docs.astral.sh/uv/)、Node 24（與 CI 一致）、openspec CLI **釘 1.6.0**（`npm i -g @fission-ai/openspec@1.6.0`；版本不同時 `--strict` 判定會漂移，`make doctor` 會檢查）、[Ollama](https://ollama.com/)、GNU make 4.x（3.81 不認 `.SHELLFLAGS`，`pipefail` 會靜默失效）。
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # 舊版複製過的 .env：分類模型那行請註解掉，否則會被當成明示、不再依裝置推薦
 make hooks      # 裝 pre-push 鉤子（拒推 main／dev）
 make doctor     # 唯讀診斷 dev、gate-pr、gate-eval 的前置環境
 uv sync --project services/gateway
