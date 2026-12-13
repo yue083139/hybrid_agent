@@ -10,5 +10,5 @@
 - [x] 3.1 變異實錄：SVG 檔路徑改一字（8.5→9）⇒ 1 failed | 1 passed；字標改回文字 H ⇒ 1 failed | 1 passed
 - [x] 3.2a `vite build` 後 `dist/index.html` 為 `<link rel="icon" type="image/svg+xml" href="/assets/brand-mark-CIABNW9T.svg" />`
 - [ ] 3.2 `make gate-pr` exit 0
-- [ ] 3.3 實作輪對抗通道評審
+- [x] 3.3 實作輪對抗通道評審：CLEARED（0B/0M/0m；次要觀察：`.brand-mark` 舊文字 H 的 font-size／font-weight 已無作用，進 followup）
 - [ ] 3.4 真瀏覽器實看（負責人）
