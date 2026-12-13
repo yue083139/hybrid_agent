@@ -28,7 +28,7 @@ async function interfaceSection() {
 test("未保存偏好時 <html> 屬性等於現況且不寫儲存", () => {
   const spy = vi.spyOn(Storage.prototype, "setItem");
   render(<App />);
-  expect(root().dataset.theme).toBe("dark");
+  expect(root().dataset.theme).toBe("light");
   expect(root().dataset.fontSize).toBe("medium");
   expect(root().dataset.codeWrap).toBe("true");
   expect(spy).not.toHaveBeenCalled();
@@ -52,7 +52,7 @@ test("設定頁「介面」區塊八項即時生效並保存", async () => {
     thinkingOpen: true, theme: "light", fontSize: "large", sendKey: "enter", autoScroll: true, codeWrap: false, sidebarOpen: false, inspectorOpen: false,
   });
   await userEvent.click(section.getByRole("button", { name: "還原預設" }));
-  expect(root().dataset.theme).toBe("dark");
+  expect(root().dataset.theme).toBe("light");
   expect(JSON.parse(localStorage.getItem(UI_PREFERENCES_KEY)!)).toEqual(DEFAULT_PREFERENCES);
 });
 

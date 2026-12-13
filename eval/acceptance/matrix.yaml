@@ -715,3 +715,18 @@ rows:
     守門: apps/web/src/HighlightCard.test.tsx；apps/web/src/themeContrast.test.ts
     狀態: covered
     卡: edge-anchored-layout
+  - id: M-192
+    聲明: 兩主題非風險色一律灰階（三通道差 ≤ 8）、風險徽章與紅黃綠標示保留彩色；兩主題文字對底色 ≥ 4.5:1
+    守門: apps/web/src/themeContrast.test.ts
+    狀態: covered
+    卡: unified-soft-ui
+  - id: M-193
+    聲明: 未存偏好時預設淺色；樣式表無 data-theme 時即為淺色，首格畫面不閃深色
+    守門: apps/web/src/themeContrast.test.ts；apps/web/src/Preferences.test.tsx；apps/web/src/uiPreferences.test.ts
+    狀態: covered
+    卡: unified-soft-ui
+  - id: M-194
+    聲明: 卡片半透明面圓角 20px 不加毛玻璃；毛玻璃只在頂部選單列，品牌併入該列；材質不透明度 ≥ .9 且選單列文字對最壞捲過內容合成底色 ≥ 4.5:1
+    守門: apps/web/src/themeContrast.test.ts
+    狀態: covered
+    卡: unified-soft-ui

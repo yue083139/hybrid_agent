@@ -15,9 +15,10 @@ import "./App.css";
 type Page = "chat" | "settings" | "conversations";
 
 // 進站預設第一頁；頁面識別字 chat 不隨顯示名稱改（workspace-sidebars 決策 8）。
-const PAGES: { id: Page; label: string }[] = [
-  { id: "conversations", label: "會話" },
-  { id: "chat", label: "臨時對話" },
+// 頁標題與說明一起放左上角（unified-soft-ui 決策 5）。
+const PAGES: { id: Page; label: string; hint?: string }[] = [
+  { id: "conversations", label: "會話", hint: "會話加密保存在本機。重開可續聊；最近完整輪次會在每次送出前重新判定。" },
+  { id: "chat", label: "臨時對話", hint: "對話只留在這個分頁，重新整理即清空。" },
   { id: "settings", label: "設定" },
 ];
 
@@ -130,8 +131,10 @@ export default function App() {
   }
   return (
     <div className="app-shell">
-      <header><div className="brand">hybrid_agent <span>本機優先</span></div><p>每則訊息的風險與去向，都看得見。</p></header>
+      <div className="backdrop" aria-hidden="true" />
+      {/* 品牌併入 sticky 玻璃選單列，不另設頁首列（unified-soft-ui 決策 4）。 */}
       <nav className="main-nav" aria-label="主選單">
+        <span className="brand"><span className="brand-mark" aria-hidden="true">H</span><span className="brand-name">hybrid_agent</span><span className="brand-pill">本機優先</span></span>
         {PAGES.map((p) => (
           <button key={p.id} type="button" aria-pressed={page === p.id} onClick={() => { if (p.id !== page && p.id === "chat") { setModels(null); setModelError(""); setCloudModel(""); } setPage(p.id); }}>
             {p.label}
@@ -139,10 +142,9 @@ export default function App() {
         ))}
       </nav>
       <main>
-        <h1>{PAGES.find((p) => p.id === page)!.label}</h1>
+        <div className="page-head"><h1>{PAGES.find((p) => p.id === page)!.label}</h1>{PAGES.find((p) => p.id === page)!.hint && <p className="muted">{PAGES.find((p) => p.id === page)!.hint}</p>}</div>
         {page === "settings" ? <SettingsPage /> : page === "conversations" ? <Conversations /> : <div className="workspace">
           <div className="workspace-body">
-          <p className="muted">對話只留在這個分頁，重新整理即清空。</p>
           <div className="conversation" aria-label="對話紀錄" aria-live="polite">
             {entries.length === 0 && <div className="empty-state"><h2>從一則訊息開始</h2><p>送出後會顯示 gateway 的風險判定與實際路由。</p></div>}
             {entries.map((entry, i) => <article className="panel" key={i} aria-label={`第 ${i + 1} 則訊息`}>
@@ -178,7 +180,7 @@ export default function App() {
           </ConversationInspector>
           <form id="chat-composer" className="composer panel" onSubmit={(e) => { e.preventDefault(); void send(); }}>
             <label htmlFor="message">訊息</label>
-            <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} onKeyDown={(e) => submitOnKey(e, preferences.sendKey)} rows={4} disabled={busy} required placeholder="輸入想詢問的內容…" />
+            <textarea id="message" value={message} onChange={(e) => { setMessage(e.target.value); setDraftMarks([]); }} onKeyDown={(e) => submitOnKey(e, preferences.sendKey)} rows={1} disabled={busy} required placeholder="輸入想詢問的內容…" />
             {marking && message && <div className="mark-preview"><p className="muted">{MARK_HINT}</p><MarkEditor text={message} highlights={[]} spans={[]} marks={draftMarks} onChange={setDraftMarks} /></div>}
             <div className="actions"><span className="muted">{provider !== "ollama" ? "每則訊息先在本機判定風險" : "使用本地模型回答"}</span><button type="button" className="secondary" aria-pressed={marking} disabled={busy || !message} onClick={() => { setMarking((value) => !value); setDraftMarks([]); }}>標記後送出</button><button type="submit" disabled={busy || cloudBlocked || localPending || !message.trim() || !targetModel || !cloudSelectionReady}>{busy ? "處理中…" : "送出訊息"}</button></div>
             <p className="muted target-summary">目前目標：{provider === "ollama" ? `Ollama（本地）・${model}` : `${PROVIDER_NAMES[provider]}・${cloudModel || "尚未選擇模型"}`}</p>

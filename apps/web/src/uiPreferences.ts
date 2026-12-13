@@ -13,9 +13,9 @@ export type UiPreferences = {
   inspectorOpen: boolean;
 };
 
-// 預設值必須等於加入偏好前的畫面與操作（settings-preferences D2）。
+// 預設值等於加入偏好前的畫面與操作（settings-preferences D2），唯主題改淺色（unified-soft-ui 決策 2，與 App.css 無屬性預設同步）。
 export const DEFAULT_PREFERENCES: UiPreferences = Object.freeze({
-  thinkingOpen: false, theme: "dark", fontSize: "medium", sendKey: "ctrl-enter",
+  thinkingOpen: false, theme: "light", fontSize: "medium", sendKey: "ctrl-enter",
   autoScroll: false, codeWrap: true, sidebarOpen: true, inspectorOpen: true,
 });
 
