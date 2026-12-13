@@ -4,6 +4,7 @@
 """
 
 import asyncio
+import bisect
 import json
 from dataclasses import dataclass, field
 
@@ -15,6 +16,8 @@ from hybrid_gateway.risk import Decision, OverrideRejected, apply_override, bloc
 from hybrid_gateway.rules import mask
 
 UNSENT = {"LOCAL", "BLOCK"}
+# 名單與標記字面值的紅色來源；整體判定不再比對它們，MASK_ALL 改依逐列標示整列遮罩。
+LITERAL_SOURCES = {"USER_MARK", "DENY_LIST"}
 
 
 @dataclass
@@ -108,15 +111,37 @@ def projected_allow(row_marks, boundaries):
     ]
 
 
+def aggregate_rules(rules):
+    """整體 JSON 判定用的名單：名單與標記字面值已在逐列判定以同口徑比對，整體再比只會命中 JSON 框架字
+    （`role`、`user`、`content`）造成假高危；放行名單與可用性照舊（context-projection 決策 2）。"""
+    return RuleSet(allow=rules.allow, available=rules.available)
+
+
+def align(span, boundaries):
+    """整體判定的命中投到列內容：與各列內容的交集擴到最近碼位邊界（只會遮得更多），全在框架者丟棄。
+
+    整體判定跑在 JSON 上，正則可能從 `\n` 的 `n` 起算或一路吃到 JSON 結尾；修正前一律拋例外使整則
+    判高危且覆寫重算失敗（context-projection 決策 1）。"""
+    aligned = []
+    for offsets in boundaries:
+        start, end = max(span.start, offsets[0]), min(span.end, offsets[-1])
+        if start >= end:
+            continue
+        start = offsets[bisect.bisect_right(offsets, start) - 1]
+        end = offsets[bisect.bisect_left(offsets, end)]
+        aligned.append(Span(start=start, end=end, type=span.type))
+    return aligned
+
+
 def project(rows, original, boundaries, row_spans, aggregate_spans, reserved=""):
-    """把逐列遮罩投影到 JSON 碼位並與整體合併；投影或結構任一不符即拋例外。"""
+    """把逐列遮罩投影到 JSON 碼位並與整體合併；逐列投影或結構不符即拋例外，整體命中先經 align()。"""
     spans = []
     for (_, text), offsets, items in zip(rows, boundaries, row_spans, strict=True):
         for span in items:
             if not 0 <= span.start < span.end <= len(text):
                 raise ValueError()
             spans.append(Span(start=offsets[span.start], end=offsets[span.end], type=span.type))
-    spans.extend(aggregate_spans)
+    spans.extend(aligned for span in aggregate_spans for aligned in align(span, boundaries))
     merged = []
     boundary_sets = [set(offsets) for offsets in boundaries]
     for span in sorted(spans, key=lambda s: (s.start, -s.end)):
@@ -175,7 +200,11 @@ async def prepare_context(
             current = decisions[-1].result.spans
             highlights = list(decisions[-1].result.highlights)
             aggregate = await classify(
-                original, client, action, rules=context_rules, marks=projected_allow(row_marks, boundaries)
+                original,
+                client,
+                action,
+                rules=aggregate_rules(context_rules),
+                marks=projected_allow(row_marks, boundaries),
             )
         all_decisions = [*decisions, aggregate]
         severity = {"SAFE": 0, "SENSITIVE": 1, "HIGH_RISK": 2}
@@ -259,6 +288,14 @@ def override_context(
                 if not hit:
                     raise ValueError()
                 whole |= hit
+            # 整體判定不再套名單與標記字面值（aggregate_rules）；原本由整體紅色標示帶出的整列遮罩，
+            # 改由逐列的名單／標記紅色標示帶出，MASK_ALL 不得比修正前少遮
+            # （context-projection 決策 2，紅隊 M-1）。
+            whole |= {
+                i
+                for i, decision in enumerate(first_pass.decisions)
+                if any(h.kind == "BLOCK" and h.source in LITERAL_SOURCES for h in decision.result.highlights)
+            }
         row_spans = []
         for i in keep:
             text = first_pass.rows[i][1]
@@ -267,7 +304,9 @@ def override_context(
                 ranges.append((0, len(text)))
             exposure = prepare_exposure(text, context_rules, first_pass.row_marks[i])
             row_spans.append(exposure.override_spans(mode, ranges))
-        aggregate = prepare_exposure(original, context_rules, projected_allow(row_marks, boundaries))
+        aggregate = prepare_exposure(
+            original, aggregate_rules(context_rules), projected_allow(row_marks, boundaries)
+        )
         merged, masked, mapping = project(
             rows, original, boundaries, row_spans, aggregate.override_spans(mode), reserved
         )
