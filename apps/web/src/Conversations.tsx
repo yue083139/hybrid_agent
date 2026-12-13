@@ -89,10 +89,11 @@ export default function Conversations(){
   if(!text.trim()||Array.from(text).length>11000||(!pending&&selectedTarget.provider!=='ollama'&&!options?.some(item=>item.id===selectedTarget.model)))return;
   if(fresh||review)delete retries.current[cid];
   // 依標記重送與覆寫一律用新請求識別碼；覆寫不得沿用被擋那輪的冪等鍵。
+  // 一般送出也不得沿用帶覆寫的失敗請求：覆寫只對那次明確確認有效，同文重送要重新判定（edit-question 評審 M-1）。
   // 重試送的是失敗那輪原文，標記也必須是那輪自己的；草稿標記的碼位是照草稿算的，錯位套上會把原文的個資誤放行（評審 B-1）。
   const drafted=fresh?failed?.marks??[]:!review&&!pending&&marking[cid]?draftMarks[cid]??[]:[];
   const extra=review?{...(review.marks.length?{marks:review.marks}:{}),...(review.override?{override:review.override}:{})}:drafted.length?{marks:drafted}:{};
-  const old=retries.current[cid];const operation=pending?{request_id:pending.request_id,message:text,target:selectedTarget,...(pending.marks.length?{marks:pending.marks}:{})}:review?{request_id:crypto.randomUUID(),message:text,target:selectedTarget,...extra}:old&&old.message===text&&JSON.stringify(old.target)===JSON.stringify(selectedTarget)&&JSON.stringify(old.marks??[])===JSON.stringify(drafted)?old:{request_id:crypto.randomUUID(),message:text,target:selectedTarget,...extra};
+  const old=retries.current[cid];const operation=pending?{request_id:pending.request_id,message:text,target:selectedTarget,...(pending.marks.length?{marks:pending.marks}:{})}:review?{request_id:crypto.randomUUID(),message:text,target:selectedTarget,...extra}:old&&!old.override&&old.message===text&&JSON.stringify(old.target)===JSON.stringify(selectedTarget)&&JSON.stringify(old.marks??[])===JSON.stringify(drafted)?old:{request_id:crypto.randomUUID(),message:text,target:selectedTarget,...extra};
   retries.current[cid]=operation;inflight.current.add(cid);setBusy(previous=>({...previous,[cid]:true}));setErrors(previous=>({...previous,[cid]:''}));
   // 已存檔後的重新載入失敗不算本輪失敗，提示只發一次（reply-notify 評審 m-1）。
   let saved=false;
@@ -130,6 +131,8 @@ export default function Conversations(){
  ]);
  // 窄螢幕會話欄是覆蓋式，選完即收起，否則蓋住剛選的會話（chat-shortcuts 決策 4）。
  const pick=(cid:string)=>{setSelected(cid);setRename(false);setDeleting(false);if(typeof window.matchMedia==='function'&&window.matchMedia('(max-width: 700px)').matches)setOpen(false);};
+ // 放回輸入框一律清掉草稿標記並結束標記模式（同 chat-ergonomics 評審 B-1：舊碼位錯套會誤放行）。
+ const putBack=(cid:string,text:string)=>{setDrafts(previous=>({...previous,[cid]:text}));setDraftMarks(previous=>({...previous,[cid]:[]}));setMarking(previous=>({...previous,[cid]:false}));setTimeout(focusComposer,0);};
  const selectionReady=target&&(target.provider==='ollama'?Boolean(target.model):Boolean(options?.some(item=>item.id===target.model)));
  const draft=drafts[selected]??'';const draftLength=Array.from(draft).length;
  // 送出鈕不可用時以可見文字說明原因（chat-ergonomics 決策 5）；順序＝使用者最先要處理的事。
@@ -167,7 +170,7 @@ export default function Conversations(){
      {deleting&&<div role="dialog" aria-modal="true" aria-label="刪除會話確認" className="panel" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();setDeleting(false);}}}><p>刪除後不能續聊此會話。受管冷備份可能保留至下一次成功清理；已送出的生成不能撤回。</p><button type="button" onClick={()=>void remove()}>確認刪除</button><button type="button" autoFocus onClick={()=>setDeleting(false)}>取消刪除</button></div>}
      <div className="conversation" aria-label="持久會話紀錄" aria-live="polite">
       {current.turns.map((turn,index)=><article className="panel" key={turn.request_id}>
-       {turn.result?<ChatResult message={turn.message} result={turn.result} review={index===current.turns.length-1&&turn.status==='completed'&&!current.pending_request_id?{judgedMarks:turn.marks,disabled:busy[selected]||!selectionReady,cloudBlocked:targetBlocked?DISABLED_HINT:undefined,unsentTurns:current.turns.slice(0,-1).filter(t=>t.status==='completed'&&(t.result?.route==='LOCAL'||t.result?.route==='BLOCK')).length,onResend:(marks,override)=>send(false,false,{message:turn.message,marks,override}),onLocal:()=>processLocally(turn.message,turn.marks)}:undefined} history={turn.status==='completed'&&!current.pending_request_id&&!(index===current.turns.length-1)?{marks:turn.revised_marks??turn.marks,onChange:marks=>void updateMarks(turn.request_id,marks)}:undefined}/>:<><p className="message">{turn.message}</p><p>{turn.status==='pending'?'正在處理，結果尚未確認保存。':turn.status==='unknown'?'生成結果未知，不會自動再送出。':'此輪未完成，未納入後續上下文。'}</p></>}
+       {turn.result?<ChatResult message={turn.message} result={turn.result} review={index===current.turns.length-1&&turn.status==='completed'&&!current.pending_request_id?{judgedMarks:turn.marks,disabled:busy[selected]||!selectionReady,cloudBlocked:targetBlocked?DISABLED_HINT:undefined,unsentTurns:current.turns.slice(0,-1).filter(t=>t.status==='completed'&&(t.result?.route==='LOCAL'||t.result?.route==='BLOCK')).length,onResend:(marks,override)=>send(false,false,{message:turn.message,marks,override}),onLocal:()=>processLocally(turn.message,turn.marks)}:undefined} history={turn.status==='completed'&&!current.pending_request_id&&!(index===current.turns.length-1)?{marks:turn.revised_marks??turn.marks,onChange:marks=>void updateMarks(turn.request_id,marks)}:undefined} edit={turn.status==='completed'?{replacesDraft:draft.trim()!==''&&draft!==turn.message,onEdit:()=>putBack(selected,turn.message)}:undefined}/>:<><p className="message">{turn.message}</p><p>{turn.status==='pending'?'正在處理，結果尚未確認保存。':turn.status==='unknown'?'生成結果未知，不會自動再送出。':'此輪未完成，未納入後續上下文。'}</p></>}
        {turn.context&&<p className="muted">本輪納入 {turn.context.included_turns} 輪；省略 {turn.context.omitted_turns} 個較舊輪次。</p>}
       </article>)}
      </div>
