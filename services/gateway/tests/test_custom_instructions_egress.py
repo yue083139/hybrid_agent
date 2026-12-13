@@ -19,6 +19,8 @@ from instructions_helpers import (
 )
 from test_block_review import digest
 
+from hybrid_gateway import egress
+
 SAFE_TEXT = "合成指示：回答一律使用繁體中文，語氣簡潔，先給結論再說明理由。"
 MARKER = "合成指示"
 SECRET_PROJECT = "我在合成公司藍鯨科技上班，負責未公開的產品路線圖規劃。"
@@ -309,14 +311,25 @@ def test_local_answer_gets_safe_instruction(tmp_path, monkeypatch):
     assert result["route"] == "LOCAL" and result["instructions_status"] == "APPLIED" and cloud.calls == []
 
 
-def test_local_answer_withholds_high_risk_instruction(tmp_path, monkeypatch):
+def language_system(client, value):
+    """answer-language D9：system 只可能是空或該偏好的固定句，指示文字一律不在其中。"""
+    if value != "NONE":
+        r = client.put("/v1/answer-language", json={"language": value}, headers=ORIGIN)
+        assert r.status_code == 200, r.text
+    return egress.LANGUAGE_LINES[value]
+
+
+@pytest.mark.parametrize("language", ["NONE", "ZH_HANT"])
+def test_local_answer_withholds_high_risk_instruction(tmp_path, monkeypatch, language):
     client, fake, cloud, _ = build(tmp_path, monkeypatch)
     with client:
+        line = language_system(client, language)
         put_instructions(client, SECRET_PROJECT)
         result = chat(client, SAFE_MESSAGE, target=LOCAL)
     body = fake.local_bodies()[-1]
-    assert all(m["role"] != "system" for m in body["messages"])
-    assert CODE_WORD not in str(body) and result["answer"].endswith(NO_SYSTEM)
+    systems = [m["content"] for m in body["messages"] if m["role"] == "system"]
+    assert systems == ([line] if line else [])
+    assert CODE_WORD not in str(body) and result["answer"].endswith(line or NO_SYSTEM)
     assert result["instructions_status"] == "WITHHELD" and cloud.calls == []
 
 
@@ -331,10 +344,12 @@ def test_local_sensitive_instruction_masked_and_restored(tmp_path, monkeypatch):
     assert result["instructions_status"] == "APPLIED_MASKED" and result["answer"].endswith(instruction)
 
 
-def test_local_then_cloud_context_has_no_instruction(tmp_path, monkeypatch):
+@pytest.mark.parametrize("language", ["NONE", "ZH_HANT"])
+def test_local_then_cloud_context_has_no_instruction(tmp_path, monkeypatch, language):
     # 假 Ollama 回聲 system：若 D7 退回「本機附原文」，第一輪回答會含機密詞並進入第二輪上下文。
     client, _, cloud, _ = build(tmp_path, monkeypatch)
     with client:
+        line = language_system(client, language)
         put_instructions(client, SECRET_PROJECT)
         cid = new_conversation(client, LOCAL)
         first = converse(client, cid, SAFE_MESSAGE, target=LOCAL)
@@ -346,7 +361,7 @@ def test_local_then_cloud_context_has_no_instruction(tmp_path, monkeypatch):
         assert patched.status_code == 200, patched.text
         second = converse(client, cid, "再補充一點細節。")
     assert second["route"] == "CLOUD" and len(cloud.calls) == 1
-    assert cloud.calls[0]["system"] is None and CODE_WORD not in cloud.serialized()
+    assert cloud.calls[0]["system"] == line and CODE_WORD not in cloud.serialized()
 
 
 def test_status_none_when_local_unavailable(tmp_path, monkeypatch):

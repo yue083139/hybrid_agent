@@ -40,6 +40,7 @@ class KeyMediaGuard:
             or (scope["method"] == "PATCH" and scope["path"] == "/v1/settings")
             or (scope["method"] == "PUT" and scope["path"] == "/v1/custom-instructions")
             or (scope["method"] == "PUT" and scope["path"] == "/v1/device-fit")
+            or (scope["method"] == "PUT" and scope["path"] == "/v1/answer-language")
         ):
             values = [
                 v.split(b";", 1)[0].strip().lower()

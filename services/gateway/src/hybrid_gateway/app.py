@@ -10,6 +10,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from hybrid_gateway import __version__
+from hybrid_gateway.answer_language import AnswerLanguageSetting
+from hybrid_gateway.api.answer_language import router as answer_language_router
 from hybrid_gateway.api.conversations import HistoryGuard, store_for_app
 from hybrid_gateway.api.conversations import router as conversations_router
 from hybrid_gateway.api.data_controls import router as data_controls_router
@@ -94,6 +96,7 @@ def create_app(
             settings_folder = None
         app.state.risk_action.load(settings_folder)
         app.state.provider_controls.load(settings_folder)
+        app.state.answer_language.load(settings_folder)
         app.state.device_fit.load(settings_folder)
         if app.state.vault is None and app.state.storage_available:
             try:
@@ -134,6 +137,7 @@ def create_app(
     app.state.settings = settings
     app.state.risk_action = RiskActionSetting(settings)
     app.state.provider_controls = ProviderControls()
+    app.state.answer_language = AnswerLanguageSetting()
     # 非安全設定，只供下次 make dev 推薦讀取；判定與路由不得讀（device-fit-classifier D6）。
     app.state.device_fit = DeviceFitSetting()
     app.state.instructions_cache = VerdictCache()
@@ -150,6 +154,7 @@ def create_app(
     app.include_router(keys_router)
     app.include_router(rules_router)
     app.include_router(settings_router)
+    app.include_router(answer_language_router)
     app.include_router(provider_controls_router)
     app.include_router(device_fit_router)
     app.include_router(local_models_router)
@@ -269,6 +274,7 @@ def create_app(
                 vault=app.state.vault,
                 controls=app.state.provider_controls,
                 instructions=attachment,
+                language=app.state.answer_language.current(),
             )
         except DispatchFailure as e:
             # 與覆寫稽核行共用請求 id：覆寫後遇停用時，稽核記下實際的拒絕結果。

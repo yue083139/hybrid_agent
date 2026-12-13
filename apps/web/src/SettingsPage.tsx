@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { errorText, jsonBody, parseConnection, parseDeviceFit, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type DeviceFit, type KeyStatus, type ProviderControls, type Rule, type Settings } from "./api";
+import { ANSWER_LANGUAGES, errorText, jsonBody, parseAnswerLanguage, parseConnection, parseDeviceFit, parseKey, parseKeys, parseRule, parseRules, parseSettings, PROVIDERS, PROVIDER_NAMES, request, RULE_LISTS, type AnswerLanguage, type AnswerLanguageValue, type DeviceFit, type KeyStatus, type ProviderControls, type Rule, type Settings } from "./api";
 import CustomInstructionsSection from "./CustomInstructions";
 import DataControls from "./DataControls";
 import { LIST_NAMES } from "./HighlightCard";
@@ -250,6 +250,40 @@ function LocalModelSection({ settings }: { settings: Settings | null }) {
   </section>;
 }
 
+const ANSWER_LANGUAGE_NAMES: Record<AnswerLanguageValue, string> = { NONE: "不指定", ZH_HANT: "繁體中文", ZH_HANS: "簡體中文", EN: "英文" };
+
+// answer-language D8：選了即寫入；畫面以伺服器回應為準，失敗時回到伺服器值。固定句只在 gateway，介面只送列舉。
+function AnswerLanguageSection() {
+  const [server, setServer] = useState<AnswerLanguage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void request("/v1/answer-language").then(parseAnswerLanguage).then((value) => { if (active) setServer(value); }).catch((e: unknown) => { if (active) setError(errorText(e)); });
+    return () => { active = false; };
+  }, []);
+  async function choose(language: AnswerLanguageValue) {
+    if (busy || !server || language === server.language) return;
+    setBusy(true); setMessage(""); setError("");
+    try { setServer(parseAnswerLanguage(await request("/v1/answer-language", jsonBody("PUT", { language })))); setMessage("已儲存回答語言"); }
+    catch (e) { setError(errorText(e)); }
+    finally { setBusy(false); }
+  }
+  return <section className="panel settings-group" aria-label="回答語言">
+    <h2>回答語言</h2>
+    <p className="muted">選定後，每次提問都會附上一句固定的語言偏好給模型（雲端與本機皆同）；專業術語與名詞可保留原文。</p>
+    {!server && !error && <p role="status">正在讀取回答語言…</p>}
+    {server && <fieldset disabled={busy}>
+      <legend>偏好回答語言</legend>
+      <div className="segmented" role="radiogroup" aria-label="偏好回答語言">{ANSWER_LANGUAGES.map((value) => <label key={value}><input type="radio" name="answer-language" value={value} checked={server.language === value} onChange={() => void choose(value)} /><span>{ANSWER_LANGUAGE_NAMES[value]}</span></label>)}</div>
+      {server.source === "FALLBACK" && !error && <p className="muted">設定檔無法讀取，暫以「不指定」處理；重新選擇即可恢復。</p>}
+    </fieldset>}
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}
+
 // workspace-sidebars 決策 1：左側分類欄＋右側單一分類；非目前分類以 hidden 保留掛載，未儲存輸入不丟。
 const SETTINGS_CATEGORIES = [["risk", "風險與出境"], ["model", "模型"], ["cloud", "雲端"], ["interface", "介面"], ["data", "資料"]] as const;
 type SettingsCategory = typeof SETTINGS_CATEGORIES[number][0];
@@ -288,6 +322,7 @@ export default function SettingsPage() {
     </div>
     <div hidden={category !== "model"}>
     <LocalModelSection settings={settings} />
+    <AnswerLanguageSection />
     <CustomInstructionsSection />
     </div>
     <div hidden={category !== "cloud"}>
