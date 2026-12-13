@@ -820,6 +820,11 @@ rows:
     守門: apps/web/src/LocalModels.test.tsx
     狀態: covered
     卡: local-model-picker
+  - id: M-215
+    聲明: 本機模型選單旁有「探索其他模型」連結，固定開 https://ollama.com/search 新分頁、rel 含 noopener noreferrer nofollow，說明下載方式與清單篩選
+    守門: apps/web/src/LocalModelExplore.test.tsx
+    狀態: covered
+    卡: ollama-explore-link
   - id: M-220
     聲明: 金鑰庫遷移未完成或備份目錄不可用時，高危處置仍取設定檔所存值且設定可寫；金鑰庫與會話照舊停用、雲端零出境
     守門: services/gateway/tests/test_storage_isolation.py
