@@ -12,3 +12,9 @@
 - [ ] 3.2 `make gate-pr` exit 0
 - [x] 3.3 實作輪對抗通道評審：CLEARED（0B/0M/0m；次要觀察：`.brand-mark` 舊文字 H 的 font-size／font-weight 已無作用，進 followup）
 - [ ] 3.4 真瀏覽器實看（負責人）
+
+## 4. v0.3 改字形（負責人 2026-12-13 選 B）
+- [x] 4.1 `BrandMark.test.tsx` 釘住新路徑（改前 1 failed | 2 passed）
+- [x] 4.2 `BrandMark.tsx`、`assets/brand-mark.svg` 換路徑；提案決策 1 改稿
+- [ ] 4.3 架構（提案）＋對抗（實作）評審
+- [ ] 4.4 `make gate-pr` exit 0
