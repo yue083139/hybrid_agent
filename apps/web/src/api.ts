@@ -65,6 +65,10 @@ export interface ProviderModels { provider: CloudProvider; models: ProviderModel
 export const DEVICE_FIT_SOURCES = ["DEFAULT", "RUNTIME", "FALLBACK"] as const;
 export interface LocalModel { id: string; parameter_size: string | null }
 export interface DeviceFit { vram_budget_ratio: number; source: typeof DEVICE_FIT_SOURCES[number] }
+// answer-language：欄位照 contracts/openapi.yaml AnswerLanguage；只有列舉，固定句不經 API。
+export const ANSWER_LANGUAGES = ["NONE", "ZH_HANT", "ZH_HANS", "EN"] as const;
+export type AnswerLanguageValue = typeof ANSWER_LANGUAGES[number];
+export interface AnswerLanguage { language: AnswerLanguageValue; source: typeof DEVICE_FIT_SOURCES[number] }
 // provider-controls：欄位照 contracts/openapi.yaml ProviderControls。
 export interface ProviderControls { web_search: boolean; providers: Record<CloudProvider, boolean> }
 
@@ -243,6 +247,12 @@ export function parseDeviceFit(value: unknown): DeviceFit {
   const steps = Math.round(ratio * 20);
   if (Math.abs(ratio * 20 - steps) > 1e-9 || steps < 2 || steps > 18) throw invalid();
   return { vram_budget_ratio: steps / 20, source: member(v.source, DEVICE_FIT_SOURCES) };
+}
+
+export function parseAnswerLanguage(value: unknown): AnswerLanguage {
+  const v = object(value);
+  if (Object.keys(v).sort().join() !== "language,source") throw invalid();
+  return { language: member(v.language, ANSWER_LANGUAGES), source: member(v.source, DEVICE_FIT_SOURCES) };
 }
 
 // local-model-picker D1：只呈現 gateway 篩過的清單；此處只驗形狀，不做任何篩選。

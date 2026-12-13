@@ -1,0 +1,26 @@
+# answer-language 真棧實錄（tasks 3.2）
+# 指令：uv run --project services/gateway python probes/answer_language_live.py
+# 環境：Ollama 0.40.22、qwen3:4b、真 gateway 進程內（TestClient）、/v1/chat target=ollama；題目＝繁中「請用三句話說明什麼是雜湊表。」
+# 只記統計，不存回答原文。
+
+## 第 1 輪（e76dd2d）
+NONE: route=LOCAL 字數=189 CJK占比=73% 簡體特徵字=0 繁體特徵字=19
+ZH_HANT: route=LOCAL 字數=112 CJK占比=84% 簡體特徵字=0 繁體特徵字=15
+ZH_HANS: route=LOCAL 字數=89 CJK占比=87% 簡體特徵字=12 繁體特徵字=0
+EN: route=LOCAL 字數=417 CJK占比=0% 簡體特徵字=0 繁體特徵字=0
+
+## 第 2 輪（同版，探針初稿）
+NONE: route=LOCAL 字數=85 CJK占比=86% 簡體特徵字=0 繁體特徵字=10
+ZH_HANT: route=LOCAL 字數=104 CJK占比=88% 簡體特徵字=0 繁體特徵字=11
+ZH_HANS: route=LOCAL 字數=111 CJK占比=88% 簡體特徵字=0 繁體特徵字=16
+EN: route=LOCAL 字數=395 CJK占比=0% 簡體特徵字=0 繁體特徵字=0
+
+## 第 3 輪（入庫版 probes/answer_language_live.py）
+NONE: route=LOCAL 字數=115 CJK占比=84% 簡體特徵字=0 繁體特徵字=14
+ZH_HANT: route=LOCAL 字數=93 CJK占比=87% 簡體特徵字=0 繁體特徵字=15
+ZH_HANS: route=LOCAL 字數=122 CJK占比=89% 簡體特徵字=18 繁體特徵字=0
+EN: route=LOCAL 字數=525 CJK占比=0% 簡體特徵字=0 繁體特徵字=0
+
+## 判讀
+- ZH_HANT 3/3 繁中、EN 3/3 英文；ZH_HANS 對繁中提問 2/3 改用簡體——與提案探針（2026-12-13-answer-language-probe.txt「ZH_HANS 簡寫 繁中題 1/2」）一致，屬 4B 本機模型遵循度上限，非附帶失敗（system 首則已由 M-217 單元測試斷言）。
+- 「遮罩訊息＋EN」需真雲端，本卡不呼叫真雲端；占位符還原由 test_masked_message_with_language_line_restores（假轉接器回聲）覆蓋，真雲端實錄未跑。

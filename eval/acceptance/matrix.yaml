@@ -830,6 +830,26 @@ rows:
     守門: apps/web/src/LocalModels.test.tsx
     狀態: covered
     卡: local-model-picker
+  - id: M-216
+    聲明: 偏好回答語言以封閉列舉存於設定檔；不存在＝DEFAULT、不合法＝FALLBACK 取 NONE、寫入失敗生效值不變
+    守門: 計畫新增（見 answer-language tasks 1.1）
+    狀態: uncovered
+    卡: answer-language
+  - id: M-217
+    聲明: 回答時固定語言句以系統提示附帶於雲端三家與本機，排在自訂指示前；NONE 且無指示時不帶系統提示
+    守門: 計畫新增（見 answer-language tasks 1.2）
+    狀態: uncovered
+    卡: answer-language
+  - id: M-218
+    聲明: 固定語言句不改路由：判定器故障時雲端零呼叫、改由本機回答時照附語言句，BLOCK 零呼叫；不進判定與分類請求；扣下的指示不出現；日誌不含句子
+    守門: 計畫新增（見 answer-language tasks 1.3）
+    狀態: uncovered
+    卡: answer-language
+  - id: M-219
+    聲明: 設定頁偏好回答語言單選只送列舉、失敗保留原選擇；契約新增 /v1/answer-language
+    守門: 計畫新增（見 answer-language tasks 1.4）
+    狀態: uncovered
+    卡: answer-language
   - id: M-215
     聲明: 本機模型選單旁有「探索其他模型」連結，固定開 https://ollama.com/search 新分頁、rel 含 noopener noreferrer nofollow，說明下載方式與清單篩選
     守門: apps/web/src/LocalModelExplore.test.tsx

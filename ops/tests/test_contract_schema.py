@@ -648,3 +648,38 @@ def test_local_models_paths_present():
     assert set(item) == {"get"}
     assert set(item["get"]["responses"]) == {"200", "403", "503"}
     assert item["get"]["responses"]["200"]["headers"]["Cache-Control"]["schema"]["const"] == "no-store"
+
+
+# answer-language（v0.12.0）：只回列舉，句子本身不經 API 揭露；沒有環境變數鎖，故 source 無 ENV。
+@pytest.mark.parametrize(
+    ("schema", "instance", "ok"),
+    [
+        *[
+            ("AnswerLanguage", {"language": v, "source": "RUNTIME"}, True)
+            for v in ("NONE", "ZH_HANT", "ZH_HANS", "EN")
+        ],
+        ("AnswerLanguage", {"language": "NONE", "source": "DEFAULT"}, True),
+        ("AnswerLanguage", {"language": "NONE", "source": "FALLBACK"}, True),
+        ("AnswerLanguage", {"language": "EN", "source": "ENV"}, False),
+        ("AnswerLanguage", {"language": "FR", "source": "RUNTIME"}, False),
+        ("AnswerLanguage", {"language": "en", "source": "RUNTIME"}, False),
+        ("AnswerLanguage", {"language": "EN"}, False),
+        ("AnswerLanguage", {"language": "EN", "source": "RUNTIME", "line": "Answer in English."}, False),
+        ("AnswerLanguageWrite", {"language": "ZH_HANT"}, True),
+        ("AnswerLanguageWrite", {"language": None}, False),
+        ("AnswerLanguageWrite", {}, False),
+        ("AnswerLanguageWrite", {"language": "EN", "source": "RUNTIME"}, False),
+        ("ErrorBody", {"code": "SETTINGS_UNAVAILABLE"}, True),
+    ],
+)
+def test_answer_language_contract(schema, instance, ok):
+    assert valid(schema, instance) is ok
+
+
+def test_answer_language_paths_present():
+    assert tuple(int(x) for x in DOC["info"]["version"].split(".")) >= (0, 12, 0)
+    item = DOC["paths"]["/v1/answer-language"]
+    assert set(item) == {"get", "put"}
+    assert set(item["get"]["responses"]) == {"200", "403"}
+    assert set(item["put"]["responses"]) == {"200", "403", "415", "422", "503"}
+    assert item["get"]["responses"]["200"]["headers"]["Cache-Control"]["schema"]["const"] == "no-store"

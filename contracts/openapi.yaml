@@ -1,3 +1,4 @@
+# answer-language：新增 /v1/answer-language（GET／PUT）、AnswerLanguage／AnswerLanguageWrite schema（v0.12.0），負責人 2026-12-13 於對話中選「批准」。
 # local-model-picker：新增 /v1/local-models（GET）、LocalModels／LocalModel schema、ErrorBody 加 LOCAL_MODELS_UNAVAILABLE（v0.11.0），負責人 2026-12-11 原話『批准』。
 # device-fit-classifier：新增 /v1/device-fit（GET／PUT）、DeviceFit／DeviceFitUpdate schema（v0.10.0），負責人 2026-12-09 原話『契約批准，上限照你傾向的做』；vram_budget_ratio 步距改以 description 表達、不用 multipleOf，負責人 2026-12-09 原話『契約照你建議改』。
 # custom-instructions：新增 /v1/custom-instructions（GET／PUT／DELETE）、CustomInstructions／CustomInstructionsWrite／InstructionsVerdict／InstructionsStatus schema、ChatResponse 選填 instructions_status 與 BLOCK ⇒ NONE 不變量、ErrorBody 加 INSTRUCTIONS_NOT_SET（v0.9.0）；升版備份不經任何 HTTP 端點揭露（協調者裁），負責人 2026-12-09 原話「一次全部做完 全部批准」。
@@ -37,7 +38,7 @@
 openapi: 3.1.0
 info:
   title: hybrid_agent gateway
-  version: 0.11.0
+  version: 0.12.0
   description: 本地／雲端混合 AI Agent 中介層。所有 /v1/* 只收本機同源請求（risk-gate-mvp D11）。
 servers:
   - url: http://127.0.0.1:8000
@@ -266,6 +267,28 @@ paths:
         "200":
           description: 已耐久保存的設定
           content: { application/json: { schema: { $ref: "#/components/schemas/DeviceFit" } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+        "415": { description: Content-Type 不是 application/json（UNSUPPORTED_MEDIA_TYPE）, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+        "422": { description: 本體不合法（不回顯輸入與未知鍵名） }
+        "503": { description: 設定無法寫入（SETTINGS_UNAVAILABLE），生效值不變, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
+  /v1/answer-language:
+    get:
+      summary: 偏好回答語言；gateway 依列舉附帶固定系統提示句，句子不經 API 揭露
+      responses:
+        "200":
+          description: 生效值與來源
+          headers: { Cache-Control: { schema: { type: string, const: no-store } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/AnswerLanguage" } } }
+        "403": { $ref: "#/components/responses/OriginRejected" }
+    put:
+      summary: 全量覆寫；只收本機同源 application/json，寫入耐久後才回成功
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AnswerLanguageWrite" } } }
+      responses:
+        "200":
+          description: 已耐久保存的設定
+          content: { application/json: { schema: { $ref: "#/components/schemas/AnswerLanguage" } } }
         "403": { $ref: "#/components/responses/OriginRejected" }
         "415": { description: Content-Type 不是 application/json（UNSUPPORTED_MEDIA_TYPE）, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorBody" } } } }
         "422": { description: 本體不合法（不回顯輸入與未知鍵名） }
@@ -1519,6 +1542,19 @@ components:
             openai: { type: boolean }
             gemini: { type: boolean }
             anthropic: { type: boolean }
+    AnswerLanguage:
+      type: object
+      additionalProperties: false
+      required: [language, source]
+      properties:
+        language: { type: string, enum: [NONE, ZH_HANT, ZH_HANS, EN] }
+        source: { type: string, enum: [DEFAULT, RUNTIME, FALLBACK], description: DEFAULT＝未曾設定；RUNTIME＝設定頁寫入；FALLBACK＝設定檔讀不出或不合法，暫以 NONE 生效 }
+    AnswerLanguageWrite:
+      type: object
+      additionalProperties: false
+      required: [language]
+      properties:
+        language: { type: string, enum: [NONE, ZH_HANT, ZH_HANS, EN] }
     DeviceFit:
       type: object
       additionalProperties: false

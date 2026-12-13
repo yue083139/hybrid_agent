@@ -19,6 +19,8 @@ function stub(initial: object, patchReply?: Response) {
     if (url === "/v1/custom-instructions") return response({ code: "INSTRUCTIONS_NOT_SET" }, 404);
     // device-fit-classifier 本機模型區；給合法回應，避免額外警示干擾本檔斷言。
     if (url === "/v1/device-fit") return response({ vram_budget_ratio: 0.4, source: "DEFAULT" });
+    // answer-language 回答語言區；給合法回應，避免額外警示干擾本檔斷言。
+    if (url === "/v1/answer-language") return response({ language: "NONE", source: "DEFAULT" });
     if (url === "/v1/conversations/retention") return response({ retention_days: null, revision: 0, last_sweep: { status: "never", at: null, deleted: 0, compacted: false } });
     return response(keys);
   });
@@ -189,13 +191,13 @@ test("parseDeviceFit 嚴格驗證", () => {
 // workspace-sidebars 決策 1（M-180）：左側五類分類欄，一次只顯示一類；非目前分類以 hidden 保留掛載。
 const LAYOUT: [string, string[]][] = [
   ["風險與出境", ["風險處置", "出境名單"]],
-  ["模型", ["本機模型", "自訂指示"]],
+  ["模型", ["本機模型", "回答語言", "自訂指示"]],
   ["雲端", ["雲端供應商", "供應商金鑰"]],
   ["介面", ["介面", "顯示"]],
   ["資料", ["資料控制"]],
 ];
 
-test("五類分類欄預設第一類，切換後只顯示該類，九個既有區塊各屬一類（M-180）", async () => {
+test("五類分類欄預設第一類，切換後只顯示該類，十個既有區塊各屬一類（M-180）", async () => {
   stub(settings("LOCAL", "DEFAULT"));
   const { container } = render(<SettingsPage />);
   const nav = screen.getByRole("navigation", { name: "設定分類" });
@@ -207,10 +209,10 @@ test("五類分類欄預設第一類，切換後只顯示該類，九個既有�
     expect(within(nav).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(regions);
   }
-  // 所有分類加總恰為 9 個頂層區塊、無重複，且每個都包在分組面板內。
+  // 所有分類加總恰為 10 個頂層區塊（answer-language 加回答語言）、無重複，且每個都包在分組面板內。
   const all = [...container.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
-  expect(all).toHaveLength(9);
-  expect(new Set(all).size).toBe(9);
+  expect(all).toHaveLength(10);
+  expect(new Set(all).size).toBe(10);
   expect([...all].sort()).toEqual(LAYOUT.flatMap(([, regions]) => regions).sort());
   for (const section of container.querySelectorAll("section[aria-label]")) expect(section).toHaveClass("settings-group");
 });

@@ -1,0 +1,17 @@
+# answer-language 變異實錄（tasks 3.1）：每條改一處、跑相關測試、還原；全部須紅
+# 基準 e76dd2d：gateway tests/test_answer_language.py＋test_custom_instructions_egress.py 90 passed；web AnswerLanguage.test.tsx 5 passed
+
+## M1 dispatch 不帶語言句
+22 failed, 68 passed in 45.56s
+## M2 語言句併入使用者訊息
+6 failed, 84 passed in 48.75s
+## M3 FALLBACK 改回 DEFAULT
+9 failed, 81 passed in 40.94s
+## M4 只有 /v1/chat 呼叫點傳語言
+9 failed, 81 passed in 44.54s
+## M5 KeyMediaGuard 漏掉 PUT /v1/answer-language
+2 failed, 88 passed in 40.64s
+## M6 介面失敗時不回伺服器值（樂觀更新）
+      Tests  1 failed | 4 passed (5)
+## M7 介面送出多帶欄位
+      Tests  1 failed | 4 passed (5)

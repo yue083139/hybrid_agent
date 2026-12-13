@@ -195,6 +195,7 @@ async def chat(conversation_id: UUIDText, body: ConversationChat, request: Reque
                         vault=request.app.state.vault,
                         controls=request.app.state.provider_controls,
                         instructions=attachment,
+                        language=request.app.state.answer_language.current(),
                     )
 
                 if answers_locally(prepared.decision.result, body.target):

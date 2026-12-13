@@ -1,6 +1,7 @@
 """唯一雲端與金鑰明文咽喉點；判定故障不得走轉接器。"""
 
 import json
+from typing import Literal
 
 from hybrid_gateway.instructions import NOT_SET, WITHHELD, Attachment, instructions_status
 from hybrid_gateway.models import CURATED_MODELS, ChatResponse, ProviderModel, Source, Target
@@ -15,6 +16,17 @@ from hybrid_gateway.providers import (
 from hybrid_gateway.risk import Decision
 from hybrid_gateway.rules import restore
 from hybrid_gateway.vault_secret import get_secret
+
+# 固定句只在此組裝進 system；不進判定、注入偵測與分類請求（answer-language D3、D5）。
+LANGUAGE_LINES = {
+    "NONE": None,
+    "ZH_HANT": "所有問題請以繁體中文回答，除了專業術語、名詞可使用原文。",
+    "ZH_HANS": (
+        "所有问题请一律以简体中文回答，即使提问使用繁体中文也要改用简体中文；"  # zh-hant: allow
+        "专业术语、名词可使用原文。"  # zh-hant: allow
+    ),
+    "EN": "Answer all questions in English. Technical terms and proper nouns may keep their original form.",
+}
 
 
 class DispatchFailure(Exception):
@@ -100,14 +112,19 @@ async def dispatch(
     vault=None,
     controls,
     instructions: Attachment = NOT_SET,
+    language: Literal["NONE", "ZH_HANT", "ZH_HANS", "EN"] = "NONE",
 ):
     """instructions 為呼叫端判定過的指示附帶形式；雲端與本機同口徑使用（custom-instructions D2、D7）。"""
     snapshot = require_enabled(controls, target.provider)
+    if language not in LANGUAGE_LINES:
+        raise ValueError()
     result = decision.result.model_copy(deep=True)
     if instructions.text is not None and set(instructions.mapping) & set(decision.mapping):
         # 兩段占位符撞號即無法正確還原：不附帶，訊息照常（D5）。
         instructions = WITHHELD
-    system = instructions.text
+    line = LANGUAGE_LINES[language]
+    # 語言句在前、指示在後；兩者皆無則不帶 system，與未有此功能時的呼叫完全相同。
+    system = "\n\n".join(part for part in (line, instructions.text) if part) or None
     mapping = {**decision.mapping, **instructions.mapping}
     answer = None
     thinking = None
