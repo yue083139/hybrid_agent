@@ -66,7 +66,7 @@ loaded_after: []
 
 | 來源 | 發現 | 藥方落點 |
 |---|---|---|
-| 紅隊 M／架構 M（同一條） | 「清單外遠端 ID ⇒ 雲端轉接器 0 次」恆真，假綠 | D3 證偽欄、proposal 決策 3、`specs/local-model-catalog/spec.md` 情境三、tasks 1.2、M-196 改為「假 Ollama `/api/chat` 0 次＋`route` BLOCK」並附變異實錄 |
+| 紅隊 M／架構 M（同一條） | 「清單外遠端 ID ⇒ 雲端轉接器 0 次」恆真，假綠 | D3 證偽欄、proposal 決策 3、`specs/local-model-catalog/spec.md` 情境三、tasks 1.2、M-211 改為「假 Ollama `/api/chat` 0 次＋`route` BLOCK」並附變異實錄 |
 | 架構 m | D1「任一 API 失敗 503」與 D2「單一 show 失敗只剔除」矛盾 | D1 改列三種 503 情形 |
 | 架構 m | D6 理由「整頁提示」在 web 無落點 | D6 改以 `/readyz` 預熱語意為理由 |
 | 紅隊 m | web 不直連證偽 grep 會命中測試檔自己 | D5 證偽改 `git grep … ':!*.test.*'` |

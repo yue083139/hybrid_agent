@@ -29,3 +29,6 @@ vi.mock("./localModels", async (importOriginal) => {
   const list = { models: [{ id: "qwen3:1.7b", parameter_size: "2.0B" }, { id: "qwen3:4b", parameter_size: "4.0B" }], failed: false, reload: () => {} };
   return { ...actual, useLocalModels: () => list };
 });
+// chat-ergonomics 決策 7：會話頁的分頁記憶體跨掛載保存；各測試須從空白開始。
+import { resetConversationMemory } from "./conversationMemory";
+beforeEach(() => resetConversationMemory());

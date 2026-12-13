@@ -10,10 +10,10 @@
 
 ## 本機開發
 
-需求：Python 3.12、[uv](https://docs.astral.sh/uv/)、Node 22（openspec CLI：`npm i -g @fission-ai/openspec`）、[Ollama](https://ollama.com/)、GNU make。
+需求：Python 3.12、[uv](https://docs.astral.sh/uv/)、Node 24（與 CI 一致）、openspec CLI **釘 1.6.0**（`npm i -g @fission-ai/openspec@1.6.0`；版本不同時 `--strict` 判定會漂移，`make doctor` 會檢查）、[Ollama](https://ollama.com/)、GNU make 4.x（3.81 不認 `.SHELLFLAGS`，`pipefail` 會靜默失效）。
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # 舊版複製過的 .env：分類模型那行請註解掉，否則會被當成明示、不再依裝置推薦
 make hooks      # 裝 pre-push 鉤子（拒推 main／dev）
 make doctor     # 唯讀診斷 dev、gate-pr、gate-eval 的前置環境
 uv sync --project services/gateway
@@ -30,9 +30,11 @@ make help       # 全部目標
 以 `services/gateway/src/hybrid_gateway/app.py` 與 `api/` 下路由為準：
 
 - 判定與對話：`POST /v1/classify`（只判定不回答）、`POST /v1/chat`（判定後經 `egress.dispatch()` 路由回答）。
-- 會話：`/v1/conversations`（POST 新增、GET 列出）、`/v1/conversations/{conversation_id}`（GET 讀取、PATCH、DELETE）、`POST /v1/conversations/{conversation_id}/chat`。
+- 會話：`/v1/conversations`（POST 新增、GET 列出）、`/v1/conversations/{conversation_id}`（GET 讀取、PATCH、DELETE）、`POST /v1/conversations/{conversation_id}/chat`、`PATCH /v1/conversations/{conversation_id}/turns/{request_id}/marks`（事後改標記）。
+- 會話資料控制：`GET／PUT /v1/conversations/retention`（保留期限）、`POST /v1/conversations/purge`（刪除全部）、`POST /v1/conversations/export`（匯出）。
 - 供應商：`GET /v1/providers/{provider}/models`（列可用模型）、`POST /v1/providers/{provider}/test`（以已存金鑰測試連線），`provider` 為 `openai`／`gemini`／`anthropic`。
-- 設定與金鑰：`GET /v1/settings`、`GET /v1/keys`、`PUT／DELETE /v1/keys/{provider}`。
+- 設定與金鑰：`GET／PATCH /v1/settings`、`GET /v1/keys`、`PUT／DELETE /v1/keys/{provider}`。
+- 供應商與搜尋開關：`GET／PUT /v1/provider-controls`；自訂指示：`GET／PUT／DELETE /v1/custom-instructions`；裝置適配：`GET／PUT /v1/device-fit`。
 - 出境名單：`GET /v1/rules`（列出）、`POST /v1/rules`（新增，`list` 為 `allow`／`mask`／`deny`）、`DELETE /v1/rules/{rule_id}`。
 - 探活：`/healthz`、`/readyz`。
 
@@ -50,7 +52,7 @@ make dev 也會重建目前前端、確認持久會話 Redis（預設 16379 未�
 
 每則請求先在本機判定 SAFE／SENSITIVE／HIGH_RISK，再由 `egress.dispatch()` 依目標供應商路由：
 
-- 目標為雲端（OpenAI／Gemini／Anthropic）且判定 SAFE：原文送出；SENSITIVE：送遮罩後文字，答案再還原占位符。須先設定該供應商金鑰，未設定回 409 `KEY_NOT_CONFIGURED`；供應商呼叫失敗回 502 `PROVIDER_ERROR`。雲端呼叫一律帶供應商的網頁搜尋工具（目前無關閉開關），供應商回傳來源時一併附上。
+- 目標為雲端（OpenAI／Gemini／Anthropic）且判定 SAFE：原文送出；SENSITIVE：送遮罩後文字，答案再還原占位符。須先設定該供應商金鑰，未設定回 409 `KEY_NOT_CONFIGURED`；供應商呼叫失敗回 502 `PROVIDER_ERROR`。雲端呼叫預設帶供應商的網頁搜尋工具，可在設定頁「供應商」關閉（`/v1/provider-controls` 的 `web_search`）；供應商回傳來源時一併附上。
 - 判定 HIGH_RISK 且未附有效人工覆寫（見下節）：依高危處置設定（`LOCAL` 預設／`BLOCK`）改由本機 Ollama 回答或拒絕，不出境。可在設定頁修改並保存於本機資料目錄；環境變數 `HYBRID_HIGH_RISK_ACTION` 有設時優先並鎖定設定頁；設定檔讀不出或不合法時以 `BLOCK` 處理。
 - 目標為 `ollama`：一律本機回答，不受高危處置影響；本機 Ollama 不可用時回拒絕（`LOCAL_UNAVAILABLE`）。
 

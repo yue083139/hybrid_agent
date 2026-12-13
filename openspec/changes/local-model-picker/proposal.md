@@ -3,7 +3,7 @@
 版本：v0.2（提案輪雙通道評審返修）
 檔位：S（`contracts/` 新增端點與錯誤碼；選單決定本機回答可選的模型，涉出境路徑邊界）；主人：@yue083139；狀態：提案定稿 v0.2（開方 agent 回驗兩通道 CLEARED）；契約差異（`contract-delta.md`）待負責人批准。
 評審閉環否：提案輪紅隊 NOT CLEARED（0B/1M/1m）、架構 NOT CLEARED（0B/1M/2m），兩通道重要項同一條，v0.2 已逐條落藥方（design「v0.2 返修對照」）；開方 agent 回驗紅隊 CLEARED、架構 CLEARED（架構回驗另抓 v0.2 新句與 workspace-sidebars 衝突一條，已於 2533d26 修並再驗 CLEARED）。測試與門禁綠否：提案期探針已跑（`probes/results/2026-12-11-ollama-local-models.txt`，原樣輸出見 design「探針實錄」）；`make gate-docs` 於提交前跑。
-矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-195～M-197（避開 unified-soft-ui 已占的 M-192～M-194），皆 uncovered，守門皆「計畫新增」；不改既有行。
+矩陣落點：`eval/acceptance/matrix.yaml` 新增 M-210～M-212（合入 dev 後改號：M-195～M-209 已由 #53–#60 占用），皆 uncovered，守門皆「計畫新增」；不改既有行。
 
 1. 選「新增唯讀 `GET /v1/local-models`，gateway 依 `/api/status`、`/api/tags`、`/api/show` 篩出本機可用模型回給介面；介面不直接連 Ollama」／代價：契約加一端點一錯誤碼、每次列清單多 N＋2 次本機請求（不載入模型）／可被「web 原始碼出現 `11434` 或 `/api/tags`」或「列清單時 `/api/ps` 出現新載入模型」證偽。
 2. 選「清單只收四條全過者：Ollama 雲端功能停用、本機 GGUF（與 `ollama_client._call` 同一判斷式，抽成單一函式共用）、`capabilities` 含 `completion`、名稱符合契約 N13；雲端功能未停用時整份不回（503）」／代價：`hf.co/...` 帶斜線的模型要另建別名才看得到／可被「`remote_host` 非空、`embedding`-only 或帶斜線的模型出現在清單」或「雲端未停用仍回 200」證偽。

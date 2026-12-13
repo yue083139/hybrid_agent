@@ -1,4 +1,4 @@
-"""本機模型清單（local-model-picker D1–D4）：只列本機可對話模型，且清單不是放行依據（M-195、M-196）。"""
+"""本機模型清單（local-model-picker D1–D4）：只列本機可對話模型，且清單不是放行依據（M-210、M-211）。"""
 
 import asyncio
 import json
@@ -209,7 +209,7 @@ def test_cross_origin_rejected(make):
 
 
 def test_remote_id_outside_list_never_reaches_chat(make):
-    """M-196：ollama 目標不經雲端轉接器，故以假 Ollama 收到的 /api/chat 判，不以轉接器次數判。"""
+    """M-211：ollama 目標不經雲端轉接器，故以假 Ollama 收到的 /api/chat 判，不以轉接器次數判。"""
     ollama = Ollama(tags("qwen3:4b"), {REMOTE_ID: LOCAL | {"remote_host": "https://ollama.com"}})
     with make(ollama) as client:
         r = client.post(

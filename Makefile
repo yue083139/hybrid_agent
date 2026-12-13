@@ -1,5 +1,7 @@
 # hybrid_agent 門禁與常用指令。認綠判據見 docs/discipline-precedents.md「都綠否的三條認綠判據」。
 SHELL := bash
+# 系統 Python 只跑不需依賴的 doctor 與探針；Windows 多半只有 python，Debian/Ubuntu 多半只有 python3。
+PYTHON ?= $(shell command -v python >/dev/null 2>&1 && echo python || echo python3)
 .SHELLFLAGS := -eu -o pipefail -c
 export PYTHONUTF8 := 1
 GW := uv run --project services/gateway
@@ -15,10 +17,10 @@ hooks: ## 安裝本機 git 鉤子（pre-push 拒推 main／dev）；clone 後執
 	@echo "core.hooksPath=$$(git config core.hooksPath)"
 
 doctor: ## 唯讀診斷 dev、gate-pr、gate-eval 工作流前置
-	python ops/doctor.py
+	$(PYTHON) ops/doctor.py
 
 dev: ## 重建前端、備妥 Redis／Ollama，再起全棧熱更新（http://127.0.0.1:5173）
-	python ops/doctor.py dev
+	$(PYTHON) ops/doctor.py dev
 	cd services/gateway && uv run python ../../ops/dev.py
 
 dev-web: ## 單獨起 Vite（供手動啟動 gateway 使用；make dev 已包含）
@@ -70,4 +72,4 @@ gate-eval: ## 合成評估集與真本機 Ollama（須停用雲端）；逐條�
 gate: gate-pr gate-eval ## 全量門禁（含評估集與真本機 Ollama）
 
 probe-ollama: ## 本機 Ollama 分類探針（需 ollama serve），MODEL=qwen3:4b
-	python probes/ollama_classify_probe.py $(or $(MODEL),qwen3:4b)
+	$(PYTHON) probes/ollama_classify_probe.py $(or $(MODEL),qwen3:4b)

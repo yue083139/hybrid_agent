@@ -5,7 +5,7 @@ import { vi } from "vitest";
 import App from "./App";
 import { renderChat } from "./renderChat";
 
-// test-setup 以固定清單替身取代 useLocalModels；本檔驗真實讀取、失敗與重新載入（local-model-picker D5，M-197）。
+// test-setup 以固定清單替身取代 useLocalModels；本檔驗真實讀取、失敗與重新載入（local-model-picker D5，M-212）。
 vi.unmock("./localModels");
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
