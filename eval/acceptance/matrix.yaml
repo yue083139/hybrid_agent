@@ -811,12 +811,12 @@ rows:
     狀態: covered
     卡: storage-isolation
   - id: M-221
-    聲明: 設定目錄不可用時金鑰庫與會話照常可用；設定落 BLOCK／FALLBACK、三個設定寫入回 503；生命週期鎖被占時三組皆停
+    聲明: 設定目錄不可用時金鑰庫與會話照常可用；設定落 BLOCK／FALLBACK、三個設定寫入回 503；生命週期鎖被占時三組皆停；被拒的寫入不呼叫寫檔
     守門: services/gateway/tests/test_storage_isolation.py；services/gateway/tests/test_risk_action_setting.py
     狀態: covered
     卡: storage-isolation
   - id: M-222
-    聲明: 高危處置只以 risk_action.current() 流入 classify 與 prepare_context；getattr、model_dump、寫死值、引數展開、改名匯入皆判紅
+    聲明: 高危處置只以 state.risk_action.current() 流入 classify 與 prepare_context；getattr、model_dump、寫死值、引數展開、改名匯入、以字串取匯點、轉交者重綁參數皆判紅
     守門: services/gateway/tests/test_architecture.py
     狀態: covered
     卡: storage-isolation

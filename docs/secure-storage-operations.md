@@ -36,7 +36,7 @@ uv run --project services/gateway python -m hybrid_gateway.storage_ops migrate-v
 
 目標 vault.db 必須不存在。來源以 SQLite read-only backup 讀取，驗 integrity、原 schema 及每份密文；目標同檔案系統暫存同步後以排他 hard link 發佈。完成標記耐久保存後才移除未完成標記。失敗不刪來源、不更換主密鑰、不覆寫既有目標。
 
-有 vault.db.migration-incomplete 時服務停用，不能直接刪標記假裝成功。先保持停寫並由操作者回滾：明確設定 HYBRID_VAULT_PATH 為原庫的絕對路徑，HYBRID_HISTORY_BACKUPS_PATH 為原專用備份路徑；原目錄須符合專用權限要求。保留未完成目標供診斷，不自動清空它。需要重新移轉時改用另一個全新的專用 HYBRID_DATA_DIR，仍保留原庫與 key。
+有 vault.db.migration-incomplete 時金鑰庫與會話停用，不能直接刪標記假裝成功；設定檔不在移轉範圍，高危處置等設定照常讀寫（storage-isolation）。先保持停寫並由操作者回滾：明確設定 HYBRID_VAULT_PATH 為原庫的絕對路徑，HYBRID_HISTORY_BACKUPS_PATH 為原專用備份路徑；原目錄須符合專用權限要求。保留未完成目標供診斷，不自動清空它。需要重新移轉時改用另一個全新的專用 HYBRID_DATA_DIR，仍保留原庫與 key。
 
 來源目錄若有升版備份（見下節「升版備份」），`migrate-vault` 不搬它們，完成後只印出檔名（`VAULT_BACKUP_NOT_MIGRATED <檔名>`）；確認新位置可用後依下節刪除。
 
